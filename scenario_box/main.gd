@@ -32,6 +32,7 @@ var settings: RefCounted   # what the player has set
 var language      # format/language.gd: our own words, in the player's language
 var eye: Node              # Gods Eye View: the host changes the running battle
 var eye_screen: Node       # its screen
+var far_eye: Node          # the same in somebody else's battle (gods_eye/far.gd), null while the switch in online/way_switch.gd is off
 var eye_card: Node         # its switch in the lobby of a normal skirmish
 var diary: RefCounted      # what is going on, for a report after a crash
 var health: RefCounted     # which parts an update of the game has switched off
@@ -174,6 +175,8 @@ func _mod_unload() -> void:
 		api.get_tree().root.files_dropped.disconnect(_dropped)
 	if eye != null:
 		eye.let_go()
+	if far_eye != null:
+		far_eye.let_go()
 	online.let_go()
 	battle.let_go()
 	battle.companions.close()
@@ -215,7 +218,7 @@ func _load_parts() -> bool:
 	screens = _part("screens/screens.gd").new()
 	screens.land = _land_below
 	screens.in_the_way = _mods_button
-	screens.marks_there = func() -> Array: return battle.field.marks_there() if eye == null or not eye.is_open() else []
+	screens.marks_there = func() -> Array: return battle.field.marks_there() if _above() == null or not _above().is_open() else []
 	heard = _part("screens/heard.gd").new()
 	heard.load_part = _part
 	radio = _part("game/radio.gd").new()
@@ -348,6 +351,7 @@ func _finish_eye() -> void:
 	_has_eye = true
 	_eye_later = []
 	_add_eye()
+	_add_far_eye()
 	_add_eye_card()
 	health.setup(battle, online, eye)
 
@@ -395,7 +399,7 @@ func _process(seconds: float) -> void:
 	_next_look -= seconds
 	if _next_look <= 0.0:
 		_next_look = 0.5
-		radio.keep_room(true if (editor.is_open() and editor.window.visible) or walk.is_open() or (eye != null and eye.is_inside()) else screens.room())
+		radio.keep_room(true if (editor.is_open() and editor.window.visible) or walk.is_open() or (_above() != null and _above().is_inside()) else screens.room())
 		diary.doing(_going_on())
 	if battle.is_ == battle.Is.IDLE and not (online.is_going() and battle.field.menu_is_up()):
 		screens.nothing_loads()
@@ -464,21 +468,70 @@ func _add_eye() -> void:
 	eye.log_line.connect(_note)
 	online.watch(eye)
 	online.eye.not_yours.connect(func() -> void: screens.tell_briefly(screens.look.say("eye.not_yours")))
-	screens.signs_there = func() -> Array: return eye.view.signs_there() if eye != null and eye.view != null else []
-	var panel := _part("screens/gods_eye/panel.gd")
-	if panel == null:
+	screens.signs_there = func() -> Array: return _above().view.signs_there() if _above() != null and _above().view != null else []
+	eye_screen = _screen_for(eye)
+	if eye_screen == null:
 		return
-	eye_screen = panel.new()
-	add_child(eye_screen)
-	eye_screen.setup(eye, screens.look)
-	eye_screen.said.connect(eye.hear)
-	eye_screen.covers_goals.connect(screens.cover_goals)
-	eye_screen.covers_top.connect(screens.top_is_taken)
-	eye_screen.keys_elsewhere = screens.answers_with_keys
 	eye.told.connect(func(message: Dictionary) -> void:
 		# Whoever plays their first mission has enough to learn, so its key isn't named before they have seen an end.
 		if message.get("m") != "hint" or library.has_played():
 			eye_screen.show_message(message))
+
+
+func _screen_for(mode: Node) -> Node:
+	var panel := _part("screens/gods_eye/panel.gd")
+	if panel == null:
+		return null
+	var out: Node = panel.new()
+	add_child(out)
+	out.setup(mode, screens.look)
+	out.said.connect(mode.hear)
+	out.covers_goals.connect(screens.cover_goals)
+	out.covers_top.connect(screens.top_is_taken)
+	out.keys_elsewhere = screens.answers_with_keys
+	return out
+
+
+# Gods Eye View for a window that doesn't hold the battle. Only with the way between windows and battle (online/joining.gd).
+func _add_far_eye() -> void:
+	if online.joining == null or eye == null:
+		return
+	var script := _part("gods_eye/far.gd")
+	if script == null:
+		return
+	var way = online.joining.window
+	far_eye = script.new()
+	far_eye.settings = settings
+	far_eye.home = api.mod_dir
+	far_eye.key = _eye_key
+	far_eye.number_of = func(unit) -> int: return way.wire.number_of(unit) if way.wire != null else 0
+	far_eye.unit = func(number: int): return way.wire.unit(number) if way.wire != null else null
+	far_eye.words = func(text) -> String: return _reader.words(text) if _reader != null else str(text)
+	far_eye.survey = battle.maps.survey_now
+	add_child(far_eye)
+	var screen: Node = _screen_for(far_eye) if far_eye.setup(way, battle.field, battle.land, _part, words_list) else null
+	if screen == null:
+		far_eye.queue_free()
+		far_eye = null
+		return
+	far_eye.log_line.connect(_note)
+	far_eye.told.connect(screen.show_message)
+	online.joining.add(self)
+
+
+# From online/joining.gd: this window belongs to a battle now, and doesn't any more.
+func window_begins(_way, scenario: Dictionary) -> void:
+	if _playing.has("guest"):              # the host's own window has the mode itself
+		far_eye.begin(scenario)
+
+
+func window_ends(why: String) -> void:
+	far_eye.end(why)
+
+
+# Gods Eye View as this window has it at the moment, or null.
+func _above() -> Node:
+	return far_eye if far_eye != null and _playing.has("guest") else eye
 
 
 # The switch in the lobby of a normal skirmish.
@@ -529,9 +582,11 @@ func _input(event: InputEvent) -> void:
 	var writes := get_viewport().gui_get_focus_owner()
 	if (writes is LineEdit or writes is TextEdit) and event.keycode in [KEY_HOME, KEY_INSERT]:
 		return                             # these belong to the text
-	if _playing.has("guest"):
+	if _playing.has("guest") and far_eye == null:
 		return screens.tell_briefly(screens.look.say("eye.only_host"))
 	get_viewport().set_input_as_handled()
+	if _playing.has("guest"):
+		return far_eye.toggle(event.shift_pressed)
 	if not eye.is_open() and eye.rights != null:
 		var may: Dictionary = eye.rights.now()
 		if not may.on and may.get("can_ask", false):

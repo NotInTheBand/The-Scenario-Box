@@ -44,7 +44,9 @@ var _ended := false                  # the story came to its end, so nobody wond
 var _why := ""                       # why it is over, for the window that opens afterwards
 var _stopped := false                # the host has had enough of waiting for the others
 var _here := false                   # the host knows that this computer is in the battle
+var joining                          # joining.gd: the way between windows and battle, null while its switch is off
 var person_of: Callable              # (the battle's number for somebody) -> how the lobby knows them, 0 for nobody
+var _guest_in := {}                  # the same, for as long as we are in there
 var _plays := {}                     # the scenario of somebody else's battle, until the mods that play along have heard of it
 
 
@@ -152,6 +154,8 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	carrier.names = room.names
 	carrier.log_line = log_line.emit
 	battle.companions.carrier = carrier
+	if parts["online/way_switch.gd"].ON and not _add_way(load_part, parts["game/wire.gd"]):
+		return false
 	lobby.entered.connect(func() -> void:
 		log_line.emit("In a lobby of The Scenario Box, as %s." % ("its host" if lobby.i_am_host() else "a guest"))
 		room.enter()
@@ -162,6 +166,34 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	lobby.failed.connect(func(why: String) -> void: window.emit({"m": "note" if is_in() else "out", "text": why}))
 	lobby.match_is_open.connect(room.match_open)
 	return true
+
+
+# The way between the windows and the battle, for whatever uses it in a match (joining.gd).
+func _add_way(load_part: Callable, wire: GDScript) -> bool:
+	var script = load_part.call("online/joining.gd")
+	if not script is GDScript:
+		return false
+	var made = script.new()
+	if not made.setup(load_part, func() -> Object:
+			var w = wire.new()
+			w.kind = wire.WAY
+			w.field = battle.field
+			return w):
+		return false
+	made.log_line = log_line.emit
+	joining = made
+	person_of = func(who: int) -> int: return joining.person(who, story.present().keys())
+	return true
+
+
+# Who somebody in our match is, for the way. {} for those who aren't in the battle (yet).
+func _who_is(id: int, own: bool) -> Dictionary:
+	if own:
+		id = lobby.me()
+	elif not story.present().has(id):
+		return {}
+	var seat: String = room.seat_of(id)
+	return {"seat": seat, "side": str(battle.scenario().get("seats", {}).get(seat, {}).get("side", "")), "name": room.parcels.shown(room.name_of(id), 40), "leader": own}
 
 
 func _ready() -> void:
@@ -339,6 +371,8 @@ func begin_host(scenario: Dictionary, seats: Array) -> void:
 	eye.begin(scenario)
 	story.expected = seats.duplicate()
 	carrier.begin(battle.companions.wanted(scenario).keys(), false)
+	if joining != null:
+		joining.begin_battle(scenario, _who_is)
 
 
 ## Whether the host's battle may be set up: the others are in, or the game doesn't wait any longer.
@@ -376,6 +410,7 @@ func call_for(what: String) -> void:
 
 ## The host's battle is over, or didn't begin.
 func battle_over() -> void:
+	_no_way()
 	carrier.end()
 	story.end()
 	eye.end()
@@ -390,8 +425,11 @@ func leave_match() -> void:
 
 ## The mod is being taken out while the game runs on: out of the match and out of our lobby.
 func let_go() -> void:
+	_no_way()
 	leave_match()
 	_no_mods()
+	if joining != null:
+		joining.let_go()
 	lobby.end_match()
 	lobby.leave()
 	room.leave()
@@ -401,12 +439,16 @@ func _match_told(message: Dictionary) -> void:
 	if message.m == "in":
 		_here = false
 		_heard = 0.0
+		if joining != null:
+			battle.field.is_guest()          # otherwise only maps with something of the maker's on them count as open here
+			joining.begin_window(_guest_in)
 	if message.m in ["left", "problem"]:
 		# For the report, without what the game or the host said: there can be names in it.
 		log_line.emit("A match together is over: " + ("nobody got in." if message.m == "problem" else "the story had ended." if _ended else "the player left." if message.why == "" else "the connection ended."))
 		message = message.duplicate()
 		message["why"] = _reason(message)
 		_why = ""
+		_no_way(message.why)
 		_no_mods()
 		story.end()
 		eye.end()
@@ -468,6 +510,7 @@ func _room_said(message: Dictionary) -> void:
 			_quiet = false
 			_why = ""
 			_plays = s
+			_guest_in = s
 			match_.go(s, r.words)
 		"heard":
 			story.hear(message.from, message.message)
@@ -491,6 +534,13 @@ func _no_mods() -> void:
 	_plays = {}
 	carrier.end()
 	battle.companions.left()
+
+
+# Whoever uses the way hears that it is over while everything is still there.
+func _no_way(why := "") -> void:
+	_guest_in = {}
+	if joining != null:
+		joining.end(why)
 
 
 func _left(why: String) -> void:
@@ -517,6 +567,8 @@ func _process(seconds: float) -> void:
 		if not _plays.is_empty() and match_.is_ready():
 			_with_mods()
 	carrier.tick(seconds)
+	if joining != null:
+		joining.tick(seconds)
 	if not is_in():
 		return
 	room.tick(seconds, is_playing())

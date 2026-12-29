@@ -138,6 +138,10 @@ func _choose_and_order() -> void:
 	_check("a right click with nobody chosen says what is missing", _shows("Click a unit first, then right click where it should go.") and stage.heard.slice(before_it).all(func(m): return m.m != "act"))
 	await _click(_group("bravo"))
 	_check("a click chooses", panel.hand.chosen == ["bravo"] and panel.desk.chosen.visible)
+	await _wait(0.4)
+	panel.desk._first.hide()               # as in a low window
+	panel.hand.pointed = {}
+	_check("without room for the first steps, the next one stands at the foot", panel.desk.bar.hint() == words["eye.first.next"].format({"step": words["eye.first.order"]}))
 	await _click(_spot(-5, 48), false, MOUSE_BUTTON_RIGHT)
 	_check("the right button sends them", stage.picture.groups.bravo.order.get("do") == "move")
 	_check("first steps are ticked", panel.desk._first._did.has("order") and panel.desk._first._did.has("place"))
@@ -537,6 +541,10 @@ func _without_a_team() -> void:
 	panel.desk.tabs.bring.side = ""
 	stage.tell()
 	_check("and a new unit has a side", panel.desk.tabs.bring.side == "west")
+	var chosen_before: String = panel.desk.tabs.bring.leads
+	panel.desk.tabs.bring.leads = ""
+	_check("and whoever brings it in leads it, without a team", panel.desk.tabs.bring._leader() == "story")
+	panel.desk.tabs.bring.leads = chosen_before
 	panel.desk._show_first()
 	stage.tell()
 	_check("the first steps are the four, with another way back", panel.desk._first.steps == ["look", "place", "order", "back"] and _shows(words["eye.first.watch"].format({"key": panel.desk.kit.key})))
@@ -645,6 +653,9 @@ func _question() -> void:
 	move_child(screens, 0)
 	screens.use_settings(stage.settings)
 	panel.keys_elsewhere = screens.answers_with_keys
+	for seat in ["above", "first"]:
+		screens.begin_scenario({"data": {"title": "x", "seats": {"above": {"name": "Umpire"}, "first": {"side": "west"}}}, "people": {}, "seat": seat, "alone": false, "host": true})
+		_check("the goals are called theirs only for a role without a side: " + seat, screens._talk._goals_title.text.to_lower() == words["goals.theirs" if seat == "above" else "goals.title"].to_lower())
 	screens.begin_scenario({"data": {"title": "x", "goals": {"hold": {"text": "Hold the bridge"}}}, "people": {}, "seat": "first", "alone": false, "host": true})
 	screens.show({"m": "goal", "goal": "hold", "state": "open", "text": "Hold the bridge"})
 	screens.show({"m": "mark", "mark": 1, "text": "The convoy is at the mill"})

@@ -495,6 +495,7 @@ func _show_first() -> void:
 	_first.kit = kit
 	_first.hand = hand
 	_first.where = panel.where
+	kit.next_step = _next_step
 	_first.done.connect(func() -> void:
 		_first.queue_free()
 		_first = null
@@ -508,6 +509,11 @@ func _show_first() -> void:
 	_first.offset_bottom = -GAP
 	_first.custom_minimum_size.x = _wide()
 	add_child(_first)
+
+
+# The next of the first steps in a line, while their box has no room: that is just when the first unit stands there.
+func _next_step(chosen_ones: bool) -> String:
+	return _first.next_in_words(chosen_ones) if _first != null and not _first.visible and not _hidden else ""
 
 
 # The first steps make way for the chosen ones, and come back when there is room.

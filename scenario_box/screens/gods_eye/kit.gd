@@ -10,6 +10,7 @@ var units                              # gods_eye/units.gd, or null
 var signs: RefCounted                  # symbols.gd of the editor, which draws the units
 var picture := {}
 var key := "F7"                        # leads in and out
+var next_step := Callable()              # of the first steps, for the line at the foot while their box has no room (desk.gd)
 var actions := {}                      # what the mode can do, by name
 var has_triggers := false              # that part is there
 

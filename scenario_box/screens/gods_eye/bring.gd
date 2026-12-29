@@ -15,7 +15,7 @@ var search: LineEdit
 var side := ""
 var times := 1
 var rides := false                     # men come in vehicles from the edge of the map
-var leads := "player"                  # who leads what comes
+var leads := ""                        # who leads what comes, "" until it is chosen
 var memory := {}                       # outlives this screen: recent, times, leads
 var _recent := []
 var _sides: Container
@@ -29,7 +29,7 @@ func _ready() -> void:
 	_recent = memory.get("recent", [])
 	times = memory.get("times", 1)
 	rides = memory.get("rides", false)
-	leads = memory.get("leads", "player")
+	leads = memory.get("leads", "")
 	add_theme_constant_override("separation", 10)
 	var look: RefCounted = kit.look
 	search = kit.search(look.say("eye.bring.search"), func(_t: String) -> void: _build())
@@ -108,7 +108,9 @@ func _leaders() -> Array:
 
 
 func _leader() -> String:
-	return leads if leads != "player" or kit.is_led(side) else "ai"
+	# Whoever has no soldiers of their own wants to lead what they bring in. Otherwise it is there for the players.
+	var who := leads if leads != "" else "player" if kit.has_team() else "story"
+	return who if who != "player" or kit.is_led(side) else "ai"
 
 
 # Something was changed: the tiles, and what is in the hand already.

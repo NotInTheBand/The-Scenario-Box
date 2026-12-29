@@ -24,6 +24,8 @@ const PANEL_WIDE := 316.0              # `WIDE` in gods_eye/desk.gd
 ## Answers a question or skips a line without the mouse. The game uses F3, F4, F8 and F11, and the player may use any other for the battle.
 const KEY := KEY_F6
 
+## Whoever sits here has a role without a side, so the goals are those of the players. Set before the talk is on the screen.
+var theirs := false
 ## Something else stands where the goals are: the panels of Gods Eye View, which have a list of the goals themselves.
 var covered := false:
 	set(value):
@@ -150,7 +152,7 @@ func _add_goals_box() -> void:
 	all.add_child(_counters_list)
 	_rules = [look.rule(), look.rule()]
 	all.add_child(_rules[0])
-	_goals_title = look.heading(look.say("goals.title"))
+	_goals_title = look.heading(look.say("goals.theirs" if theirs else "goals.title"))
 	all.add_child(_goals_title)
 	_goals_list = look.column(10)
 	all.add_child(_goals_list)

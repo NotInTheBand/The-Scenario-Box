@@ -124,6 +124,19 @@ func spent(bytes: int) -> void:
 	_may = maxf(_may - bytes, -rate * 2.0)
 
 
+## What may still go and come, for the next line of the same player. Otherwise each new line would have everything at hand again.
+func left() -> Array:
+	return [_may, _may_first, _may_boards, _may_hear]
+
+
+## `seconds`: since the other line ended.
+func go_on_with(left_: Array, seconds: float) -> void:
+	_may = minf(left_[0] + rate * seconds, AT_HAND)
+	_may_first = minf(left_[1] + rate * seconds, AT_HAND)
+	_may_boards = minf(left_[2] + BOARDS_LEAST * seconds, BOARDS_LEAST)
+	_may_hear = clampf(left_[3] + hears * EXTRA * seconds, 0.0, AT_HAND * EXTRA)
+
+
 ## Whether the next board may be made ready: the last one is out of the house. So nothing old ever waits in a queue.
 func has_room() -> bool:
 	return _out[BOARDS].is_empty()

@@ -550,6 +550,7 @@
           "then": [{ "set": "column_four", "to": true }, { "finish": "in_time" }]
         },
         { "start": "go_home" },
+        { "card": "@radio_silence.leave.card", "sub": "@radio_silence.leave.card_sub" },
         { "talk": "silent" },
         { "if": { "value": "column_four" }, "then": [{ "talk": "four_saved" }] },
         { "countdown": "road_left", "for": "6:00" },

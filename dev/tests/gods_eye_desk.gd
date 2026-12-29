@@ -313,6 +313,20 @@ func test_the_picture() -> void:
 	check(not hers.has("commander") and hers.others == {} and JSON.parse_string(JSON.stringify(hers)) != null, "what is the host's stays there")
 
 
+# As the way between windows and battle calls it.
+func test_the_door() -> void:
+	d = load(HOME + REAL[1]).new()
+	d.setup(m, load(HOME + REAL[0]), load(HOME + REAL[2]).new())
+	m.desk = d
+	d.hear(1, "in", {})
+	d.hear(2, "in", {})
+	var ann := {"who": 1, "seat": "second", "side": "east", "name": "Ann", "leader": false, "own": false}
+	check(d.door(ann, "eye.act", {"action": SQUAD}, {}).ok and d.may(ann), "a squad through the door")
+	check(d.log.back().text == "Ann: Placed" and d.mine(ann).steps.undo == "Placed" and d.mine(ann).rights.side == "east", "with her name, and on her own board")
+	check(d.board(ann).undo == "Placed" and d.door(ann, "eye.take_back", {"step": 1}, {}).code == "not_yours", "the picture is hers, and she isn't the leader")
+	check(d.door({"who": 2, "name": "Ben", "seat": "", "leader": true}, "eye.take_back", {"step": 1.0}, {}).ok, "a leader who sits at another window")
+
+
 # Room for everybody again only in a moment.
 func test_a_moment_later() -> void:
 	act(1, SQUAD)

@@ -8,19 +8,21 @@ const OWN := 0
 const MOST_LOG := 60
 const ENDS_RIDES := ["order", "own", "players", "board", "join", "split", "remove"]      # whoever is still riding in belongs to them then
 
-signal told(who: int, message: Dictionary)      # for one person at another window: closed, note
+signal told(who: int, message: Dictionary)      # for one person at another window: closed, note. As news: "eye.closed", "eye.note"
+signal changed                                  # somebody did something: the boards needn't wait
 
 var mode                                  # gods_eye/mode.gd
 var history
 var log := []                             # {"t", "text"}: what everybody with the mode reads
 var acting = OWN                          # who is changing something at this moment
-var name_of := func(who: int) -> String: return "Player %d" % (who + 1)
-var is_leader := func(who: int) -> bool: return who == OWN
-var seat_of_person := func(_who: int) -> String: return ""       # for everybody but OWN
+var name_of: Callable                     # (who) -> name. This and the next two can be set. By themselves they say what the way says
+var is_leader: Callable                   # (who) -> bool: decides what only one may, as the host of a match
+var seat_of_person: Callable              # (who) -> seat, for everybody but OWN
 var by_number := func(_number: int): return null                 # a number that is the same on every computer -> the man or vehicle
 var clean := func(text: String, most: int) -> String: return text.left(most)      # parcel.shown
 
 var _actions: GDScript
+var _people := {}                         # who -> what the way says about them
 var _in := {}                             # who has it open at another window
 var _busy := false
 var _without := {}                        # who -> looks in a row at which they had no right to it
@@ -31,6 +33,10 @@ func setup(mode_, actions: GDScript, history_) -> void:
 	mode = mode_
 	_actions = actions
 	history = history_
+	var people := _people              # and not `self`, or it would hold itself for ever
+	name_of = func(who: int) -> String: return str(people.get(who, {}).get("name", "Player %d" % (who + 1)))
+	is_leader = func(who: int) -> bool: return people.get(who, {}).get("leader", who == OWN) == true
+	seat_of_person = func(who: int) -> String: return str(people.get(who, {}).get("seat", ""))
 	history.groups_now = _groups_now.bind(mode)
 	history.newest = _newest.bind(mode)
 
@@ -63,6 +69,36 @@ func anyone() -> bool:
 
 func is_in(who: int) -> bool:
 	return mode.is_open() if who == OWN else _in.has(who)
+
+
+# --- On the way between windows and battle (online/way_battle.gd) --------------------------------
+
+## The door "eye": way.door("eye", desk.door). `who` is made by the battle: {"who", "seat", "name", "leader", "own"}.
+func door(who: Dictionary, what: String, with: Dictionary, _ticket = null) -> Dictionary:
+	_met(who)
+	return hear(int(who.who), what.trim_prefix("eye."), with)
+
+
+## Two boards. "eye": today's picture, which screens/gods_eye/pieces.gd cuts into entries. "eye.mine": what is one's own.
+func board(who: Dictionary) -> Dictionary:
+	_met(who)
+	return mode.picture(false, int(who.who))
+
+
+func mine(who: Dictionary) -> Dictionary:
+	_met(who)
+	var may := rights_of(int(who.who))
+	return {"rights": {"on": may.on, "why": str(may.get("why", "")), "may": may.may, "leader": who.get("leader") == true, "side": side_of(int(who.who))}, "steps": steps_of(int(who.who))}
+
+
+## Who gets these boards at this moment.
+func may(who: Dictionary) -> bool:
+	return is_in(int(who.who)) and rights_of(int(who.who)).on
+
+
+# They stay known when they have left, because their steps have their name.
+func _met(who: Dictionary) -> void:
+	_people[int(who.who)] = who
 
 
 # --- Requests from a window ----------------------------------------------------------------------
@@ -365,6 +401,7 @@ func _write_down(done: Dictionary, who) -> void:
 		mode.was_used()
 		_say_in_log(done.text, who)
 	mode.look_soon()
+	changed.emit()
 
 
 func _say_in_log(text: String, who) -> void:
@@ -419,6 +456,7 @@ func _turn_round(by: int, one: Dictionary, anyway: bool) -> Dictionary:
 	var got := _do_all(one.back, may)
 	_end()
 	mode.look_soon()
+	changed.emit()
 	var out := _after(got, one.text, "Done again: %s" if again else "Taken back: %s")
 	if not got.rest.is_empty() and not one.tried:
 		if got.good == 0:
@@ -454,6 +492,7 @@ func take_back(actions: Array, text: String, action: Dictionary) -> Dictionary:
 	var got := _do_all(actions, may)
 	_end()
 	mode.look_soon()
+	changed.emit()
 	if got.good == 0:
 		return _no(("%s Make room and try it again." if not got.rest.is_empty() else "%s") % got.why)
 	var out := _after(got, text, "Taken back: %s")

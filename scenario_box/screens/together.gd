@@ -533,7 +533,6 @@ func _show_room() -> void:
 	left.add_child(look.rule())
 	left.add_child(look.gap(10))
 	var lines: VBoxContainer = look.column(3)
-	lines.custom_minimum_size.y = (look.px(15) + 7) * LINES
 	lines.alignment = BoxContainer.ALIGNMENT_END
 	left.add_child(lines)
 	_box("lines", lines)
@@ -589,6 +588,8 @@ func _fill_room() -> void:
 			read.pressed.connect(func() -> void: said.emit({"m": "read_briefing", "seat": roles.shown(_view).get("seat", "")}))
 			box.add_child(read))
 	_put("lines", v.lines, func(box: Control) -> void:
+		# Only as high as what was said, so that a small window with large text has more room for the roles.
+		box.custom_minimum_size.y = (look.px(15) + 7) * mini(v.lines.size(), LINES)
 		for l in v.lines.slice(-LINES):
 			var line: Label = look.label("%s:  %s" % [l[0], l[1]], 15, look.SOFT)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -827,7 +828,8 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 	if v.get("travels", false) and not v.running:
 		box.add_child(look.paragraph(look.say("together.travels", {"title": v.title}), 5, 16, look.ACCENT))
 		box.add_child(look.gap(14))
-	if v.role == "guest":
+	var later: bool = v.role == "guest" and v.question.is_empty() and eye.comes_after_role(v, roles.shown(v))
+	if v.role == "guest" and not later:
 		eye.guest(box, v)
 	if not v.get("saved", {}).is_empty() and not v.running:
 		roles.saved(box, v)
@@ -844,6 +846,9 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 			box.add_child(look.paragraph(v.about, 6, 16, look.SOFT))
 		else:
 			roles.brief(box, v, s)
+			if later:
+				box.add_child(look.gap(18))
+				eye.guest(box, v)
 			if v.about != "":
 				box.add_child(look.gap(18))
 				box.add_child(look.heading(look.say("together.scenario"), look.FAINT))

@@ -115,6 +115,19 @@ func _larger_text() -> void:
 
 
 ## At 150% every page of the mission side has its buttons and fields in sight, and room for what is said.
+# F2, where what was chosen before had a name and nothing here has one.
+func _no_name_here() -> void:
+	for page in [w._details, w._details.mission_details]:
+		var was = page.name_field
+		var gone := LineEdit.new()
+		page.name_field = gone
+		gone.free()
+		var before: Control = w.get_viewport().gui_get_focus_owner()
+		w._details.focus_name()
+		ok("F2 where nothing has a name does nothing", w.get_viewport().gui_get_focus_owner() == before)
+		page.name_field = was if is_instance_valid(was) else null
+
+
 func _without_a_mouse() -> void:
 	await escape(3)
 	var got := []
@@ -359,6 +372,7 @@ func _more_missions() -> void:
 	await _beginnings()
 	await _guided()
 	await _handbook()
+	_no_name_here()
 	await _opened_at_once()
 	await _pages_fit()
 	await _every_thing_fits()

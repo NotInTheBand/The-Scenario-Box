@@ -107,8 +107,8 @@ var _wait: CanvasLayer        # one line while a battle is being made ready
 var _wait_from := -1.0
 var _curtain: CanvasLayer     # from Play to the briefing, wherever the game has no picture of its own
 var _entries := []
-## Pack and scenario that were chosen on the page last. It is there again when the page comes back, and in "Open a lobby".
 var _folders_open := {}        # on the page, kept until the game closes
+## Pack and scenario that were chosen on the page last. It is there again when the page comes back, and in "Open a lobby".
 var _last := []
 ## What is being played: `pack`, `scenario`, `data` (the scenario file), `people`, `seat`, `alone`,
 ## `words` (Callable: "@text" to words), `picture` (Callable: file name to Texture2D or null),

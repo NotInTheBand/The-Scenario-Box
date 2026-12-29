@@ -63,6 +63,21 @@ func is_above(role: String) -> bool:
 	return has_eye(role) and side_of(role) == ""
 
 
+## Whether a role that leads from above has nobody of its own at the start, by the scenario alone: every window asks this before it has
+## the battle. Also true for one with a side whose men all belong to others. battle.gd has the same for a running battle.
+static func only_from_above(scenario: Dictionary, role: String) -> bool:
+	var seat: Dictionary = scenario.get("seats", {}).get(role, {})
+	if not seat.has("gods_eye"):
+		return false
+	var side := str(seat.get("side", ""))
+	return side == "" or not scenario.get("groups", {}).values().any(func(g): return str(g.get("side", "")) == side \
+		and str(g.get("seat", role)) == role and (is_same(g.get("players"), true) or not g.has("players") and _is_for_players(g)))
+
+
+static func _is_for_players(g: Dictionary) -> bool:
+	return str(g.get("owner", "player" if g.has("seat") else "")) == "player"
+
+
 # The maker made it for whoever hosts.
 func is_hosts(role: String) -> bool:
 	return is_same(_seats.get(role, {}).get("host"), true)

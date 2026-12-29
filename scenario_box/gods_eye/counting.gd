@@ -307,7 +307,8 @@ func _brought_for(to: String, one: Dictionary, who) -> Dictionary:
 	else:
 		out["owner"] = "story"          # of somebody who leads no soldiers, only from above
 	if out.a == "place":
-		out["players"] = out.owner == "player" and seat == ""
+		# Of one role: null, as if a maker had left it out. So whoever has that role leads them, and nobody else on their side.
+		out["players"] = null if out.owner == "player" and seat != "" else out.owner == "player"
 	return out
 
 

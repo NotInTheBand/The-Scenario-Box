@@ -686,6 +686,7 @@ func _in_words(s: Dictionary) -> Array:
 				one.about.append(_reader.words(a).left(MOST_READ))
 		one.eye = eye_role.call(s, n) if eye_role.is_valid() else []
 		one.above = not one.eye.is_empty() and one.side == ""
+		one.only_above = not one.eye.is_empty() and cast.only_from_above(s, n)
 		if one.above:
 			one.empty = "above"
 		if x.get("if_empty") in ["ai", "leave_out"]:

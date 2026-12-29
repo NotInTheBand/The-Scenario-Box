@@ -39,6 +39,8 @@
 		{"file": "examples/seven_more/media/one_for_one_toby.png", "name": "one_for_one_toby", "of": "west"},
 		{"file": "examples/seven_more/media/wet_feet_tolland.png", "name": "wet_feet_tolland", "of": "west"},
 		{"file": "examples/seven_more/media/two_banks_ivo.png", "name": "two_banks_ivo", "of": "west"},
+		{"file": "examples/up_there/media/arden.png", "name": "arden", "of": "west"},
+		{"file": "examples/up_there/media/reyes.png", "name": "reyes", "of": "west"},
 		{"file": "examples/last_truck/media/unknown.png", "name": "unknown", "of": "east"},
 		{"file": "examples/small_battles/media/dorn.png", "name": "dorn", "of": "east"},
 		{"file": "examples/last_truck/media/hauke.png", "name": "hauke", "of": "east"},
@@ -74,6 +76,7 @@
 		{"file": "examples/seven_more/media/one_for_one_oskar.png", "name": "one_for_one_oskar", "of": "people"},
 		{"file": "examples/seven_more/media/wet_feet_pell.png", "name": "wet_feet_pell", "of": "people"},
 		{"file": "examples/seven_more/media/two_banks_girl.png", "name": "two_banks_girl", "of": "people"},
-		{"file": "examples/seven_more/media/two_banks_oda.png", "name": "two_banks_oda", "of": "people"}
+		{"file": "examples/seven_more/media/two_banks_oda.png", "name": "two_banks_oda", "of": "people"},
+		{"file": "examples/up_there/media/corrin.png", "name": "corrin", "of": "people"}
 	]
 }

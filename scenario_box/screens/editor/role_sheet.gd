@@ -14,6 +14,7 @@ var look: RefCounted:
 	get: return sheet.look
 
 var _scroll: ScrollContainer
+var _is_above := false                 # the role that is open leads nobody and has Gods Eye View
 var _all: VBoxContainer
 var _shown := "?"
 
@@ -91,17 +92,32 @@ const LEADS_NOBODY := "This seat has no group, so its player has nobody to lead.
 
 func _list() -> void:
 	_all.add_child(look.paragraph(say("seats.about"), 5, 14, look.SOFT))
+	if not mission.ids("seats").any(mission.is_above):
+		var more: Button = parts.button(say("seats.add_above"), func() -> void:
+			var id: String = mission.add_above()
+			if id == "":
+				sheet.desk.tell(sheet.desk.edits.why)
+			else:
+				sheet.desk.choose([id]), "plus", say("seat.above_about"))
+		more.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_all.add_child(more)
 	_all.add_child(look.gap(4))
 	for id in mission.ids("seats"):
 		var e: Dictionary = mission.entry(id)
 		var all: VBoxContainer = card(sheet, _all, id)
 		all.add_child(look.paragraph(mission.title(id), 1, 16, look.INK, 600))
-		var small := [mission.title("sides." + mission.side_of(id))] if mission.side_of(id) != "" else []
-		if mission.about(id) != "":
+		var above: bool = mission.is_above(id)
+		var small := [mission.title("sides." + mission.side_of(id))] if mission.side_of(id) != "" else [say("seat.above")] if above else []
+		if e.get("host") is bool and e.host:
+			small.append(say("seat.host_small"))
+		if mission.about(id) != "" and mission.about(id) != say("seat.above_small"):
 			small.append(mission.about(id))
 		all.add_child(look.paragraph("  ·  ".join(small), 1, 13, look.FAINT))
 		var leads: Array = _led_by(mission.name_of(id))
-		all.add_child(look.paragraph(say("seats.leads", {"what": _names(leads)}) if not leads.is_empty() else say("seats.leads_nobody"), 2, 14, look.SOFT if not leads.is_empty() else look.WARN))
+		if not leads.is_empty() or not e.has("gods_eye"):
+			all.add_child(look.paragraph(say("seats.leads", {"what": _names(leads)}) if not leads.is_empty() else say("seats.leads_nobody"), 2, 14, look.SOFT if not leads.is_empty() else look.WARN))
+		if e.has("gods_eye"):
+			all.add_child(look.paragraph(_eye_in_words(e.gods_eye), 2, 14, look.SOFT))
 		for one in mission.choices().filter(func(c: Dictionary) -> bool: return "seats." + c.seat == id):
 			all.add_child(look.paragraph(one.name + ": " + ", ".join(one.of.keys().slice(0, 6).map(func(word: Variant) -> String: return mission._called(one.of[word], str(word)))), 2, 13, look.SOFT))
 
@@ -138,6 +154,16 @@ func _led_by(seat: String) -> Array:
 		return e.get("seat") is String and e.seat == seat and mission.leader(e) == "player")
 
 
+func _eye_in_words(eye: Variant) -> String:
+	var known: Dictionary = mission.words.get("gods_eye", {}).get("parts", {})
+	if eye is Dictionary:
+		var can: Variant = eye.get("can")
+		return say("seats.eye_limits", {"what": ", ".join(can.values().filter(func(e: Variant) -> bool: return e is Dictionary and e.get("do") is String).map(func(e: Dictionary) -> String: return say("limits.do." + e["do"]) if mission.words.gods_eye.limits["do"].has(e["do"]) else e["do"])) if can is Dictionary else ""})
+	if not eye is Array:
+		return say("seats.eye_all")
+	return say("seats.eye_some", {"what": ", ".join(known.keys().filter(func(p: String) -> bool: return p in eye).map(func(p: String) -> String: return known[p].menu))})
+
+
 func _names(some: Array) -> String:
 	return ", ".join(some.slice(0, 6).map(mission.title)) + (" …" if some.size() > 6 else "")
 
@@ -149,10 +175,14 @@ func _role(id: String, e: Dictionary) -> void:
 	_all.add_child(_wrong)
 	show_problems()
 	# First what a role can't do without. The texts may wait.
-	_leads(id, e)
+	if mission.is_above(id):
+		_all.add_child(look.paragraph(_eye_in_words(e.gods_eye), 3, 14, look.SOFT))
+	else:
+		_leads(id, e)
 	_all.add_child(look.gap(8))
 	_all.add_child(look.heading(say("seat.reads")))
 	_all.add_child(look.paragraph(say("seat.reads_about"), 3, 13, look.FAINT))
+	_is_above = mission.is_above(id)
 	var limits: Dictionary = mission.words.get("limits", {})
 	var said: Array = e.about if e.get("about") is Array else ([e.about] if e.has("about") else [])
 	var most := int(limits.get("paragraphs", 6))
@@ -167,6 +197,8 @@ func _role(id: String, e: Dictionary) -> void:
 	two.add_theme_constant_override("h_separation", 14)
 	two.add_theme_constant_override("v_separation", 10)
 	for key in TEXTS:
+		if key == "troops" and mission.is_above(id) and not e.has(key):
+			continue                       # they lead nobody
 		_text(key, mission.read(e[key]) if e.get(key) is String else "", int(limits.get("role_letters", 300)), 2, func(text: String) -> void:
 			mission.change(id, {key: text.replace("\n", " ") if text != "" else null}), two)
 	_all.add_child(two)
@@ -178,7 +210,11 @@ func _text(name: String, text: String, most: int, lines: int, done: Callable, in
 	var made: VBoxContainer = look.column(4)
 	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	made.add_child(look.label(say("seat." + name), 14, look.SOFT))
-	var field: TextEdit = parts.area(text, done, say("seat.%s_hint" % name), most, lines)
+	# Somebody who leads from above has no soldiers and can't win, so the example is another one.
+	var hint := "seat.%s_hint" % name
+	if _is_above and name in ["about", "wins"]:
+		hint += "_above"
+	var field: TextEdit = parts.area(text, done, say(hint), most, lines)
 	field.name = name
 	made.add_child(field)
 	into.add_child(made)
@@ -188,7 +224,7 @@ func _leads(id: String, e: Dictionary) -> void:
 	_all.add_child(look.heading(say("seat.leads")))
 	var seat: String = mission.name_of(id)
 	var mine := _led_by(seat)
-	if mine.is_empty():
+	if mine.is_empty() and not e.has("gods_eye"):
 		_all.add_child(look.paragraph(say("seat.leads_nobody"), 3, 13, look.WARN))
 	var others: Array = mission.ids("groups").filter(func(g: String) -> bool: return not g in mine and parts.same(mission.entry(g).get("side"), e.get("side")))
 	_all.add_child(chips(mine, func(g: String) -> void: mission.change(g, {"seat": null, "owner": "story"}), say("seat.add_group"), others, func(g: String) -> void: mission.change(g, {"seat": seat, "owner": null}), sheet.desk.place_for.bind(id)))

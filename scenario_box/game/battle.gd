@@ -1762,6 +1762,15 @@ func may_lead(n: String, seat: String) -> bool:
 	return g.seat in ["", seat] or not _start.has("others")
 
 
+## Whether nobody on the field, or still to come, is this seat's to lead. Without a side that is always so.
+func leads_nobody(seat: String) -> bool:
+	var side := str(_s.get("seats", {}).get(seat, {}).get("side", ""))
+	for n in _groups:
+		if side != "" and _groups[n].side == side and _open_to_players(_groups[n]) and _groups[n].seat in ["", seat]:
+			return false
+	return true
+
+
 static func _open_to_players(g: Dictionary) -> bool:
 	return g.owner != "frozen" and (g.players if g.players is bool else g.owner == "player" or g.lent)
 

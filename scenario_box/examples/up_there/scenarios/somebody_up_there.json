@@ -1,0 +1,1677 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@up.title",
+  "about": "@up.about",
+  "minutes": 7,
+  "tried_with": [],
+  "needs": [],
+  "desk": {
+    "demo": "somebody_up_there"
+  },
+  "note": "Shows a role that leads from above. God brings in trouble and help, with buttons or freely in Gods Eye View, and the ending says how close it was. Whatever comes by a button is announced, so that the players can do something about it. Without a God the story sends the trouble itself. Strengths and times are guesses until somebody has played it. x grows to the east, z to the south.",
+  "gods_eye": "no",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-F-BF",
+    "game": "0.1.261",
+    "buildings": {
+      "mill": {
+        "kind": "barn",
+        "at": [
+          -34,
+          130
+        ],
+        "size": [
+          13,
+          8
+        ],
+        "facing": 90
+      },
+      "mill_house": {
+        "kind": "house",
+        "at": [
+          -40,
+          196
+        ],
+        "size": [
+          9,
+          8
+        ],
+        "facing": 90
+      },
+      "chapel": {
+        "kind": "church",
+        "at": [
+          66,
+          -216
+        ],
+        "size": [
+          16,
+          13
+        ],
+        "facing": 270
+      }
+    },
+    "country": {
+      "fields": {
+        "stubble": {
+          "kind": "stubble",
+          "outline": [
+            [
+              20,
+              250
+            ],
+            [
+              150,
+              240
+            ],
+            [
+              156,
+              110
+            ],
+            [
+              24,
+              120
+            ]
+          ]
+        },
+        "green": {
+          "kind": "green",
+          "outline": [
+            [
+              -170,
+              -90
+            ],
+            [
+              -40,
+              -110
+            ],
+            [
+              -30,
+              -230
+            ],
+            [
+              -160,
+              -220
+            ]
+          ]
+        }
+      },
+      "towns": {
+        "hamlet": {
+          "kind": "town",
+          "at": [
+            -290,
+            250
+          ],
+          "radius": 45,
+          "name": "Lower Karrow",
+          "seed": 12
+        }
+      },
+      "roads": {
+        "bell_road": {
+          "points": [
+            [
+              -40,
+              620
+            ],
+            [
+              -30,
+              340
+            ],
+            [
+              0,
+              150
+            ],
+            [
+              -10,
+              20
+            ],
+            [
+              20,
+              -90
+            ],
+            [
+              34,
+              -200
+            ],
+            [
+              36,
+              -330
+            ],
+            [
+              60,
+              -620
+            ]
+          ]
+        },
+        "mill_road": {
+          "points": [
+            [
+              -290,
+              250
+            ],
+            [
+              -140,
+              190
+            ],
+            [
+              0,
+              150
+            ]
+          ]
+        },
+        "east_road": {
+          "points": [
+            [
+              34,
+              -200
+            ],
+            [
+              180,
+              -180
+            ],
+            [
+              400,
+              -170
+            ],
+            [
+              620,
+              -180
+            ]
+          ]
+        }
+      },
+      "rivers": {},
+      "plateaus": {},
+      "woods": {
+        "long_wood": {
+          "outline": [
+            [
+              -150,
+              70
+            ],
+            [
+              -60,
+              60
+            ],
+            [
+              -40,
+              20
+            ],
+            [
+              -45,
+              -40
+            ],
+            [
+              -70,
+              -70
+            ],
+            [
+              -150,
+              -60
+            ],
+            [
+              -170,
+              0
+            ]
+          ],
+          "density": 65
+        },
+        "far_wood": {
+          "outline": [
+            [
+              90,
+              30
+            ],
+            [
+              160,
+              40
+            ],
+            [
+              200,
+              -10
+            ],
+            [
+              180,
+              -70
+            ],
+            [
+              110,
+              -80
+            ],
+            [
+              80,
+              -30
+            ]
+          ],
+          "density": 65
+        }
+      },
+      "starts": {
+        "west_start": {
+          "at": [
+            -30,
+            340
+          ],
+          "side": "west"
+        },
+        "east_start": {
+          "at": [
+            420,
+            -171
+          ],
+          "side": "east"
+        }
+      }
+    },
+    "props": {
+      "wall_1": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            14,
+            176
+          ],
+          [
+            17,
+            142
+          ]
+        ],
+        "tall": 1.1
+      },
+      "hedge_1": {
+        "kind": "hedge",
+        "points": [
+          [
+            -14,
+            96
+          ],
+          [
+            -18,
+            48
+          ]
+        ],
+        "seed": 3
+      },
+      "hedge_2": {
+        "kind": "hedge",
+        "points": [
+          [
+            40,
+            -70
+          ],
+          [
+            52,
+            -120
+          ]
+        ],
+        "seed": 4
+      },
+      "wall_2": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            14,
+            -176
+          ],
+          [
+            -12,
+            -184
+          ]
+        ],
+        "tall": 1.1
+      },
+      "bales": {
+        "kind": "bale",
+        "at": [
+          34,
+          140
+        ],
+        "seed": 2
+      },
+      "cart": {
+        "kind": "crates",
+        "at": [
+          -14,
+          140
+        ],
+        "seed": 5
+      }
+    }
+  },
+  "sides": {
+    "west": {
+      "led_by": "players",
+      "shares": true
+    },
+    "east": {
+      "led_by": "story"
+    }
+  },
+  "seats": {
+    "first": {
+      "side": "west",
+      "name": "@up.first",
+      "kind": "@up.kind.squad",
+      "person": "arden",
+      "about": "@up.first.about",
+      "troops": "@up.first.troops",
+      "wins": "@up.wins"
+    },
+    "second": {
+      "side": "west",
+      "name": "@up.second",
+      "kind": "@up.kind.squad",
+      "person": "reyes",
+      "about": "@up.second.about",
+      "troops": "@up.second.troops",
+      "wins": "@up.wins"
+    },
+    "god": {
+      "name": "@up.god",
+      "kind": "@up.kind.god",
+      "about": [
+        "@up.god.about.1",
+        "@up.god.about.2"
+      ],
+      "troops": "@up.god.troops",
+      "wins": "@up.god.wins",
+      "gods_eye": [
+        "units",
+        "control",
+        "messages"
+      ]
+    }
+  },
+  "values": {
+    "set_out": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 40
+    },
+    "standing": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 40
+    },
+    "time_left": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 540
+    },
+    "leg": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 2,
+      "note": "0 on the way to the mill, 1 to the wood, 2 to the chapel"
+    },
+    "sent": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 3,
+      "note": "For how many of these places God has called men"
+    },
+    "aches": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 9
+    }
+  },
+  "places": {
+    "gate": {
+      "at": [
+        -30,
+        335
+      ],
+      "radius": 35
+    },
+    "mill": {
+      "at": [
+        0,
+        150
+      ],
+      "radius": 45
+    },
+    "mill_back": {
+      "at": [
+        -75,
+        150
+      ],
+      "radius": 20
+    },
+    "wood": {
+      "at": [
+        -5,
+        0
+      ],
+      "radius": 45
+    },
+    "wood_edge": {
+      "at": [
+        -78,
+        0
+      ],
+      "radius": 20
+    },
+    "chapel": {
+      "at": [
+        42,
+        -200
+      ],
+      "radius": 40
+    },
+    "east_road": {
+      "at": [
+        290,
+        -175
+      ],
+      "radius": 20
+    },
+    "behind_chapel": {
+      "at": [
+        62,
+        -262
+      ],
+      "radius": 15
+    },
+    "field_mill": {
+      "at": [
+        88,
+        205
+      ],
+      "radius": 8
+    },
+    "field_wood": {
+      "at": [
+        72,
+        75
+      ],
+      "radius": 8
+    },
+    "field_chapel": {
+      "at": [
+        -75,
+        -150
+      ],
+      "radius": 8
+    },
+    "ahead": {
+      "around": "ardens",
+      "radius": 25
+    }
+  },
+  "groups": {
+    "ardens": {
+      "side": "west",
+      "units": [
+        "rifles",
+        "medic"
+      ],
+      "at": "gate",
+      "people": [
+        "arden"
+      ],
+      "seat": "first"
+    },
+    "rockets": {
+      "side": "west",
+      "units": [
+        "rifles:6",
+        "at"
+      ],
+      "at": "gate",
+      "people": [
+        "reyes"
+      ],
+      "seat": "second"
+    },
+    "guard": {
+      "side": "east",
+      "units": [
+        "rifles:4"
+      ],
+      "at": "chapel",
+      "order": {
+        "do": "hold",
+        "place": "chapel"
+      }
+    },
+    "mill_men": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "mill_back",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "mill"
+      }
+    },
+    "wood_men": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "wood_edge",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wood"
+      }
+    },
+    "car": {
+      "side": "east",
+      "units": [
+        "apc"
+      ],
+      "at": "east_road",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "chapel"
+      },
+      "note": "The second squad has something against it"
+    },
+    "bell_men": {
+      "side": "east",
+      "units": [
+        "rifles:4"
+      ],
+      "at": "behind_chapel",
+      "waits": true,
+      "order": {
+        "do": "hold",
+        "place": "chapel"
+      }
+    }
+  },
+  "goals": {
+    "ring": {
+      "do": "story",
+      "side": "west",
+      "text": "@up.goal",
+      "place": "chapel"
+    }
+  },
+  "ends_by": "events",
+  "endings": {
+    "walk": {
+      "result": "won",
+      "title": "@up.walk.title",
+      "text": "@up.walk"
+    },
+    "through": {
+      "result": "won",
+      "title": "@up.through.title",
+      "text": "@up.through"
+    },
+    "close": {
+      "result": "won",
+      "title": "@up.close.title",
+      "text": "@up.close"
+    },
+    "nobody": {
+      "result": "lost",
+      "title": "@up.nobody.title",
+      "text": "@up.nobody"
+    },
+    "late": {
+      "result": "lost",
+      "title": "@up.late.title",
+      "text": "@up.late"
+    }
+  },
+  "achievements": {
+    "good_story": {
+      "title": "@up.ach",
+      "about": "@up.ach.about"
+    }
+  },
+  "briefing": [
+    {
+      "say": "@up.brief.1",
+      "who": "arden",
+      "look": "chapel"
+    },
+    {
+      "say": "@up.brief.2",
+      "who": "corrin",
+      "look": "mill"
+    },
+    {
+      "say": "@up.brief.3",
+      "who": "arden"
+    },
+    {
+      "draw": "arrow",
+      "from": "gate",
+      "to": "mill",
+      "ink": "blue"
+    },
+    {
+      "draw": "arrow",
+      "from": "mill",
+      "to": "chapel",
+      "ink": "blue",
+      "text": "@up.brief.way"
+    }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "arden",
+          "say": "@up.open.1",
+          "by": "near"
+        },
+        {
+          "who": "corrin",
+          "say": "@up.open.2",
+          "by": "radio"
+        },
+        {
+          "who": "arden",
+          "say": "@up.open.3",
+          "by": "near"
+        }
+      ]
+    },
+    "knee_mill": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@up.knee.mill",
+          "by": "radio"
+        }
+      ]
+    },
+    "knee_wood": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@up.knee.wood",
+          "by": "radio"
+        }
+      ]
+    },
+    "knee_car": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@up.knee.car",
+          "by": "radio"
+        },
+        {
+          "who": "arden",
+          "say": "@up.car.2",
+          "by": "near"
+        }
+      ]
+    },
+    "smoke": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@up.smoke",
+          "by": "radio"
+        }
+      ]
+    },
+    "bandages": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "arden",
+          "say": "@up.bandages",
+          "by": "near"
+        }
+      ]
+    },
+    "past_mill": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@up.past",
+          "by": "radio"
+        }
+      ]
+    },
+    "at_the_door": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "arden",
+          "say": "@up.door",
+          "by": "near"
+        }
+      ]
+    },
+    "home": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@up.home",
+          "by": "radio"
+        }
+      ]
+    },
+    "knee_bell": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@up.knee.bell",
+          "by": "radio"
+        }
+      ]
+    },
+    "shell": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "arden",
+          "say": "@up.shell",
+          "by": "near"
+        }
+      ]
+    },
+    "ache_1": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@up.ache.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "ache_2": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@up.ache.2",
+          "by": "radio"
+        },
+        {
+          "who": "arden",
+          "say": "@up.ache.2b",
+          "by": "near"
+        }
+      ]
+    },
+    "ache_3": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@up.ache.3",
+          "by": "radio"
+        }
+      ]
+    }
+  },
+  "events": {
+    "opening": {
+      "folder": "Start",
+      "when": {
+        "after": "0:02"
+      },
+      "do": [
+        {
+          "card": "@up.title",
+          "sub": "@up.time",
+          "to": "west"
+        },
+        {
+          "card": "@up.card.god",
+          "sub": "@up.card.god.sub",
+          "for": "0:09",
+          "to": "god"
+        },
+        {
+          "set": "set_out",
+          "to": "=men(\"ardens\") + men(\"rockets\")"
+        },
+        {
+          "set": "standing",
+          "to": "=set_out"
+        },
+        {
+          "countdown": "time_left",
+          "for": "9:00"
+        },
+        {
+          "show": "time_left",
+          "text": "@up.time_left",
+          "like": "time"
+        },
+        {
+          "show": "standing",
+          "text": "@up.standing",
+          "to": "god"
+        },
+        {
+          "talk": "opening"
+        }
+      ]
+    },
+    "the_way": {
+      "folder": "Start",
+      "note": "The card for God first, then where they will walk",
+      "when": {
+        "after": "0:12"
+      },
+      "do": [
+        {
+          "mark": "@up.mark.first",
+          "place": "mill",
+          "to": "god"
+        },
+        {
+          "mark": "@up.mark.then",
+          "place": "wood",
+          "to": "god"
+        },
+        {
+          "mark": "@up.mark.last",
+          "place": "chapel",
+          "to": "god"
+        }
+      ]
+    },
+    "count": {
+      "folder": "Start",
+      "note": "God sees how many are still on their feet",
+      "when": {
+        "is": "=set_out > 0 and standing ~= men(\"ardens\") + men(\"rockets\")"
+      },
+      "repeat": {
+        "rest": "0:01"
+      },
+      "do": [
+        {
+          "set": "standing",
+          "to": "=men(\"ardens\") + men(\"rockets\")"
+        }
+      ]
+    },
+    "ai_walks": {
+      "folder": "Start",
+      "note": "If only God is played, the AI leads both squads and needs to know the way",
+      "when": {
+        "all": [
+          {
+            "after": "0:12"
+          },
+          {
+            "not": {
+              "played": "first"
+            }
+          },
+          {
+            "not": {
+              "played": "second"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "order": "ardens",
+          "do": "move",
+          "place": "mill"
+        },
+        {
+          "order": "rockets",
+          "do": "move",
+          "place": "mill"
+        },
+        {
+          "wait_until": {
+            "any": [
+              {
+                "enters": "mill",
+                "who": "ardens"
+              },
+              {
+                "enters": "mill",
+                "who": "rockets"
+              }
+            ]
+          },
+          "give_up": "1:50"
+        },
+        {
+          "order": "ardens",
+          "do": "move",
+          "place": "wood"
+        },
+        {
+          "order": "rockets",
+          "do": "move",
+          "place": "wood"
+        },
+        {
+          "wait_until": {
+            "any": [
+              {
+                "enters": "wood",
+                "who": "ardens"
+              },
+              {
+                "enters": "wood",
+                "who": "rockets"
+              }
+            ]
+          },
+          "give_up": "1:40"
+        },
+        {
+          "order": "ardens",
+          "do": "move",
+          "place": "chapel"
+        },
+        {
+          "order": "rockets",
+          "do": "move",
+          "place": "chapel"
+        }
+      ]
+    },
+    "god_ahead": {
+      "folder": "God's buttons",
+      "note": "The mill, then the wood, then the chapel, each once. Gone once they are there: nobody should appear in front of their feet",
+      "when": {
+        "all": [
+          {
+            "called": "@up.call.ahead",
+            "to": "god"
+          },
+          {
+            "is": "=sent <= leg"
+          },
+          {
+            "not": {
+              "enters": "chapel",
+              "who": "west"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:10",
+        "most": 3
+      },
+      "do": [
+        {
+          "set": "sent",
+          "to": "=leg + 1"
+        },
+        {
+          "if": {
+            "is": "=leg == 0"
+          },
+          "then": [
+            {
+              "talk": "knee_mill",
+              "meanwhile": true
+            },
+            {
+              "wait": "0:08"
+            },
+            {
+              "send": "mill_men"
+            },
+            {
+              "mark": "@up.mark.mill",
+              "place": "mill_back",
+              "ink": "red",
+              "to": "god"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=leg == 1"
+              },
+              "then": [
+                {
+                  "talk": "knee_wood",
+                  "meanwhile": true
+                },
+                {
+                  "wait": "0:08"
+                },
+                {
+                  "send": "wood_men"
+                },
+                {
+                  "mark": "@up.mark.wood",
+                  "place": "wood_edge",
+                  "ink": "red",
+                  "to": "god"
+                }
+              ],
+              "else": [
+                {
+                  "talk": "knee_bell",
+                  "meanwhile": true
+                },
+                {
+                  "wait": "0:08"
+                },
+                {
+                  "send": "bell_men"
+                },
+                {
+                  "mark": "@up.mark.bell",
+                  "place": "behind_chapel",
+                  "ink": "red",
+                  "to": "god"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "god_car": {
+      "folder": "God's buttons",
+      "note": "From the mill on, and gone once they are at the chapel",
+      "when": {
+        "all": [
+          {
+            "called": "@up.call.car",
+            "to": "god"
+          },
+          {
+            "is": "=leg >= 1"
+          },
+          {
+            "not": {
+              "enters": "chapel",
+              "who": "west"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "knee_car",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:08"
+        },
+        {
+          "send": "car"
+        },
+        {
+          "mark": "@up.mark.car",
+          "place": "east_road",
+          "ink": "red",
+          "to": "god"
+        }
+      ]
+    },
+    "god_shell": {
+      "folder": "God's buttons",
+      "note": "Into the open field, about 80 m from the road: it only frightens",
+      "when": {
+        "called": "@up.call.shell",
+        "to": "god"
+      },
+      "repeat": {
+        "rest": "0:45",
+        "most": 5
+      },
+      "do": [
+        {
+          "talk": "shell",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:02"
+        },
+        {
+          "if": {
+            "is": "=leg == 0"
+          },
+          "then": [
+            {
+              "explode": "field_mill",
+              "size": "small"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=leg == 1"
+              },
+              "then": [
+                {
+                  "explode": "field_wood",
+                  "size": "small"
+                }
+              ],
+              "else": [
+                {
+                  "explode": "field_chapel",
+                  "size": "small"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "god_knee": {
+      "folder": "God's buttons",
+      "note": "A false alarm. There is always something to press, and too many of them make his warnings worth less",
+      "when": {
+        "all": [
+          {
+            "called": "@up.call.knee",
+            "to": "god"
+          },
+          {
+            "not": {
+              "done": "ring"
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:40",
+        "most": 9
+      },
+      "do": [
+        {
+          "add": "aches",
+          "by": 1
+        },
+        {
+          "if": {
+            "is": "=aches == 1 or aches == 4 or aches == 7"
+          },
+          "then": [
+            {
+              "talk": "ache_1",
+              "meanwhile": true
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=aches == 2 or aches == 5 or aches == 8"
+              },
+              "then": [
+                {
+                  "talk": "ache_2",
+                  "meanwhile": true
+                }
+              ],
+              "else": [
+                {
+                  "talk": "ache_3",
+                  "meanwhile": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "god_smoke": {
+      "folder": "God's buttons",
+      "when": {
+        "called": "@up.call.smoke",
+        "to": "god"
+      },
+      "repeat": {
+        "rest": "0:40",
+        "most": 3
+      },
+      "do": [
+        {
+          "smoke": "ahead",
+          "for": "0:25"
+        },
+        {
+          "talk": "smoke",
+          "meanwhile": true
+        }
+      ]
+    },
+    "god_bandages": {
+      "folder": "God's buttons",
+      "note": "Only once somebody has fallen",
+      "when": {
+        "all": [
+          {
+            "called": "@up.call.bandages",
+            "to": "god"
+          },
+          {
+            "is": "=set_out > 0 and standing < set_out"
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "1:30",
+        "most": 2
+      },
+      "do": [
+        {
+          "revive": "west"
+        },
+        {
+          "resupply": "west"
+        },
+        {
+          "talk": "bandages",
+          "meanwhile": true
+        }
+      ]
+    },
+    "too_quiet": {
+      "folder": "God's buttons",
+      "note": "A nudge for a God who only watches. The four at the chapel don't count",
+      "when": {
+        "all": [
+          {
+            "played": "god"
+          },
+          {
+            "after": "0:30"
+          },
+          {
+            "men": "east",
+            "at_most": 4
+          },
+          {
+            "not": {
+              "enters": "chapel",
+              "who": "west"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:35",
+      "repeat": {
+        "rest": "1:00",
+        "most": 4
+      },
+      "do": [
+        {
+          "card": "@up.quiet",
+          "sub": "@up.quiet.sub",
+          "to": "god"
+        }
+      ]
+    },
+    "story_mill": {
+      "folder": "Without a God",
+      "when": {
+        "all": [
+          {
+            "after": "0:40"
+          },
+          {
+            "not": {
+              "played": "god"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "knee_mill",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:08"
+        },
+        {
+          "send": "mill_men"
+        },
+        {
+          "mark": "@up.mark.mill",
+          "place": "mill_back",
+          "ink": "red",
+          "to": "god"
+        }
+      ]
+    },
+    "story_wood": {
+      "folder": "Without a God",
+      "when": {
+        "all": [
+          {
+            "any": [
+              {
+                "after": "0:15",
+                "since": "left_mill"
+              }
+            ]
+          },
+          {
+            "not": {
+              "played": "god"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "talk": "knee_wood",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:08"
+        },
+        {
+          "send": "wood_men"
+        },
+        {
+          "mark": "@up.mark.wood",
+          "place": "wood_edge",
+          "ink": "red",
+          "to": "god"
+        }
+      ]
+    },
+    "left_mill": {
+      "folder": "On the way",
+      "note": "God hears what is possible now",
+      "when": {
+        "enters": "mill",
+        "who": "west"
+      },
+      "do": [
+        {
+          "set": "leg",
+          "to": 1
+        },
+        {
+          "card": "@up.leg.1",
+          "sub": "@up.leg.1.sub",
+          "to": "god"
+        },
+        {
+          "wait": "0:03"
+        },
+        {
+          "talk": "past_mill"
+        }
+      ]
+    },
+    "left_wood": {
+      "folder": "On the way",
+      "when": {
+        "enters": "wood",
+        "who": "west"
+      },
+      "do": [
+        {
+          "set": "leg",
+          "to": 2
+        },
+        {
+          "card": "@up.leg.2",
+          "sub": "@up.leg.2.sub",
+          "to": "god"
+        }
+      ]
+    },
+    "story_bandages": {
+      "folder": "Without a God",
+      "when": {
+        "all": [
+          {
+            "all": [
+              {
+                "is": "=set_out > 0 and standing <= set_out / 2"
+              },
+              {
+                "enters": "wood",
+                "who": "west"
+              }
+            ]
+          },
+          {
+            "not": {
+              "played": "god"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "revive": "west"
+        },
+        {
+          "resupply": "west"
+        },
+        {
+          "talk": "bandages",
+          "meanwhile": true
+        }
+      ]
+    },
+    "story_car": {
+      "folder": "Without a God",
+      "when": {
+        "all": [
+          {
+            "all": [
+              {
+                "enters": "wood",
+                "who": "west"
+              },
+              {
+                "is": "=standing > set_out / 2"
+              }
+            ]
+          },
+          {
+            "not": {
+              "played": "god"
+            }
+          }
+        ]
+      },
+      "stays_true": "0:20",
+      "do": [
+        {
+          "talk": "knee_car",
+          "meanwhile": true
+        },
+        {
+          "wait": "0:08"
+        },
+        {
+          "send": "car"
+        },
+        {
+          "mark": "@up.mark.car",
+          "place": "east_road",
+          "ink": "red",
+          "to": "god"
+        }
+      ]
+    },
+    "at_the_door": {
+      "folder": "The end",
+      "when": {
+        "enters": "chapel",
+        "who": "west"
+      },
+      "do": [
+        {
+          "talk": "at_the_door"
+        }
+      ]
+    },
+    "rings": {
+      "folder": "The end",
+      "note": "Both are there, or one is and the other has fallen or doesn't come",
+      "when": {
+        "all": [
+          {
+            "any": [
+              {
+                "enters": "chapel",
+                "who": "ardens",
+                "share": "half"
+              },
+              {
+                "enters": "chapel",
+                "who": "rockets",
+                "share": "half"
+              }
+            ]
+          },
+          {
+            "not": {
+              "holds": "chapel",
+              "side": "east"
+            }
+          },
+          {
+            "any": [
+              {
+                "all": [
+                  {
+                    "enters": "chapel",
+                    "who": "ardens",
+                    "share": "half"
+                  },
+                  {
+                    "enters": "chapel",
+                    "who": "rockets",
+                    "share": "half"
+                  }
+                ]
+              },
+              {
+                "gone": "ardens"
+              },
+              {
+                "gone": "rockets"
+              },
+              {
+                "after": "1:00",
+                "since": "at_the_door"
+              }
+            ]
+          }
+        ]
+      },
+      "stays_true": "0:05",
+      "do": [
+        {
+          "finish": "ring"
+        },
+        {
+          "hide": "time_left"
+        },
+        {
+          "talk": "home"
+        },
+        {
+          "if": {
+            "is": "=standing <= set_out / 2"
+          },
+          "then": [
+            {
+              "award": "good_story",
+              "to": "god"
+            },
+            {
+              "end": "close"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=standing >= set_out - 2"
+              },
+              "then": [
+                {
+                  "end": "walk"
+                }
+              ],
+              "else": [
+                {
+                  "end": "through"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "nobody_left": {
+      "folder": "The end",
+      "when": {
+        "all": [
+          {
+            "gone": "ardens"
+          },
+          {
+            "gone": "rockets"
+          }
+        ]
+      },
+      "do": [
+        {
+          "fail": "ring"
+        },
+        {
+          "end": "nobody"
+        }
+      ]
+    },
+    "too_late": {
+      "folder": "The end",
+      "when": {
+        "all": [
+          {
+            "ran_out": "time_left"
+          },
+          {
+            "not": {
+              "done": "ring"
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "fail": "ring"
+        },
+        {
+          "end": "late"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "scenario": "somebody_up_there",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "distance",
+  "note": "Too much of it, and nobody is left",
+  "seats": {
+    "first": "player",
+    "second": "player",
+    "god": "player"
+  },
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "ardens",
+      "to": "mill"
+    },
+    {
+      "at": "0:15",
+      "walk": "rockets",
+      "to": "mill"
+    },
+    {
+      "at": "0:30",
+      "call": "god_ahead"
+    },
+    {
+      "at": "1:45",
+      "walk": "ardens",
+      "to": "wood"
+    },
+    {
+      "at": "1:50",
+      "walk": "rockets",
+      "to": "wood"
+    },
+    {
+      "at": "1:55",
+      "call": "god_ahead"
+    },
+    {
+      "at": "1:56",
+      "call": "god_car"
+    },
+    {
+      "at": "2:20",
+      "kill": "ardens"
+    },
+    {
+      "at": "2:30",
+      "kill": "rockets"
+    },
+    {
+      "at": "3:00",
+      "walk": "ardens",
+      "to": "chapel"
+    },
+    {
+      "at": "3:05",
+      "walk": "rockets",
+      "to": "chapel"
+    }
+  ],
+  "expect": {
+    "ending": "nobody",
+    "failed": [
+      "ring"
+    ],
+    "never": [
+      "at_the_door"
+    ]
+  }
+}

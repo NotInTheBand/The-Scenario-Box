@@ -256,6 +256,8 @@ func _is_for(message: Dictionary, who: Dictionary) -> bool:
 	if _alone:
 		return rules.is_for_side(message, _seats, seat)
 	var to: Variant = message.get("to", "everyone")
+	if to is String and _sides.get(seat) == "" and to in _sides.values():      # from above one sees what any side sees
+		return true
 	return to == "everyone" or seat != "" and (to == seat or to == _sides.get(seat))
 
 

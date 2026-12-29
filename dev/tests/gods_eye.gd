@@ -166,7 +166,13 @@ func rights() -> void:
 	check(r.now().on and r.now().may == r.PARTS and r.now().alone and r.now().why == "", "alone all of it")
 	s["gods_eye"] = ["messages", "units", "tanks"]
 	check(r.now().may == ["units", "messages"], "or what the maker allows")
+	s.seats["god"] = {"side": "", "name": "God", "gods_eye": ["messages"]}
+	mode.battle.seat = "god"
+	check(r.now().may == ["messages"], "whoever has such a role gets what stands in the role")
 	s["gods_eye"] = "no"
+	check(r.now().on and r.now().may == ["messages"], "also where the scenario gives the host nothing")
+	s.seats.erase("god")
+	mode.battle.seat = ""
 	check(not r.now().on and r.now().may.is_empty() and r.now().why != "" and not r.now().can_ask, "or none of it")
 	s.erase("gods_eye")
 	mode.nobody_else = false

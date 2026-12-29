@@ -398,7 +398,7 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.check.connect(func(pack: String, yes: bool) -> void: said.emit({m = "check" if yes else "check_not", pack = pack}))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
 			var picks: Dictionary = _page.picks(pack, scenario)
-			said.emit({m = "start", pack = pack, scenario = scenario}.merged({} if picks.is_empty() else {picks = picks})))
+			said.emit({m = "start", pack = pack, scenario = scenario}.merged({} if picks.is_empty() else {picks = picks}).merged({} if _page.seat_for(pack, scenario) == "" else {seat = _page.seat_for(pack, scenario)})))
 		add_child(_page)
 		return
 	# Why something didn't start is still true when the list comes anew.
@@ -690,6 +690,7 @@ func begin_scenario(play: Dictionary) -> void:
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
 	_talk.at_left = play.get("builds", false)
+	_talk.from_above = _table(_table(_table(play.get("data")).get("seats")).get(play.get("seat", ""))).has("gods_eye")
 	if play.get("alone", true) and _table(play.get("data")).get("briefing") is Array:
 		_talk.read_before = _briefing_of_play(false).goals.map(func(goal: Dictionary) -> String: return goal.text)
 	_talk.news.connect(func(kind: String) -> void: _sound_for(kind, kind == "ask"))
@@ -952,7 +953,10 @@ func show(message: Dictionary) -> bool:
 			for n in _table(message.get("names")):
 				names[n] = _words(message.names[n])
 			var card := _words(message.get("text", ""), names.merged(_table(message.get("with"))))
-			if _talk.covered:                      # its dark band would hide the battle from the host
+			if _talk.covered and str(message.get("to", "")) == str(_play.get("seat", "")) and _side() == "":      # meant for them
+				var sub := _words(message.get("sub", ""), names.merged(_table(message.get("with"))))
+				_talk.show_notice(card if sub == "" else card + "\n" + sub, look.ACCENT, float(message.get("seconds", 5)))
+			elif _talk.covered:                    # its dark band would hide the battle from the host
 				_talk.show_notice(look.say("eye.card", {"text": card}), look.ACCENT, float(message.get("seconds", 5)))
 			else:
 				_talk.show_card(card, _words(message.get("sub", ""), names.merged(_table(message.get("with")))), float(message.get("seconds", 5)))
@@ -1031,6 +1035,8 @@ func show(message: Dictionary) -> bool:
 func is_mine(who: Variant) -> bool:
 	if not who is String or who == "":
 		return false
+	if on_no_side():                       # what the players do from below is theirs
+		return who == str(_play.get("seat", ""))
 	var seats := _table(_table(_play.get("data")).get("seats"))
 	return who in ["everyone", _side(), str(_play.get("seat", ""))] or _play.get("alone", true) and seats.has(who) and str(_table(seats[who]).get("side", "")) == _side()
 
@@ -1178,7 +1184,10 @@ func _new_briefing(shown: Dictionary) -> CanvasLayer:
 func _briefing_of_play(heard := true) -> Dictionary:
 	var data := _table(_play.data)
 	var plan: Dictionary = _table(_play.get("plan")).duplicate()
-	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), facts = "", plan = plan}
+	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), wins = "", facts = "", plan = plan}
+	if on_no_side():                       # they have no goals of their own, so what they are there for stands here
+		var role := _table(_table(data.get("seats")).get(_play.get("seat", "")))
+		shown.wins = _words(role.wins) if role.has("wins") else look.say("together.above.wins")
 	if int(data.get("minutes", 0)) > 0:
 		shown.facts = look.say("page.minutes", {count = int(data.minutes)})
 	plan.drawings = []
@@ -1265,7 +1274,7 @@ func _line(message: Dictionary) -> Dictionary:
 # Without `to` it is meant for this player: whoever sent it has looked already.
 func _sign(message: Dictionary) -> void:
 	var to := str(message.get("to", ""))
-	if _signs == null or not to in ["", "everyone", _side(), str(_play.get("seat", ""))]:
+	if _signs == null or not (on_no_side() or to in ["", "everyone", _side(), str(_play.get("seat", ""))]):
 		return
 	var who := str(message.get("who", ""))
 	if message.get("on") != true:
@@ -1295,6 +1304,7 @@ func _goal_sign(message: Dictionary) -> void:
 		_signs.take(id)
 
 
+const MOST_HELPERS := 8        # names on the closing screen
 const NAMES_FIRST := 6.0       # until then words on the map are the names of places, and nothing new
 
 # Words that stay on the map. They are also said once, because the place may be anywhere. Not at the beginning: there the
@@ -1309,7 +1319,7 @@ func _mark(message: Dictionary) -> void:
 		if _signs.says(id) == words:
 			return
 		_signs.put(id, words, ink, at)
-		if message.has("t") and float(message.t) < NAMES_FIRST:
+		if message.get("known") == true or message.has("t") and float(message.t) < NAMES_FIRST:
 			return
 	_talk.show_notice(words, ink)
 
@@ -1383,10 +1393,29 @@ func _counted(message: Dictionary) -> Dictionary:
 	return one
 
 
+## Whether the player at this computer plays for no side: they watch, or have a role without one. Nothing is won or lost for them.
+func on_no_side() -> bool:
+	var seats := _table(_table(_play.get("data")).get("seats"))
+	return _side() == "" and (seats.has(_play.get("seat", "")) or not _play.get("alone", true))
+
+
+# For them: who has won.
+func _who_won(message: Dictionary) -> String:
+	var results := _table(message.get("results"))
+	if results.size() < 2:                 # people lead one side only
+		return look.say("end.players_won" if message.get("result") == "won" else "end.players_lost")
+	for one in results:
+		if results[one] == "won":
+			return look.say("end.side_won", {side = _name_of_side(str(one))})
+	return look.say("end.nobody")
+
+
 ## [ending, whether it is won], for the player at this computer. Where people lead two sides, "won" for one is "lost" for the other.
 func how_it_ended(message: Dictionary) -> Array:
 	var name := str(message.get("ending", ""))
 	var results := _table(message.get("results"))
+	if on_no_side():
+		return [name, false]
 	if results.size() < 2:
 		return [name, message.get("result") == "won"]
 	var mine := str(results.get(_side(), message.get("result")))
@@ -1401,24 +1430,30 @@ func _end(message: Dictionary) -> void:
 	var against: bool = _table(message.get("results")).size() > 1
 	var nobody: bool = against and not "won" in _table(message.results).values()
 	var declared := _table(_table(data.get("endings")).get(name))
+	var neither := on_no_side()
 	var goals := []
 	var states := _table(message.get("goals"))
 	var known := _table(data.get("goals"))
 	for goal in known:
 		# A goal the player never heard of stays a secret.
-		if states.has(goal) and (not against or str(_table(known[goal]).get("side", "")) == _side()):
+		if states.has(goal) and (not against or neither or str(_table(known[goal]).get("side", "")) == _side()):
 			goals.append({text = _words(_table(known[goal]).get("text", "")), state = str(states[goal]), optional = _table(known[goal]).get("optional", false) == true})
 	for goal in _talk._goals.values():
 		if not known.has(goal.goal) and states.has(goal.goal):
 			goals.append({text = goal.text, state = str(states[goal.goal]), optional = goal.optional})
 	var shown := {
-		result = "won" if won else "lost", scenario = _words(data.get("title", "")),
+		result = "over" if neither else "won" if won else "lost", scenario = _words(data.get("title", "")),
 		title = _words(declared.title, message.get("with")) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
 		why = _words(message.get("why") if message.get("why") else declared.get("text", ""), message.get("with")),
 		seconds = float(message.get("seconds", 0)), goals = goals, may = _play.get("host", true),
 		together = not _play.get("alone", true), testing = _play.get("testing", false),
 		helped = message.get("helped") == true,
 	}
+	if neither:
+		shown.title = look.say("end.over_for_all")
+		shown.why = "\n".join([_who_won(message), shown.why].filter(func(x: String) -> bool: return x != ""))
+	if message.get("helped_by") is Array:
+		shown.helped_by = message.helped_by.slice(0, MOST_HELPERS).map(func(x: Variant) -> String: return str(x).left(40))
 	var results := _table(message.get("results")) if against else {}
 	if message.get("played") is Array:
 		shown.played = message.played
@@ -1426,7 +1461,7 @@ func _end(message: Dictionary) -> void:
 	shown.achievements = _earned_here(message)
 	var losses := _table(message.get("losses"))
 	var side := _side()
-	if shown.why == "" and message.get("nobody_left", "") != "":
+	if shown.why == "" and not neither and message.get("nobody_left", "") != "":
 		shown.why = look.say("end.nobody_left" if message.nobody_left in [side, "everyone"] else "end.nobody_left_theirs")
 	if losses.has(side):
 		var theirs := {men = 0, vehicles = 0}
@@ -1453,12 +1488,15 @@ func _end(message: Dictionary) -> void:
 	# The recording belongs to the ending's own text. An event may have given another reason.
 	if declared.has("voice") and shown.why == _words(declared.get("text", "")):
 		sound.say_line(_sound(declared.voice), "near", 0.0, false)
-	var closing := _music_for([name, "won" if won else "lost"])
+	var moments := [name, "won" if won else "lost"]
+	if neither:                      # neither a triumph nor a dirge
+		moments = moments.slice(0, 0 if name in ["won", "lost"] else 1)
+	var closing := _music_for(moments)
 	music.play(closing, 1.5)
 	if closing == "":
 		steer.give_back()
 	around.end_all(true, 2.5)
-	_sound_around([name, "won" if won else "lost"])
+	_sound_around(moments)
 	if message.get("above") is Array:
 		shown.above = message.above
 		shown.keep = message.get("keep", false) == true
@@ -1467,7 +1505,7 @@ func _end(message: Dictionary) -> void:
 	# "easy" comes before "normal", and that before "hard".
 	var levels: Array = _table(_table(_play.get("data")).get("levels")).keys()
 	var lower: int = levels.find(_play.get("level", "")) - 1
-	if not won and _play.get("alone", true) and lower >= 0 and levels[lower] in ["easy", "normal"]:
+	if not won and not neither and _play.get("alone", true) and lower >= 0 and levels[lower] in ["easy", "normal"]:
 		shown.easier = levels[lower]
 		shown.easier_says = _words(_table(_table(_table(_play.data).get("difficulty")).get("says")).get(levels[lower], ""))
 		if shown.easier_says == "":
@@ -1646,10 +1684,21 @@ func _side() -> String:
 	return str(_table(_table(_table(_play.get("data")).get("seats")).get(_play.get("seat", ""))).get("side", ""))
 
 
+# As the maker calls it.
+func _name_of_side(side: String) -> String:
+	var called := _words(_table(_table(_table(_play.get("data")).get("sides")).get(side)).get("name", ""))
+	return called if called != "" else side.capitalize()
+
+
 func _colour(side: Variant) -> Color:
 	if side == null or str(side) == "":
 		return look.SOFT
-	return look.side_colour(str(side), _side(), _table(_table(_play.get("data")).get("sides")).keys())
+	var sides := _table(_table(_play.get("data")).get("sides"))
+	var own := _side()
+	if own == "" and on_no_side():         # from above, those who are led by people look like one's own, as in Gods Eye View
+		var led := sides.keys().filter(func(n: Variant) -> bool: return _table(sides[n]).get("led_by") == "players")
+		own = str(led[0]) if not led.is_empty() else ""
+	return look.side_colour(str(side), own, sides.keys())
 
 
 ## `values` came with the message: what stands between { and } in its texts.

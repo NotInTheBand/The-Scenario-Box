@@ -18,6 +18,7 @@ const GOALS_WIDE := 300.0
 const LATER := {"extra": 1, "achievement": 2}     # news that lets others go first
 const NEWS_FOR := 5.0                  # how long a new goal, or one that is done, stands at the top
 const FRESH_FOR := 12.0                # how long it is marked in the list. After that, what is done is only counted
+const HIGHEST := 70.0                  # as far up as they go for somebody who leads from above
 const SOON := 30.0                     # a countdown that has less left than this
 const GOALS_TOP := 292.0
 ## Answers a question or skips a line without the mouse. The game uses F3, F4, F8 and F11, and the player may use any other for the battle.
@@ -28,6 +29,8 @@ var covered := false                   # something else stands where the goals a
 var at_left := false                   # the goals stand at the left, because the game's build panel is at the right (a skirmish)
 var look: RefCounted
 var portrait_script: GDScript
+## This player's role has Gods Eye View. Such a role often has many calls, so while they just watch these may stand higher.
+var from_above := false
 var now := 0.0
 ## Room at the top that something else takes. What is said there makes way at once.
 var below := 0.0:
@@ -169,7 +172,7 @@ func _keep_in() -> void:
 		return
 	_keeping = true
 	while is_inside_tree() and is_instance_valid(_goals_box) and _tight < 5 and _goals_box.visible:
-		if _goals_box.get_combined_minimum_size().y <= get_viewport().get_visible_rect().size.y - GOALS_TOP - 10.0:
+		if _goals_box.get_combined_minimum_size().y <= get_viewport().get_visible_rect().size.y - (HIGHEST if from_above else GOALS_TOP) - 10.0:
 			break
 		_tight += 1
 		for name in _call_buttons:
@@ -844,6 +847,8 @@ func _show_boxes() -> void:
 	_rules[0].visible = _counters_list.visible and _goals_list.visible
 	_rules[1].visible = _calls_box.visible and (_counters_list.visible or _goals_list.visible)
 	_goals_box.visible = not covered and not _aside and not (_goals.is_empty() and _counters.is_empty() and not _calls_box.visible)
+	if from_above:
+		_goals_box.offset_top = clampf(_root.get_viewport_rect().size.y - 12.0 - _goals_box.get_combined_minimum_size().y, HIGHEST, GOALS_TOP)
 	_goals_box.reset_size.call_deferred()
 
 

@@ -11,6 +11,7 @@ const L := {
 		"mines": {"do": "lay_mines", "count": 12, "costs": {"supplies": 5}},
 		"well": {"do": "heal", "costs": {"supplies": 2}, "for_each": "man"},
 		"lead": {"do": "order"},
+		"fresh": {"do": "refill", "costs": {"infantry": 1}, "for_each": "man"},
 	},
 }
 const SIZES := {"rifles": [8, 0], "mg": [4, 0], "tank": [0, 1]}
@@ -50,7 +51,7 @@ func _count(units: Array) -> Dictionary:
 
 
 func _bill(action: Dictionary, own := "west") -> Dictionary:
-	return limits.bill(L, action, own, _count, func(who: Array) -> Dictionary: return {"men": 5 * who.size(), "vehicles": 0, "sides": who.map(func(n: String) -> String: return n.get_slice("_", 0))})
+	return limits.bill(L, action, own, _count, func(who: Array) -> Dictionary: return {"men": 5 * who.size(), "vehicles": 0, "lost": {"men": 3 * who.size(), "vehicles": 0}, "sides": who.map(func(n: String) -> String: return n.get_slice("_", 0))})
 
 
 func _place(units: Array, side := "west", more := {}) -> Dictionary:
@@ -75,10 +76,12 @@ func test_what_it_costs() -> void:
 	same(_bill(_place(["tank"], "east")).price, {"supplies": 40}, "a tank, by the piece, and nothing of what costs 0")
 	same(_bill(_place(["tank:3"])).times, {"tanks": 3}, "three tanks are three")
 	same(_bill({"a": "heal", "who": ["west_1", "west_2"]}).price, {"supplies": 20}, "for each man helped")
+	same(_bill({"a": "refill", "who": ["west_1", "west_2"]}).price, {"infantry": 6}, "for each man who comes, not for those who stand there")
 	same(_bill({"a": "order", "who": ["west_1"], "do": "hold"}).price, {}, "orders cost nothing here")
 	var many := _bill({"a": "many", "actions": [_place(["rifles"]), _place(["mg"]), {"a": "heal", "who": ["west_1"]}]})
 	same([many.price, many.times], [{"infantry": 12, "supplies": 10}, {"squads": 2, "well": 1}], "several at once are paid together")
 	same(limits.price(L, "squads", 8), {"infantry": 8}, "the price before the click")
+	same(limits.price(L, "squads", 0, 1), {"infantry": 1}, "a vehicle isn't free where each man costs")
 
 
 func test_what_is_refused() -> void:
@@ -99,6 +102,7 @@ func test_what_is_refused() -> void:
 			[{"a": "do", "steps": [{"smoke": "farm", "for": "0:25"}]}, "extras", "a name instead of a spot"],
 			[{"a": "do", "steps": [{"smoke": [0, 0], "for": "0:25"}], "with": {"places": {}}}, "not_here", "something brought along"],
 			[{"a": "do", "steps": [{"if": {"after": 1}, "then": [{"smoke": [0, 0]}]}]}, "not_here", "a step inside of another"],
+			[{"a": "do", "steps": [{"smoke": ["a", "b"], "for": "0:25"}]}, "extras", "a spot of words"],
 			[{"a": "do", "steps": []}, "not_here", "no step"],
 			[{"a": "many", "actions": [_place(["rifles"]), {"a": "remove", "who": ["east_1"]}]}, "not_here", "several, and one isn't allowed"]]:
 		var got := _bill(x[0])
@@ -119,6 +123,14 @@ func test_what_is_missing() -> void:
 	same(ask.call({"a": "kill", "who": []}), {"why": "not_here"}, "what isn't allowed isn't looked at any further")
 
 
+func test_what_comes_back() -> void:
+	var a := {"gods_eye": {"resources": {"men": {"each_minute": 5}, "shells": {}}}}
+	var b := {"gods_eye": {"resources": {"men": {"each_minute": 2.5}, "smoke": {"each_minute": 1}}}}
+	same(limits.each_minute({"gods_eye": "no", "seats": {"a": a, "b": b, "c": {"gods_eye": ["units"]}, "d": {}}}), {"men": 5.0, "smoke": 1.0}, "once for two roles, the larger one")
+	same(limits.each_minute(b.merged({"seats": {"a": a}})), {"men": 5.0, "smoke": 1.0}, "also between scenario and role")
+	same(limits.each_minute({}), {}, "without any")
+
+
 func test_where_and_to_whom() -> void:
 	same([limits.may_be_here(L, "squads", ["gate", "farm"]), limits.may_be_here(L, "squads", ["gate"]), limits.may_be_here(L, "smoke", [])], [true, false, true], "where")
 	same([limits.led_by(L, "squads", ["farm"]), limits.led_by(L, "squads", ["farm", "wall"]), limits.led_by(L, "tanks", [])], ["ai", "first", "me"], "to whom")
@@ -135,6 +147,11 @@ func test_the_same_actions() -> void:
 			same(actions.LIST.get(a, {}).get("may"), limits.DO[word].part, "%s in actions.gd" % a)
 		if limits.DO[word].has("step"):
 			same(actions.STEPS.get(word), limits.DO[word].part, "the step %s in actions.gd" % word)
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenario_box/format/words.json")).gods_eye.limits
+	same(words["do"].keys(), limits.DO.keys(), "the same words in the list")
+	for word in limits.DO:
+		for field in limits.DO[word].get("step", []):
+			same(field in words["do"][word].may, true, "%s of %s in the list" % [field, word])
 	for a in limits.MAY_CARRY:
 		for key in limits.MAY_CARRY[a]:
 			same(actions.LIST[a]["with"].has(key), true, "%s knows %s" % [a, key])

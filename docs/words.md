@@ -1829,11 +1829,11 @@ In `people`, of the pack or of one scenario. Someone who is only heard needs not
 
 ## Seats
 
-In `seats` of a scenario. A seat is a role that a player takes in the lobby: a character, a class, a faction. Only `side` and `name` are needed. Everything else is what players read before they take it. A group belongs to a role with `"seat": "riker"`, and a role can have several groups.
+In `seats` of a scenario. A seat is a role that a player takes in the lobby: a character, a class, a faction. Only `side` and `name` are needed, or `name` and `gods_eye`. The rest is what players read before they take it. A group belongs to a role with `"seat": "riker"`, and a role can have several groups.
 
 | Field | What goes in | Meaning |
 | --- | --- | --- |
-| `side` | side | Which side the role is on. It has to be led by `players`. All roles may be on one side. At most 10 people play in a match, and `if_empty` says what happens to the other roles. |
+| `side` | side | Which side the role is on. It has to be led by `players`. All roles may be on one side. At most 10 people play in a match, and `if_empty` says what happens to the other roles. Left out, only together with `gods_eye`: a role without soldiers that is on no side, like a game master. The battle is won or lost without it. |
 | `name` | text | The name of the role. |
 | `kind` | text | What sort of role it is, in a word of your own: character, class, faction. Up to 24 letters. Only shown. |
 | `about` | text | Who they are and what they are here for. A text, or a list of up to 6 texts, one for each paragraph. Everybody can read the texts of all roles, so don't put a secret here. |
@@ -1845,10 +1845,12 @@ In `seats` of a scenario. A seat is a role that a player takes in the lobby: a c
 | `weak` | text | What the player has to watch out for. Up to 300 letters. |
 | `if_empty` | `ai` or `leave_out` or `seat` | When nobody has the role: `ai` leads its groups, `leave_out` takes them out, or another role gets them. Left out: the player on the side whose role has the fewest groups gets them. |
 | `choices` | {name: choice} | Up to 3 things the player picks inside of the role. Each has a `name`, a `value` of the type `word` that gets the answer before the battle, and `of`: the same words as in the value, each with a `name` and perhaps `about`. What the value has as `start` counts when nothing is picked. A group with `"with": {"brings": "medic"}` is only there after that answer, and events can ask for the value. |
+| `gods_eye` | `yes` or `[part, ...]` or `limits` | Whoever has this role changes the running battle in Gods Eye View: `"yes"`, a list of parts, or limits, as in [Gods Eye View](#gods-eye-view). It goes before `gods_eye` of the scenario: with `"no"` there, only this role has it. |
+| `host` | yes no, usually `false` | The role is meant for the host of a lobby: they get it first, and the others only from them. At most one role. |
 | `join_late` | `never` or `back` or `free` | Who may come in once the battle runs. Not built yet. |
 
 ```json
-{"riker": {"side": "west", "name": "Commander Riker", "kind": "Character", "about": "He held this ridge last winter and lost it.", "troops": "Two rifle squads and what he brings", "strong": "Holding ground", "weak": "Armour", "if_empty": "ai", "choices": {"brings": {"name": "Riker brings", "value": "brings", "of": {"medic": {"name": "A second medic"}, "engineers": {"name": "Engineers", "about": "They clear wire and mines."}}}}}}
+{"riker": {"side": "west", "name": "Commander Riker", "kind": "Character", "about": "He held this ridge last winter and lost it.", "troops": "Two rifle squads and what he brings", "strong": "Holding ground", "weak": "Armour", "if_empty": "ai", "choices": {"brings": {"name": "Riker brings", "value": "brings", "of": {"medic": {"name": "A second medic"}, "engineers": {"name": "Engineers", "about": "They clear wire and mines."}}}}}, "god": {"name": "Game master", "about": "You lead nobody. You decide what the others meet.", "gods_eye": ["units", "messages"], "host": true}}
 ```
 
 ## Achievements
@@ -2120,7 +2122,7 @@ Optional, off unless it says `"dismount": true`. Players then have the window of
 
 ## Gods Eye View
 
-Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.
+Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it. `"gods_eye": "no"` forbids it, and a list allows only these parts. A role can have a `gods_eye` of its own. In a lobby the host switches it on, and everybody is asked before the match.
 
 | Part | What the host can do with it |
 | --- | --- |
@@ -2131,6 +2133,53 @@ Gods Eye View: whoever plays alone, or the host of a lobby, can change the runni
 | `messages` | Messages, goals and marks for the players |
 
 An example: `"gods_eye": ["units", "messages"]`
+
+### Limits
+
+**Not built yet.** Instead of `"yes"` or a list, `gods_eye` can be an object with limits, in a scenario or in a role. Whoever has it can do only what stands under `can`, for the price that stands there. Everything else isn't shown. Looking around is always possible. In a scenario the limits are for everybody together who has Gods Eye View without a role for it.
+
+`resources`: what can run out, at most 4. The name of each is a number in `values`, with `least` 0: its `start` is there at first, and its `most` is all that can be had at once. So steps give and take with `add`, conditions ask for it, and texts show it.
+
+| Field | It can be | Meaning |
+| --- | --- | --- |
+| `name` | text | What it is called on the screen. |
+| `sign` | men or supplies or shells or star, usually `"supplies"` | The sign beside it. |
+| `each_minute` | number, 0 to 1000, usually `0` | So many come back in each minute of battle, spread evenly. |
+
+`can`: what may be done, at most 12 entries, each with a name of your own. Two entries may do the same for different units or sides, so that a squad costs 10 and a tank 40.
+
+| Field | It can be | Meaning |
+| --- | --- | --- |
+| `do` | bring or order or move or heal or refill or remove or smoke or explode or fire or lay_mines or say | What it is. |
+| `name` | text | What stands on the button. Left out: the usual name. |
+| `costs` | {value: number} | What it costs, in one or several resources. Left out: nothing. |
+| `for_each` | time or man or vehicle, usually `"time"` | What the price is for: each time, or each man or vehicle that is brought or helped. For `bring`, a time is one squad or vehicle. A vehicle costs as much as one man where the price is for each man, and the other way round, so that nothing is free by mistake. |
+| `most` | number, 1 to 1000 | So many times in the battle. Left out: as often as wanted. |
+| `rest` | time | The wait after each time. Left out: none. |
+| `places` | [place, ...] | Only inside of one of these places. Left out: anywhere. |
+| `enemy_at_least` | number, 0 to 500, usually `0` | Not closer than so many metres to an enemy. |
+| `units` | [unit, ...] | Which units, also unit types of your own. Has to be there for `bring`. |
+| `side` | side or [side, ...] | Whose units or mines. Left out: the role's own side. A role without a side has to say it for `bring` and `lay_mines`, and may otherwise do it with every side. |
+| `led_by` | me or ai or seat or {place: me or ai or seat}, usually `"me"` | To whom they belong once they are there. A table names each of `places`. |
+| `size` | size, usually `"medium"` | How large it is. The player can't change it. |
+| `for` | time | How long it lasts. The player can't change it. |
+| `count` | number, 1 to 60, usually `12` | How many mines. |
+
+| `do` | What it is | Fields it has beside `name`, `costs`, `most` and `rest` |
+| --- | --- | --- |
+| `bring` | Bring in men and vehicles. | `for_each`, `places`, `enemy_at_least`, `units`, `side`, `led_by` |
+| `order` | Give orders. | `for_each`, `side` |
+| `move` | Set somebody down somewhere else. | `for_each`, `places`, `enemy_at_least`, `side` |
+| `heal` | Heal somebody. Their magazines are full again, too. | `for_each`, `side` |
+| `refill` | Bring new men and vehicles for those a group has lost. A price for each man or vehicle counts those who come. | `for_each`, `side` |
+| `remove` | Take somebody off the field. | `for_each`, `side` |
+| `smoke` | Smoke at a spot. | `places`, `enemy_at_least`, `for` |
+| `explode` | An explosion at a spot. | `places`, `enemy_at_least`, `size` |
+| `fire` | Artillery on a spot. | `places`, `enemy_at_least`, `size`, `for` |
+| `lay_mines` | Mines around a spot. | `places`, `enemy_at_least`, `side`, `count` |
+| `say` | Write to the players. |  |
+
+An example: `"gods_eye": {"resources": {"infantry": {"name": "Infantry", "sign": "men"}}, "can": {"squads": {"do": "bring", "units": ["rifles", "mg"], "side": "west", "costs": {"infantry": 1}, "for_each": "man", "enemy_at_least": 30}, "smoke": {"do": "smoke", "for": "0:25", "most": 2, "rest": "1:00"}}}`
 
 ## Difficulty
 
@@ -2244,6 +2293,9 @@ A scenario from a stranger mustn't freeze the game, so there are upper limits.
 | line points | 64 |
 | line metres | 1000 |
 | map points | 16000 |
+| eye resources | 4 |
+| eye helps | 12 |
+| eye units | 80 |
 | towns | 25 |
 | roads | 80 |
 | rivers | 4 |

@@ -97,8 +97,9 @@ func now(who := 0) -> Dictionary:
 		out.why = "Gods Eye View needs a yes from everybody in this match, and without the lobby nobody can give or take it back."
 	else:
 		out.seat = _own_seat()
-		if scenario.get("seats", {}).get(out.seat, {}).get("gods_eye") is Dictionary:
-			may = of_role(scenario, out.seat)
+		var own := of_role(scenario, out.seat)
+		if not own.is_empty() or scenario.get("seats", {}).get(out.seat, {}).get("gods_eye") is Dictionary:
+			may = own
 	# Whoever counts what is used up says so. Until then the mode stays shut where a maker set limits.
 	if out.why == "" and _has_limits(scenario, out.seat) and not _are_counted():
 		out.why = "The maker of this scenario limits Gods Eye View, and this version of The Scenario Box can't keep to that yet."

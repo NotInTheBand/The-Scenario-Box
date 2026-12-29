@@ -1,0 +1,24 @@
+{
+  "scenario": "somebody_up_there",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "distance",
+  "note": "The same without a God: the men from the mill come, and time runs out",
+  "seats": {
+    "first": "player",
+    "second": "player",
+    "god": "empty"
+  },
+  "then": [
+    {
+      "at": "2:00",
+      "kill": "mill_men"
+    }
+  ],
+  "expect": {
+    "ending": "late",
+    "never": [
+      "story_wood"
+    ]
+  }
+}

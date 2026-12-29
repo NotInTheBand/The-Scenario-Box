@@ -912,15 +912,17 @@ Name only files the maker has. Texts must do without sound.
 
 ## Roles
 
-A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on any sides, other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
+A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on any sides. Other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
 
 ```json
-"seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "kind": "Character", "about": ["He lost this ridge last winter."], "person": "riker",
+"seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "about": ["He lost this ridge last winter."], "person": "riker",
   "troops": "Two squads", "wins": "The ridge is yours", "strong": "Holding ground", "weak": "Armour", "if_empty": "ai",
   "choices": { "brings": { "name": "Riker brings", "value": "brings", "of": { "medic": { "name": "A medic" }, "sappers": { "name": "Engineers" } } } } } }
 ```
 
-A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
+Its value has these words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer. Events can ask for it. No goal may need such a group.
+
+**A game master** has no `side`: `"god": { "name": "God", "gods_eye": "yes" }`.
 
 **Against each other:** 2 to 6 sides with `"led_by": "players"`. Each goal and `end` then needs a `"side"`. A side wins once its goals are done, or as the last one left: who fails or has no men is out. Give `card`, `mark` and `look` a `"to"`, talks `heard_by`, questions `asked`, or enemies see them.
 
@@ -1218,7 +1220,7 @@ An example: `"radio": {"take_over": true, "hide_widget": false, "station": "nigh
 
 ### Gods Eye View
 
-Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.
+Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it. `"gods_eye": "no"` forbids it, and a list allows only these parts. A role can have a `gods_eye` of its own. In a lobby the host switches it on, and everybody is asked before the match.
 
 | Part | What the host can do with it |
 | --- | --- |
@@ -1273,7 +1275,7 @@ The `kind` of an entry in `sounds`. It fills in what the entry leaves out.
 
 ### Limits
 
-At most: file kb 2048, missions 200, sides 6, seats 12, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, level letters 90, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, sounds 40, files in sound 12, sound times 100, tracks 20, track fade 20, track pause 600, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, achievements 50, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, missions 200, sides 6, seats 12, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, level letters 90, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, sounds 40, files in sound 12, sound times 100, tracks 20, track fade 20, track pause 600, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, eye resources 4, eye helps 12, eye units 80, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, achievements 50, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 

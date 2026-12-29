@@ -17,6 +17,7 @@ const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_
 const EYE_IN := ["gods_eye", "screens/gods_eye"]
 const LOADS_FOR := 6        # milliseconds in a picture, for what is loaded at the main menu
 const IDLE_FOR := 1.0       # seconds without mouse or keys on the page, until the editor's parts are loaded ahead
+const OPENS_FOR := 20.0     # seconds that Gods Eye View is tried by itself, for a role from above that leads nobody
 const KEY := KEY_F7        # opens the page when the button can't be put into the menu
 
 var api
@@ -57,6 +58,7 @@ var _parts := {}
 var _playing := {}         # the entry that is being played
 var _next := {}                   # where "Next" on the closing screen leads, from `next_mission` in library.gd
 var _reader: RefCounted
+var _to_above := 0.0       # how many seconds longer it tries to open Gods Eye View by itself
 var _to_start := {}        # the start that waits until its pack is checked
 var _to_choose := []       # pack and scenario that the manager asked for, until they are in the list
 var _unknown := {}
@@ -426,6 +428,8 @@ func _process(seconds: float) -> void:
 	if _next_wish <= 0.0:
 		_next_wish = 1.0
 		_hear_manager()
+	if _to_above > 0.0 and battle.is_ == battle.Is.RUNNING and eye != null and eye.rights != null:
+		_go_above(seconds)
 	if screens.together_is_open() and menu.menu_is_back():
 		screens.close_together()
 	if screens.page_is_open() and menu.menu_is_back():
@@ -558,6 +562,7 @@ func _input(event: InputEvent) -> void:
 			return
 	if not eye.is_open() and eye_card != null and eye.skirmish.is_far():
 		return eye_card.tell(eye.skirmish.look_far())
+	_to_above = 0.0
 	eye.toggle(event.shift_pressed)
 
 
@@ -1264,7 +1269,7 @@ func _start(message: Dictionary) -> void:
 		_playing["slot"] = slot
 		_playing["notes"] = note.get("notes") == true
 		return battle.hear(_playing)
-	if not _playing.has("seat"):
+	if not _reader.scenarios[message.scenario].get("seats", {}).has(_playing.get("seat")):
 		_playing["seat"] = library.first_seat(_reader.scenarios[message.scenario])
 	if not _playing.has("others") and not _playing.has("campaign"):
 		_playing.merge(library.campaign().start_of(library.id_of(message.pack), _reader, message.scenario))
@@ -1396,7 +1401,7 @@ func _told(message: Dictionary) -> void:
 				_begin_screens(not _playing.has("others"))
 		"end":
 			# A try from the editor is no progress. The closing screen comes all the same.
-			if not _playing.has("test"):
+			if not _playing.has("test") and not screens.on_no_side():      # nothing was won or lost for them
 				own = _remember(message)
 				var saved := _saved_now()
 				if not saved.get("changed", true) and not _playing.has("others"):
@@ -1404,7 +1409,7 @@ func _told(message: Dictionary) -> void:
 			if _playing.has("others"):
 				own["played"] = online.room.who_played()
 				# After a victory there is nothing to go on with. After a defeat the lobby offers the save once more.
-				if screens.how_it_ended(message)[1]:
+				if message.get("result") == "won" if screens.on_no_side() else screens.how_it_ended(message)[1]:
 					online.room.saved_in("")
 			# Everybody reads what the host changed from above. Only the host can keep it.
 			if eye != null and eye.keep != null and eye.keep.has_work():
@@ -1418,6 +1423,9 @@ func _told(message: Dictionary) -> void:
 		"problem":
 			_problem(message)
 			return
+	if message.m in ["ready", "continued"]:
+		var role: Dictionary = battle.scenario().get("seats", {}).get(str(_playing.get("seat", "")), {})
+		_to_above = OPENS_FOR if not _playing.has("guest") and role.has("gods_eye") and battle.leads_nobody(str(_playing.get("seat", ""))) else 0.0
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
 		if online != null and online.is_playing() and not online.helped_by().is_empty():
@@ -1427,6 +1435,21 @@ func _told(message: Dictionary) -> void:
 	if not screens.show(message.merged(own)) and not _unknown.has(message.m):
 		_unknown[message.m] = true
 		_note("The screens don't know the message \"%s\"." % message.m)
+
+
+# Whoever has a role from above and leads nobody has nothing else to do in the battle, so it begins up there. What keeps it from
+# opening is only said if it goes on, and a key press goes first, as `open_by_itself` in gods_eye/far.gd does for a joined window.
+func _go_above(seconds: float) -> void:
+	var before := _to_above
+	_to_above -= seconds
+	if eye.is_open():
+		_to_above = 0.0
+	elif ceili(_to_above) < ceili(before) or before == OPENS_FOR:          # at once, then every second
+		var why: String = eye.open()
+		if why == "":
+			_to_above = 0.0
+		elif _to_above <= 0.0:
+			screens.tell_briefly(why)
 
 
 func _was_helped() -> bool:

@@ -2094,7 +2094,7 @@ An example: `"gods_eye": ["units", "messages"]`
 
 ## Difficulty
 
-The player picks one of three levels before the battle, in a lobby the host. Every scenario has them without saying so, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`. It can change every field of a unit type that is a percentage. A level that isn't there changes what stands under `usual`. `normal` is always the battle as it was made. `"difficulty": "none"` leaves only that one, and so do players on both sides.
+The player, in a lobby the host, picks one of three levels. Every scenario has them, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`: every field of a unit type that is a percentage. A level that isn't there changes what `usual` says. `normal` is the battle as made. `begins` names the first choice. `"difficulty": "none"` leaves only normal, and so do players on both sides.
 
 | Level | Meaning | What it changes by itself |
 | --- | --- | --- |
@@ -2106,7 +2106,7 @@ An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy":
 
 - A value of your own can't be called `difficulty`, and no step can change it.
 - `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
-- `says` tells the player who picks a level what is different there. It changes nothing by itself.
+- `says` tells the player what is different on a level. It changes nothing by itself.
 
 ## Kinds of sounds
 

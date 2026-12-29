@@ -59,6 +59,7 @@ var _age := 0.0                       # seconds in this lobby
 var _cast_is := []                    # the scenario that `cast` is about
 var _roles := []                      # its roles in words, for the window
 var saved_of := func(_folder: String, _scenario: String, _slot: String) -> Dictionary: return {}   # what main.gd knows of a save, {} if nobody can go on from it
+var level_for := func(_folder: String, _scenario: String, _reader_) -> String: return level        # which level main.gd says is chosen for a scenario
 var _saved := {}                      # on the host: the save from which this lobby goes on, {slot, time, level, seats}, or {}
 var _my_wish := ""                    # the last one, for the host and until Steam has it
 var _since := {}                      # Steam number -> _age when they came into the lobby
@@ -150,6 +151,7 @@ func _choose(folder: String, name_: String, slot: String) -> String:
 	_reader = r
 	pack = folder
 	scenario = name_
+	level = level_for.call(folder, name_, r)
 	_parcel = parcels.list_of(r, name_)
 	_stopped = parcels.why_not_send(r, _parcel)
 	_left_out = parcels.left_out(r, name_)

@@ -351,10 +351,9 @@ func show_page(entries: Array, blocked := "") -> void:
 		_page.forget.connect(func(pack: String, scenario: String) -> void:
 			said.emit({m = "forget", pack = pack, scenario = scenario}))
 		_page.saves.connect(func(pack: String, scenario: String) -> void: said.emit({m = "saves", pack = pack, scenario = scenario}))
-		_page.level = settings.value("difficulty") if settings != null else "normal"
-		_page.level_picked.connect(func(to: String) -> void:
-			if settings != null:
-				settings.put("difficulty", to))
+		if settings != null:
+			_page.level_of = func(entry: Dictionary) -> String: return settings.level_for(entry.get("begins", ""), entry.get("which", ""))
+			_page.level_picked.connect(func(entry: Dictionary, to: String) -> void: settings.pick_level(entry.get("begins", ""), entry.get("which", ""), to))
 		_page.check.connect(func(pack: String, yes: bool) -> void: said.emit({m = "check" if yes else "check_not", pack = pack}))
 		_page.play.connect(func(pack: String, scenario: String) -> void:
 			var picks: Dictionary = _page.picks(pack, scenario)

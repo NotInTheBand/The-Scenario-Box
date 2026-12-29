@@ -76,10 +76,21 @@ func fill() -> void:
 		var one_only: bool = mission.has_one_level()
 		_all.add_child(parts.choice([[false, say("difficulty.three")], [true, say("difficulty.one")]], one_only, func(on: bool) -> void: mission.set_difficulty("none" if on else null)))
 		if not one_only:
+			_begins()
 			for level in mission.words.get("difficulty", {}).get("usual", {}):
 				_level(level)
 			_all.add_child(look.paragraph(say("difficulty.more"), 5, 14, look.FAINT))
 	_scroll.set_deferred("scroll_vertical", before)
+
+
+# Which one is chosen before the player has picked any.
+func _begins() -> void:
+	_all.add_child(look.gap(6))
+	_all.add_child(look.label(say("difficulty.begins"), 14, look.INK))
+	var some := [["", say("difficulty.begins_last")]]
+	for level in mission.words.get("difficulty", {}).get("levels", {}):
+		some.append([level, mission.level_name(level)])
+	_all.add_child(parts.choice(some, mission.begins_on(), func(to: String) -> void: mission.set_begins(to)))
 
 
 func _level(level: String) -> void:

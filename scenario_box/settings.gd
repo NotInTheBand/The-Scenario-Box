@@ -17,6 +17,7 @@ const KNOWN := {
 	"language": {"first": "auto", "code": true},                      # "auto" is the game's, or the name of a file in text/
 	"reading": {"first": 100, "of": [100, 150, 200, 300]},            # percent of the time for lines and questions
 	"difficulty": {"first": "normal", "of": ["easy", "normal", "hard"]},      # picked last, beside Play
+	"levels": {"first": {}, "each": ["easy", "normal", "hard"], "most": 300},       # the same for each scenario that names a level of its own to begin with
 	"voices": {"first": 100, "least": 0, "most": 100},                # percent
 	"noises": {"first": 60, "least": 0, "most": 100},                 # talking without words, in scenarios that have it
 	"music": {"first": 70, "least": 0, "most": 100},
@@ -63,6 +64,27 @@ func value(key: String):
 	return _has.get(key, KNOWN[key].first)
 
 
+## The level that is chosen for a scenario. `begins`: the one it names to begin with, or "". `which`: the id of its pack, "/" and its name.
+## Only what was picked for such a scenario counts for it, and it changes nothing for the others.
+func level_for(begins: String, which: String) -> String:
+	return value("difficulty") if begins == "" else value("levels").get(_short(which), begins)
+
+
+func pick_level(begins: String, which: String, to: String) -> bool:
+	if begins == "":
+		return put("difficulty", to)
+	var all: Dictionary = value("levels").duplicate()
+	if all.size() >= KNOWN.levels.most and not all.has(_short(which)):
+		all.erase(all.keys()[0])
+	all[_short(which)] = to
+	return put("levels", all)
+
+
+# Names come from strangers and can be long.
+static func _short(which: String) -> String:
+	return which.sha256_text().left(16)
+
+
 ## False if it isn't one of the values it may have, or couldn't be written. In the second case it holds until the game closes.
 func put(key: String, to) -> bool:
 	if not is_good(key, to):
@@ -86,6 +108,8 @@ static func is_good(key: String, to) -> bool:
 		return to is String and to.length() <= 12 and RegEx.create_from_string("^[a-z][a-z0-9_]*\\z").search(to) != null
 	if known.has("numbers"):
 		return to is Array and to.size() in [0, known.numbers] and to.all(func(n) -> bool: return (n is int or n is float) and absf(n) <= 100000.0 and n == floorf(n))
+	if known.has("each"):
+		return to is Dictionary and to.size() <= known.most and to.keys().all(func(k) -> bool: return k is String and k.length() == 16) and to.values().all(func(v) -> bool: return v is String and v in known.each)
 	if known.first is Array:
 		return to is Array and to.size() <= known.words and to.all(func(w) -> bool: return w is String and w.length() <= 60)
 	if known.first is String:

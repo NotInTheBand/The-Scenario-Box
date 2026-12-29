@@ -923,8 +923,8 @@ func _said(message: Dictionary) -> void:
 			menu.give_back()
 		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "from_start", "who_picks", "ready_mark", "eye_parts", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
 			if message.m == "level":
-				settings.put("difficulty", message.level)
-			online.hear(message.merged({"level": settings.value("difficulty")}))
+				_pick_level(online.room.pack, online.room.scenario, _reader_for(online.room.pack), message.level)
+			online.hear(message)
 		"add_ask":
 			screens.show_add(_waiting())
 		"add_look":
@@ -945,7 +945,7 @@ func _said(message: Dictionary) -> void:
 		_:
 			if message.m == "again" and message.has("level") and not _playing.has("others"):
 				# It stays chosen, on the page too. The player reads there which one it is.
-				settings.put("difficulty", message.level)
+				_pick_level(_playing.pack, _playing.scenario, _reader, message.level)
 				_playing["chosen"] = _playing.get("chosen", {}).merged({"difficulty": message.level}, true)
 			if not _said_online(message):
 				battle.hear(message)
@@ -1174,7 +1174,7 @@ func _start(message: Dictionary) -> void:
 	_playing["pace"] = _pace()
 	_playing["reader"] = _reader
 	if not _playing.has("chosen"):
-		_playing["chosen"] = {"difficulty": settings.value("difficulty")}.merged(message.get("picks", {}))
+		_playing["chosen"] = {"difficulty": _level_of(message.pack, message.scenario, _reader)}.merged(message.get("picks", {}))
 	if not from_others.is_empty():
 		_playing["absent"] = from_others.absent
 		store.played(from_others.key)
@@ -1246,6 +1246,16 @@ func _save(new: bool) -> void:
 	var free: String = saves.free_slot(id, _playing.scenario)
 	var last: String = _saved_now().get("slot", "")
 	battle.hear({"m": "save", "slot": free if free != "" and (new or last == "") else last})
+
+
+# The level that is chosen for a scenario, on the page and in a lobby.
+func _level_of(folder: String, scenario: String, reader) -> String:
+	return settings.level_for(reader.begins_on(reader.scenarios[scenario]), library.id_of(folder) + "/" + scenario)
+
+
+func _pick_level(folder: String, scenario: String, reader, to: String) -> void:
+	if reader != null and reader.scenarios.has(scenario):
+		settings.pick_level(reader.begins_on(reader.scenarios[scenario]), library.id_of(folder) + "/" + scenario, to)
 
 
 # A save for a lobby, or {} if nobody can go on from it with others.
@@ -1356,7 +1366,7 @@ func _remember(message: Dictionary) -> Dictionary:
 	var mine: Array = screens.how_it_ended(message)
 	var id: String = library.id_of(_playing.pack)
 	var own := {"record": library.record(id, _playing.scenario, _reader, mine[0], mine[1], float(message.seconds), _was_helped())}
-	_next = {} if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries, message.get("people", {}))
+	_next = (library.named_next(_playing, _reader, screens._entries) if mine[1] else {}) if _playing.has("others") else library.next_mission(_playing, _reader, mine[0], mine[1], message.get("remember", {}), screens._entries, message.get("people", {}))
 	if not _next.is_empty():
 		own["next"] = _next.title
 		for e in screens._entries:
@@ -1455,8 +1465,12 @@ func _left(message: Dictionary) -> void:
 		return
 	if _playing.has("others"):
 		online.battle_over()
-		if message.then in ["page", "together"] or online.is_in():
+		if message.then in ["page", "together", "next"] or online.is_in():
 			_open_together()
+			# Everybody stays in the lobby, and the host has the next one chosen there.
+			if message.then == "next" and not _next.is_empty():
+				online.room.choose(_next.pack, _next.scenario)
+				online.show_again()
 			var why: String = online.last_words()
 			if why != "":
 				screens.tell_together({"m": "note", "text": why})
@@ -1498,6 +1512,7 @@ func _connect_online() -> void:
 	online.window.connect(_online_window)
 	online.page_of = _page_of
 	online.room.saved_of = _saved_of
+	online.room.level_for = _level_of
 	online.room.again = language.again
 	online.log_line.connect(_note)
 	online.arrived.connect(func() -> void:

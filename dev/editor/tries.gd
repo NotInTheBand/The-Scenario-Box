@@ -8931,6 +8931,11 @@ func _rest_of_the_format() -> void:
 	await t.shot("76-difficulty")
 	mission.set_level_says("hard", "")
 	ok("which goes again without a trace", not edits.scenario.difficulty.has("says"))
+	mission.set_begins("easy")
+	await t._wait(0.6)
+	ok("a mission can name the level it begins with %s" % [_wrong_with("difficulty")], mission.begins_on() == "easy" and shows(say("difficulty.begins")) and _wrong_with("difficulty").is_empty() and mission.level("hard").theirs.health == 150)
+	mission.set_begins("")
+	ok("and which goes again, too", not edits.scenario.difficulty.has("begins"))
 	var asked := []
 	var hear := func(message: Dictionary) -> void: asked.append(message)
 	w.said.connect(hear)

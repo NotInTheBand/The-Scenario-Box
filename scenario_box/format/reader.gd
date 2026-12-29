@@ -479,6 +479,12 @@ func levels_say(s: Dictionary) -> Dictionary:
 	return out
 
 
+## The level that is chosen until the player picks another one for this scenario, "" if it is the one picked last anywhere.
+func begins_on(s: Dictionary) -> String:
+	var to = s.difficulty.get("begins") if s.get("difficulty") is Dictionary else null
+	return to if to is String and levels(s).has(to) else ""
+
+
 ## What every scenario has among its values without saying so.
 func difficulty_value() -> Dictionary:
 	return {"type": "word", "of": words_list.get("difficulty", {}).get("levels", {}).keys(), "start": "normal"}

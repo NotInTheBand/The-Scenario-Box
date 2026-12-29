@@ -253,7 +253,6 @@ func hear(message: Dictionary) -> void:
 		"find":
 			lobby.find(func(rows: Array) -> void: window.emit({"m": "lobbies", "list": room.listed(rows)}))
 		"open":
-			room.level = message.get("level", "normal")
 			room.open(message.pack, message.scenario, message.kind, message.get("eye", false), str(message.get("slot", "")))
 		"choose":
 			room.choose(message.pack, message.scenario, str(message.get("slot", "")))

@@ -818,6 +818,21 @@ func test_next_mission() -> void:
 	list[1].erase("ours")
 	same(lib.next_mission(here, reader, "won", true, {}, list).scenario, "last", "the next of the same mod")
 	same(lib.next_mission(here, reader, "lost", false, {}, list), {}, "nothing after a defeat")
+	# The one that the scenario names itself.
+	var own: Dictionary = reader.scenarios[here.scenario]
+	reader.scenarios["mill"] = {"title": "The Mill"}
+	own["next"] = "mill"
+	list.append({"pack": here.pack, "scenario": "mill", "title": "The Mill", "problems": [], "progress": {"won": true}})
+	same(lib.next_mission(here, reader, "won", true, {}, list), {"pack": here.pack, "scenario": "mill", "title": "The Mill"}, "the one it names, also if it was won before")
+	same(lib.next_mission(here, reader, "won", true, {}, []).get("scenario"), "mill", "also without the list")
+	same(lib.next_mission(here, reader, "lost", false, {}, list), {}, "but not after a defeat")
+	list.back().problems = ["x"]
+	same([lib.named_next(here, reader, list), lib.next_mission(here, reader, "won", true, {}, list).scenario], [{}, "last"], "one that can't be played isn't offered")
+	list.pop_back()
+	for odd in ["gone", here.scenario, 3, ["mill"], null, {}]:
+		own["next"] = odd
+		same([lib.named_next(here, reader, list), lib.next_mission(here, reader, "won", true, {}, list).scenario], [{}, "last"], "nor %s" % [odd])
+	own.erase("next")
 
 
 func test_a_briefing_says_what_hard_means() -> void:

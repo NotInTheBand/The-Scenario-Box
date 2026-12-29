@@ -1616,6 +1616,20 @@ func set_level_says(name: String, text: String) -> void:
 	set_difficulty(all if not all.is_empty() else null)
 
 
+## The level that is chosen until a player picks another one, "" if it is the one they picked last in any scenario.
+func begins_on() -> String:
+	var to: Variant = edits.scenario.difficulty.get("begins") if edits.scenario.get("difficulty") is Dictionary else null
+	return to if to is String else ""
+
+
+func set_begins(level: String) -> void:
+	var all: Dictionary = edits.scenario.difficulty.duplicate(true) if edits.scenario.get("difficulty") is Dictionary else {}
+	all["begins"] = level
+	if level == "":
+		all.erase("begins")
+	set_difficulty(all if not all.is_empty() else null)
+
+
 ## `whose` is "ours" or "theirs". 100 percent changes nothing, so it isn't kept.
 func set_in_level(name: String, whose: String, field: String, percent: int) -> void:
 	var all := level(name)

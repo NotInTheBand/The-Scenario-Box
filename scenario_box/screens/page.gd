@@ -9,6 +9,7 @@ extends CanvasLayer
 ##   mods               names of other mods it needs
 ##   levels             ["easy", "normal", "hard"], or empty if there is only one
 ##   levels_say         level -> what the maker says about it, may be missing
+##   begins, which      the level the scenario names to begin with, and whose it is (`level_for` in settings.gd). Missing if it names none
 ##   problems           why it can't be played; empty when it can
 ##   checking           its pack isn't checked yet: "now", "waits" or "stopped" by the player. Missing once it is. Goes with `problems`
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
@@ -31,7 +32,7 @@ extends CanvasLayer
 
 signal play(pack: String, scenario: String)     # with what `picks` says
 ## "easy", "normal" or "hard"
-signal level_picked(to: String)
+signal level_picked(entry: Dictionary, to: String)
 signal closed
 ## The player wants a pack to be checked now, or not to wait for it.
 signal check(pack: String, yes: bool)
@@ -72,7 +73,8 @@ var blocked := ""
 
 ## What just happened, at the top of the page: {"text", "button", "does"}. `button` is a key and `does` what it is for, both may be missing.
 var notice := {}
-var level := "normal"        # the difficulty picked last
+var level := "normal"        # the difficulty that is chosen for the entry that is shown
+var level_of := Callable()   # (entry) -> its level
 
 var _root: Control
 var _notice: VBoxContainer
@@ -751,7 +753,7 @@ func _sheet(entry: Dictionary) -> Control:
 		else:
 			_play(true, true))
 	if not go.disabled and not (entry.get("levels", []) as Array).is_empty():
-		foot.add_child(_levels(entry.levels, entry.get("levels_say")))
+		foot.add_child(_levels(entry))
 	if int(entry.get("seats", 1)) > 1 and not checks and problems.is_empty() and blocked == "":
 		# The lobby page keeps this one chosen. Where people play against each other it is the way to play.
 		var with: Button = look.button(look.say("page.with_others"), _needs_others(entry))
@@ -765,7 +767,11 @@ func _sheet(entry: Dictionary) -> Control:
 
 
 # How difficult it will be, beside Play. What it means stands below.
-func _levels(levels: Array, says: Variant) -> Control:
+func _levels(entry: Dictionary) -> Control:
+	var levels: Array = entry.levels
+	var says: Variant = entry.get("levels_say")
+	if level_of.is_valid():
+		level = level_of.call(entry)
 	var both: VBoxContainer = look.column(6)
 	both.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var help: Label = look.paragraph("", 3, 13, look.FAINT)
@@ -774,7 +780,7 @@ func _levels(levels: Array, says: Variant) -> Control:
 	var chips: HFlowContainer = look.levels(levels, level, func(to: String) -> void:
 		level = to
 		tell.call()
-		level_picked.emit(to))
+		level_picked.emit(entry, to))
 	chips.custom_minimum_size.x = look.px(330)
 	# Room for the longest of them, so that the buttons stay under the mouse.
 	var now := level

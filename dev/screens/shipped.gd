@@ -150,7 +150,8 @@ func _hear(x: Array, data: Dictionary, seat: String) -> void:
 			m["record"] = _lib.record(screens._play.pack, screens._play.scenario, _lib.reader_for(screens._play.pack), m.ending, m.result == "won", m.seconds)
 			var play: Dictionary = {pack = screens._play.pack, scenario = screens._play.scenario}
 			var reader = _lib.reader_for(play.pack)
-			var next: Dictionary = _lib.next_mission(play, reader, m.ending, m.result == "won", m.get("remember", {}), _list, m.get("people", {}))
+			# With others only the one that the scenario names itself, as in main.gd.
+			var next: Dictionary = _lib.named_next(play, reader, _list) if not screens._play.get("alone", true) else _lib.next_mission(play, reader, m.ending, m.result == "won", m.get("remember", {}), _list, m.get("people", {}))
 			if not next.is_empty():
 				m["next"] = next.title
 				m["next_is"] = _list.filter(func(e: Dictionary) -> bool: return e.pack == next.pack and e.scenario == next.scenario)[0]

@@ -315,9 +315,21 @@ func record(id: String, scenario: String, reader, ending: String, won: bool, sec
 	return out
 
 
+## The one that the scenario itself names to follow it, also if it was won before: {pack, scenario, title}. Empty if it names none
+## that can be played.
+func named_next(playing: Dictionary, reader, list: Array) -> Dictionary:
+	var to: Variant = reader.scenarios.get(playing.scenario, {}).get("next")
+	if not to is String or to == playing.scenario or not reader.scenarios.has(to):
+		return {}
+	for e in list:
+		if e.pack == playing.pack and e.scenario == to and not e.problems.is_empty():
+			return {}
+	return {"pack": playing.pack, "scenario": to, "title": _title(reader, to)}
+
+
 ## The mission after this one: {pack, scenario, title}, in a campaign also {campaign, mission, remember} and perhaps "gone". Empty if there is none.
-## In a campaign the maker says where each ending leads. Otherwise it is the next one in the list that isn't won, from the
-## same mod, or from ours after one of ours. `playing` is what `start` said, `list` what the page showed.
+## In a campaign the maker says where each ending leads. Otherwise it is the one that the scenario names (`next`), or
+## else the next one in the list that isn't won, from the same mod, or from ours after one of ours. `playing` is what `start` said, `list` what the page showed.
 func next_mission(playing: Dictionary, reader, ending: String, won: bool, remember: Dictionary, list: Array, people := {}) -> Dictionary:
 	var step: Dictionary = campaign().leads(playing, reader, ending, won, remember, people)
 	if not step.is_empty():
@@ -332,6 +344,9 @@ func next_mission(playing: Dictionary, reader, ending: String, won: bool, rememb
 			return e.pack == playing.pack and e.scenario == playing.scenario or e.pack != playing.pack or e.get("chapter", {}).get("campaign", "") != reader.words(reader.campaigns[step.campaign].get("title", step.campaign)))
 	if not won:
 		return {}
+	var named := named_next(playing, reader, list)
+	if not named.is_empty():
+		return named
 	var at := -1
 	for i in list.size():
 		if list[i].pack == playing.pack and list[i].scenario == playing.scenario:
@@ -510,6 +525,9 @@ func _says_of(place: Dictionary, n: String, s: Dictionary, reader, is_stopped: b
 			e["brings"] = brings
 	e["levels"] = reader.levels(s).keys()
 	e["levels_say"] = reader.levels_say(s)
+	if reader.begins_on(s) != "":
+		e["begins"] = reader.begins_on(s)
+		e["which"] = id_of(place.folder) + "/" + n
 	return e
 
 

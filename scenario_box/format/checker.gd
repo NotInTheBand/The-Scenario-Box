@@ -8,7 +8,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from", "with_mods", "saved_as"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from", "with_mods", "saved_as", "next"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "talking", "noise", "noise_pitch", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -345,6 +345,8 @@ func _scenario(n: String) -> void:
 		_with_mods()
 	if _s.has("saved_as") and not (_s.saved_as is String and _s.saved_as in ["battle", "notes"]):
 		_say("error", "saved_as", "This is \"battle\" or \"notes\".")
+	if _s.has("next"):
+		_goes_on(n)
 	if _s.has("hear_from") and _known("hear_from", _s.hear_from, w.hear_from, "place to hear from") and _is(_s.hear_from, "own"):
 		_who_hears()
 	if _s.has("desk"):
@@ -483,6 +485,24 @@ func _sides_and_seats() -> void:
 		_not_yet("join_late", w.parts.seats.fields.join_late, "join_late")
 
 
+# Which scenario of this pack is offered after a victory.
+func _goes_on(this: String) -> void:
+	# The editor opens one scenario at a time, but knows the files of the others.
+	var there: Dictionary = r.scenarios.duplicate()
+	for path in r.files:
+		if path.get_extension() == "json" and scenario_of(path) != "":
+			there[scenario_of(path)] = {}
+	if not _s.next is String:
+		_known("next", _s.next, there, "scenario")
+	elif not there.has(_s.next):
+		# It can still be played, so this stops nobody.
+		_say("warning", "next", "This pack has no scenario called \"%s\", so nothing is offered after a victory." % _s.next.left(60), _near(_s.next, there))
+	elif _s.next == this:
+		_say("error", "next", "A scenario can't be followed by itself. The closing screen offers to play it again anyway.")
+	elif r.pack.get("scenarios") is Array and not _s.next in r.pack.scenarios:
+		_say("warning", "next", "pack.json doesn't name this scenario under \"scenarios\", so nobody can play it.")
+
+
 ## What the host may change from above during the battle.
 # Mods that play along, each with data that only it can read. So we look only whether it is too much.
 func _with_mods() -> void:
@@ -539,6 +559,9 @@ func _difficulty() -> void:
 		var at := "difficulty.%s" % str(level).left(60)
 		if _is(level, "says"):
 			_levels_say()
+			continue
+		if _is(level, "begins"):
+			_known(at, _s.difficulty[level], w.difficulty.levels, "level")
 			continue
 		if _is(level, "normal"):
 			_say("error", at, "Normal is the battle as you made it, so nothing can be changed here.")

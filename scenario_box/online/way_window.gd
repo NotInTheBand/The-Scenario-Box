@@ -91,6 +91,10 @@ func end() -> void:
 	_over("")
 
 
+func is_on() -> bool:
+	return _on
+
+
 ## Asks the battle for something. `done` gets the answer, exactly once and never before this function is through.
 func ask(what: String, with := {}, done := Callable()) -> int:
 	_count += 1

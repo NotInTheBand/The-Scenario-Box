@@ -420,7 +420,13 @@ func _do_some() -> void:
 func _packet(peer: int, b: PackedByteArray) -> void:
 	if b[0] == line_script.HELLO:
 		return _hello(peer, b)
-	if not _lines.has(peer) or b.decode_u32(1) != _lines[peer].line.number:
+	if not _lines.has(peer):
+		# Their line went while they didn't count as somebody in the battle. They hear it, or they would wait on it for ever.
+		var here: Dictionary = wire.peers()
+		if not b[0] in [line_script.BYE, line_script.NO] and here.has(peer) and not _barred.has(_one(peer, here[peer])) and (_beside_token != "" or not who_is.call(here[peer], false).is_empty()):
+			wire.send(peer, line_script.head(line_script.NO, b.decode_u32(1)), true)
+		return
+	if b.decode_u32(1) != _lines[peer].line.number:
 		return
 	if b[0] == line_script.BYE:
 		return _lose(peer, true)

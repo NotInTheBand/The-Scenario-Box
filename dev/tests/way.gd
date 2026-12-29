@@ -1099,6 +1099,35 @@ func test_friends_beside_a_second_program() -> void:
 	_check("the own window notices nothing", b.size() == 1 and b[0].ok)
 
 
+func test_out_of_the_list_for_a_moment() -> void:
+	# The list of people came late once, and an idle friend's window then waited for ever.
+	var w = _far(501, 76)
+	w.want("eye")
+	_go(1.5)
+	var they = people[76]
+	people.erase(76)
+	_go(0.5)
+	_check("out", battle._lines.is_empty())
+	people[76] = they
+	_go(4.0)
+	things["new"] = {"men": 3}
+	_go(1.0)
+	_check("in again by itself, with the number of before", battle.windows().has(1) and w.board("eye").has("new"))
+	# The same for the window beside a second program.
+	_anew()
+	w = _second_program()
+	var there := [true]
+	battle.beside.who = func(): return {"seat": "lead", "side": "blue", "name": "", "leader": true} if there[0] else {}
+	w.begin(null, true)
+	_go(1.5)
+	there[0] = false
+	_go(0.5)
+	_check("out", battle._lines.is_empty())
+	there[0] = true
+	_go(4.0)
+	_check("and in", battle.windows().has(1))
+
+
 func test_nonsense() -> void:
 	var w = _far(501, 76); var good = _far(502, 77)
 	_go(1.5)

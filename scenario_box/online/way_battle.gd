@@ -12,6 +12,8 @@ const NEW_LINE := 1.0                # seconds from one new line of a player to 
 const MOST_KEPT := 200               # answers that are kept in case the line breaks
 const SILENT := 60.0                 # seconds after which a door that wanted to answer later has had its chance
 const LATE := 5.0                    # a request that was longer on its way than others by this much isn't done any more
+const FOR_ALL := 96.0 * 1024          # bytes in a second for all friends together, everything of ours
+const FOR_ONE := 32.0 * 1024          # and for each at most. A match with one friend is short of line just the same
 const FORGET := 300.0                # seconds after which a window that went is forgotten
 const LONG := 8000                   # microseconds for requests in one frame. The rest waits, and then people take turns
 const FROM_WINDOW := 64 * 1024       # bytes of one request
@@ -136,7 +138,11 @@ func tick(seconds: float) -> void:
 		return
 	_open_wire()
 	_who_is_there(seconds)
+	var friends := _lines.size() - (1 if _lines.has(0) else 0)
 	for peer in _lines:
+		if peer != 0:
+			_lines[peer].line.rate = minf(FOR_ONE, FOR_ALL / friends)
+			_lines[peer].line.waits(wire.waits(peer) if wire.has_method("waits") else -1.0, seconds)
 		_lines[peer].line.tick(seconds)
 		if peer == 0:
 			for message in _lines[0].line.handed():

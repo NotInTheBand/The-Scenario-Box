@@ -319,7 +319,10 @@ func start(message: Dictionary) -> void:
 		elsewhere = func(c, picture) -> bool:
 			if not second.waits():
 				told.emit({"m": "loading", "part": "second", "share": 0.1})
-			away[0] = await (second.begin(c, picture, hand) if there == null else second.begin_match(c, picture, hand, others.size() + 1))
+			if there == null:                # `await` has to stand right before each of them, or the engine doesn't wait
+				away[0] = await second.begin(c, picture, hand)
+			else:
+				away[0] = await second.begin_match(c, picture, hand, others.size() + 1)
 			if not away[0]:
 				log_line.emit("This battle runs in the window. " + second.why_not)
 			return away[0]

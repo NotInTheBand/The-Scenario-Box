@@ -70,7 +70,15 @@ The battle in a second program has to know which window is the player's own, bec
 2. The window shows the secret with its first word (`begin(null, true)`). The battle compares it with the seal (`beside` in `way_battle.gd`) and asks `beside.who` who that is. Everybody else goes through `who_is`: friends as always, and nobody if it gives `{}`.
 3. The first window that knows the secret is the one for this battle. Another one is refused, also after the first has gone. The same window gets in again after a break.
 
-This keeps out whatever else connects to the second program. It can't keep out a program or mod that reads the memory of the game or changes its files: that one has the player's rights already.
+So nobody else becomes the player's own window.
+
+**Friends** reach a second program through the host's window, and what is connected there says itself which friend it is. So the battle asks for more there: `who_is` gives a `seal` with each friend, also an empty one.
+
+1. The battle answers the first knock with "show yourself" (`SHOW`). In one program that never comes, because the game has asked Steam who somebody is.
+2. The friend's window makes a secret and gives its seal to `show_seal`, which puts it as a mark beside this player in the lobby (`online.gd`). Only the player can set their own mark, and everybody may read it.
+3. The host's window reads the mark and hands it over with the list of people. The friend knocks with the secret, once a second, until both fit. Meanwhile requests end as they do without a line.
+
+None of this keeps anybody out of the game's own part of a second program, where another program on the same PC can still say that it is a player. It can't keep out a program or mod that reads the memory of the game or changes its files: that one has the player's rights already.
 
 ## What it doesn't do
 

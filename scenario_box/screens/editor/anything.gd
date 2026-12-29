@@ -71,7 +71,7 @@ func _to_do() -> Array:
 			if desk.can_choose_alike():
 				add.call(say("menu.alike"), "Ctrl+Shift+A", desk.choose_alike, say("any.also.alike"))
 		add.call(say("menu.remove"), say("key.delete"), window.remove_chosen, say("any.also.remove"))
-	for row in window.GROUPS.mission[1][1] + ["endings"]:
+	for row in window.GROUPS.mission[1][1] + ["endings", "achievements"]:
 		if row in mission.PARTS and row != "music":
 			add.call(say("new." + row), "", _new.bind(row), say("any.also.new") + " " + say("layer." + row) + " " + _other_words(row))
 	add.call(say("new.sounds"), "", _new_sound, " ".join([say("any.also.new"), say("around.tab"), window.look.words.get("map.also.sound", "")]))

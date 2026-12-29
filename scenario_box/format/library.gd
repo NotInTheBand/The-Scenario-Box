@@ -294,6 +294,18 @@ func remember(id: String, scenario: String, ending: String, won: bool, seconds: 
 			p.won = true)
 
 
+## An achievement, written down in the moment it is earned, so that it stays also if the battle is left. "new", "" if the player had
+## it already or the scenario has none of this name, or "failed" if it couldn't be written down.
+func earn(id: String, scenario: String, reader, achievement: String) -> String:
+	if not _part_of(reader.scenarios.get(scenario), "achievements").has(achievement):
+		return ""
+	_read_progress()
+	if _progress.get(id + "/" + scenario, {}).get("earned", {}).has(achievement):
+		return ""
+	var good := _change(id, scenario, func(p: Dictionary) -> void: p.get_or_add("earned", {})[achievement] = Time.get_unix_time_from_system())
+	return "new" if good else "failed"
+
+
 ## For the closing screen, asked before `remember`: {best, before, new_best, endings: [{title, seen, new}]}.
 ## `best` is missing if it was never won, `before` if it wasn't won before this battle.
 func record(id: String, scenario: String, reader, ending: String, won: bool, seconds: float, helped := false) -> Dictionary:
@@ -497,6 +509,9 @@ func _entry(place: Dictionary, n: String, s: Dictionary, reader, problems: Array
 		e["progress"] = {"level": str(p.get("level", "")), "won": p.won, "times": int(p.times), "last": float(p.last) if p.get("last") is float else 0.0, "endings": _endings(s, reader, p.endings)}
 		if p.won:                       # a time in which it was lost is no best time
 			e.progress["best"] = float(p.best)
+	var achievements := _achievements(s, reader, p.get("earned", {}))
+	if not achievements.is_empty():
+		e["achievements"] = achievements
 	var saved := saved_in(id_of(place.folder), n, reader, has_mistakes)
 	if not saved.is_empty():
 		e["saved"] = saved
@@ -803,6 +818,25 @@ func _endings(s: Dictionary, reader, seen: Array) -> Array:
 	return out
 
 
+## For the page: [{title, about, earned, secret}], those that were earned first. One that is a secret says nothing until then.
+func _achievements(s: Dictionary, reader, earned: Dictionary) -> Array:
+	var out := []
+	var all := _part_of(s, "achievements")
+	for n in all.keys().slice(0, reader.limit("achievements", 50)):
+		if not all[n] is Dictionary:
+			continue
+		var one := {"title": reader.words(all[n].get("title", n)), "about": reader.words(all[n].get("about", "")), "earned": earned.has(n), "secret": str(all[n].get("secret")) == "true"}
+		if one.secret and not one.earned:
+			one.title = ""
+			one.about = ""
+		out.append(one)
+	return out.filter(func(a: Dictionary) -> bool: return a.earned) + out.filter(func(a: Dictionary) -> bool: return not a.earned)
+
+
+static func _part_of(s: Variant, part: String) -> Dictionary:
+	return s[part] if s is Dictionary and s.get(part) is Dictionary else {}
+
+
 ## The mod.json in a folder, or {} if there is none, or none that can be used. It comes from a stranger like the rest of a pack.
 static func mod_in(folder: String) -> Dictionary:
 	var f := FileAccess.open(folder.path_join("mod.json"), FileAccess.READ)
@@ -837,4 +871,6 @@ func _read_progress() -> void:
 	for k in was.data:
 		var p = was.data[k]
 		if p is Dictionary and p.get("endings") is Array and typeof(p.get("won")) == TYPE_BOOL and p.get("times") is float and p.get("best") is float:
+			if p.has("earned") and not p.earned is Dictionary:
+				p.erase("earned")
 			_progress[k] = p

@@ -15,6 +15,7 @@ extends CanvasLayer
 ##   lacks              names of those of `mods` that aren't there or are off, may be missing
 ##   stopped            why it didn't start a moment ago, when it may well start now. Goes with the next try
 ##   progress           {won, times, best, last, endings: [{title, seen}]}, may be missing. `last`: when it was begun last
+##   achievements       [{title, about, earned, secret}], those that were earned first. A secret one has no text before. May be missing
 ##   saved              {slot, time, changed, count}: the newest battle saved in the middle that can go on, at `time`. `changed`: none can, because
 ##                      the scenario is another one since. `count`: how many saves there are, 1 if missing. May be missing
 ##   campaign           {title, last}: a campaign goes on with this one, since `last`. May be missing
@@ -42,6 +43,8 @@ signal go_on(pack: String, scenario: String)
 signal forget(pack: String, scenario: String)
 ## All saves in one place. `pack` and `scenario`: only that one's at first, or "" for all.
 signal saves(pack: String, scenario: String)
+## All achievements of this entry.
+signal achievements(entry: Dictionary)
 ## The player wants to make a scenario of their own.
 signal build
 # This one in the editor: one of ours as a copy, one of the player's own as it is.
@@ -681,6 +684,8 @@ func _sheet(entry: Dictionary) -> Control:
 			_add_aims(side, entry.aims)
 		else:
 			_add_progress(side, _progress(entry))
+		if not (entry.get("achievements", []) as Array).is_empty():
+			_add_achievements(side, entry)
 	else:
 		side.custom_minimum_size.x = 380
 		side.add_child(look.heading(look.say("page.problems"), look.WARN))
@@ -840,6 +845,17 @@ func _add_progress(into: VBoxContainer, progress: Dictionary) -> void:
 			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			line.add_child(name)
 			into.add_child(line)
+
+
+# Only how many. What they are stands on a page of its own, because there can be many.
+func _add_achievements(into: VBoxContainer, entry: Dictionary) -> void:
+	var earned: int = entry.achievements.filter(func(a: Dictionary) -> bool: return a.earned).size()
+	if into.get_child_count() > 0:
+		into.add_child(look.gap(4))
+	var all: Button = look.chip(look.say("achievement.button", {earned = earned, all = entry.achievements.size()}))
+	all.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	all.pressed.connect(func() -> void: achievements.emit(entry))
+	into.add_child(all)
 
 
 # What one of our demos is there to show. Which words these are goes by the name of its file.

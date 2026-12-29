@@ -4,7 +4,7 @@ extends RefCounted
 ## changes every mention. The text can come from anywhere, so nothing in it is trusted.
 
 const MARK := "scenario_box_mission"
-const PARTS := ["places", "unit_types", "values", "people", "talks", "music", "sounds", "goals", "groups", "posts", "own_steps", "events"]
+const PARTS := ["places", "unit_types", "values", "people", "talks", "music", "sounds", "goals", "achievements", "groups", "posts", "own_steps", "events"]
 const MOST_TEXT := 1024 * 1024
 const MOST := 400
 const DEEP := 40

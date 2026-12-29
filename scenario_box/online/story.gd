@@ -21,6 +21,7 @@ const KINDS := {
 	"answered": {"ask": "number", "choice": "number", "by": "text"},
 	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text", "spot": "spot"},
 	"call": {"call": "text", "state": "text", "text": "text", "until": "number", "left": "number"},
+	"achievement": {"achievement": "text", "for": "text", "text": "text", "sub": "text"},
 	"counter": {"counter": "text", "state": "text", "text": "text", "have": "number", "need": "number", "unit": "text"},
 	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text", "spot": "spot", "t": "number", "known": "yes"},
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
@@ -31,7 +32,7 @@ const KINDS := {
 	"sound_moves": {"n": "number", "spot": "spot"},
 	"sound_end": {"sound": "text", "n": "number", "fade": "number", "place": "text", "at": "point"},
 	"sign": {"who": "text", "name": "text", "side": "text", "on": "yes", "soldier": "number"},
-	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "above": "texts", "helped": "yes", "helped_by": "texts", "nobody_left": "text"},
+	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "achieved": "names", "above": "texts", "helped": "yes", "helped_by": "texts", "nobody_left": "text"},
 	"eye": {"on": "yes", "used": "yes", "names": "texts"}, "reins": {"men": "units", "vehicles": "units"}, "eye_heard": {"name": "text"}, "eye_led": {"quiet": "yes"},
 	"ruins": {"fell": "units"},
 }

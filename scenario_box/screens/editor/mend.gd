@@ -517,7 +517,7 @@ func _make_value(_f: Dictionary, name: String) -> Array:
 	return [[say("make_switch" if is_switch else "make_value", {"name": name}), func() -> void: mission.add("values", {"type": "switch", "start": false} if is_switch else {"type": "number", "start": 0}, name)]]
 
 
-const KIND_OF := {"groups": "group", "places": "place", "goals": "goal", "talks": "talk", "people": "person", "seats": "seat", "endings": "ending"}
+const KIND_OF := {"groups": "group", "places": "place", "goals": "goal", "talks": "talk", "people": "person", "seats": "seat", "endings": "ending", "achievements": "achievement"}
 
 ## The id of what a problem misses, such as "groups.trucks", or "".
 func lost_by(f: Dictionary) -> String:

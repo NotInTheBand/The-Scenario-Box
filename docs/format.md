@@ -101,6 +101,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `stages` | Chapters. The first is where it begins. An event with a `stage` only listens during it |
 | `briefing` | Before the battle: lines and drawings in order. A line with `look` gets a number, which also stands at that place on the map. The goals known from the start and what the player leads are added by themselves. The map shows only where their groups start, where these goals are, and what the briefing names. Shown to somebody who plays alone (not tried in the real game yet, December 2026) |
 | `endings`, `ends_by`, `wiped_out` | See below |
+| `achievements` | Extras for players to collect, see [Achievements](#achievements) |
 | `music` | What plays in the background, see [Sound and pictures](#sound-and-pictures) |
 | `radio` | What the mission wishes of the player's radio, see [The player's radio](#the-players-radio) |
 | `sounds` | What the surroundings sound like, see [Sounds of the surroundings](#sounds-of-the-surroundings) |
@@ -121,6 +122,25 @@ The player picks easy, normal or hard before the battle, in a lobby the host. **
 - `"begins": "easy"` names the level that is chosen at first, on the page and in a lobby. Once the player picks another one, that one stays for this scenario, and it changes nothing for others. Without `begins` the level that was picked last anywhere is chosen.
 - `"difficulty": "none"` means that there is only normal. The same goes for players against each other.
 - A dry run picks with `"chosen": { "difficulty": "hard" }`. Write one for each level on which other groups or events are there.
+
+## Achievements
+
+Extras for players to collect. They are optional, never decide a battle, and have nothing to do with Steam's achievements. Tried outside the real game only (December 2026).
+
+```json
+"achievements": {
+  "clean_hands": { "title": "Everybody comes home", "about": "Win without losing a man.", "ending": "won", "lost_at_most": 0 },
+  "fast_bridge": { "title": "Before breakfast", "about": "Take the bridge within ten minutes, on hard.", "goal": "bridge", "within": "10:00", "level": "hard" },
+  "old_well": { "title": "The old well", "about": "Find what lies in the well.", "secret": true }
+}
+```
+
+- **What gives it:** a `goal` when it is done, an `ending` (`won` is every victory, `lost` every defeat), or the step `{ "award": "old_well" }` in an event. With `goal` and `ending` it takes both, at the end.
+- **Limits:** `within` (time of the battle), `level` (this difficulty or a harder one) and `lost_at_most` (men of the side). They count at the moment it would be earned, also for `award`.
+- **`secret`:** until somebody has it, the page only says that there is one more.
+- **Who earns it:** everybody who plays on one side together. Between sides, a goal gives it to the side whose goal it is, and an ending to the sides that have won or lost by it. `award` gives it to everybody, or with `to` to one side or one role. Only those who earn it have it afterwards.
+- **What players see:** a line on the screen when it is earned, a list on the closing screen, and "Achievements 2 / 6" on the Scenarios page. Each player's own PC remembers it, by the name in the file, so a renamed one has to be earned anew. Trying a mission from the editor earns nothing. What the host changes with Gods Eye View doesn't take one away.
+- A scenario has at most 50.
 
 ## Gods Eye View
 
@@ -199,7 +219,7 @@ Tried outside the game only (December 2026).
 
 - **`gods_eye`** in a role gives Gods Eye View to whoever has it: `"yes"`, or a list of parts. For them it goes before `gods_eye` of the scenario. So here nobody else has it, not even a host in another role.
 - **Without a `side`** the role leads nobody. That works only together with `gods_eye`. No group can have it as its `seat`, and no `if_empty` can name it. The battle begins for its player in Gods Eye View.
-- It counts for nothing on the field: it neither wins nor loses, and nobody waits for it. A question to `everyone` goes to those with a side, unless nobody else is there. The closing screen says who won. If only such roles are played, no side loses because nobody of it is left, and groups of the players are led by the AI.
+- It counts for nothing on the field: it neither wins nor loses, and nobody waits for it. A question to `everyone` goes to those with a side, unless nobody else is there. The closing screen says who won. An achievement for everyone or for a side isn't theirs, only one that is given to this role. If only such roles are played, no side loses because nobody of it is left, and groups of the players are led by the AI.
 - With a `side` and `gods_eye` it is both: a role with soldiers that can also change the battle.
 - **`"host": true`** is for the role that belongs to the host of a lobby. They get it first, and others only if the host gives it to them. One role at most. It doesn't need `gods_eye`.
 - Alone, the player picks on the page as whom they play: as the first role with a side, or as one with `gods_eye`.
@@ -533,7 +553,7 @@ A sound without a `kind` is played as it always was.
 
 Nobody notices, shoots, gives up or calls for something by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` `{ "at": "3:10", "capture": "guards" }`, `{ "at": "3:30", "run_low": "platoon" }` (until a `resupply`), `{ "at": "3:40", "ruin": "depot" }` (the buildings in that place come down) and `{ "at": "4:00", "call": "smoke" }`, with the name of the event that waits for the call.
 
-A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind.
+A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind. `"achieved": ["clean_hands"]` names achievements that have to be earned by then.
 
 `{ "at": "1:00", "walk": "platoon", "to": "bridge" }` is somebody whom a player leads there, evenly at 2.5 metres in a second, vehicles at 7 (both guessed). `to` is a place, a group or `[x, z]`, and what they pass on the way counts. `put` sets them down there at once.
 

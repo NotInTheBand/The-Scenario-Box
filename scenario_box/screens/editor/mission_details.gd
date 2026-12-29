@@ -60,6 +60,7 @@ func fill(all: VBoxContainer) -> void:
 		"posts": _post(e)
 		"unit_types": _unit_type(e)
 		"endings": _ending(e)
+		"achievements": _achievement(e)
 
 
 # --- Rows ----------------------------------------------------------------------------------------
@@ -97,7 +98,7 @@ func _name(e: Dictionary, key := "name") -> void:
 			# Unless the click that ended the writing has chosen something else.
 			(func() -> void:
 				if desk.chosen in [[], [before]]:
-					desk.choose([now])).call_deferred(), "", 48 if key == "name" else 200)
+					desk.choose([now])).call_deferred(), "", 48 if key == "name" or mission.part_of(_id) == "achievements" else 200)
 	name_field.add_theme_font_override("font", look.font(600))
 	name_field.add_theme_font_size_override("font_size", 16)
 	name_field.tooltip_text = say("one.short_name", {"name": mission.name_of(_id)})
@@ -1663,6 +1664,28 @@ func _ending(e: Dictionary) -> void:
 		var leads: Button = parts.button(say("ending.leads"), Callable(), "plus")
 		leads.pressed.connect(func() -> void: window.quick.ask_what_happens(leads.get_global_rect(), {"end": mission.name_of(_id)}))
 		_all.add_child(leads)
+	_note_free_buttons()
+
+
+## What it takes: a goal, an ending or a trigger, and limits on top of that.
+func _achievement(e: Dictionary) -> void:
+	_heading(say("one.achievement"))
+	_name(e, "title")
+	_tall(say("achievement.about"), parts.area(mission.read(e.about) if e.get("about") is String else "", func(text: String) -> void: _change({"about": text if text != "" else null}), say("achievement.about_hint"), 200, 3))
+	_yes_no(say("achievement.secret"), mission._yes(e.get("secret")), func(on: bool) -> void: _change({"secret": true if on else null}))
+	_all.add_child(look.paragraph(say("achievement.secret_about"), 3, 13, look.FAINT))
+	_heading(say("achievement.earned"))
+	_blank(say("achievement.goal"), "goal", e.get("goal"), func(now: Variant) -> void: _change({"goal": now}), true, say("achievement.no_goal"))
+	_blank(say("achievement.ending"), "ending", e.get("ending"), func(now: Variant) -> void: _change({"ending": now}), true, say("achievement.no_ending"))
+	if not e.has("goal") and not e.has("ending"):
+		_all.add_child(look.paragraph(say("achievement.only_trigger"), 3, 13, look.FAINT))
+	var leads: Button = parts.button(say("achievement.leads"), Callable(), "plus")
+	leads.pressed.connect(func() -> void: window.quick.ask_what_happens(leads.get_global_rect(), {"award": mission.name_of(_id)}))
+	_all.add_child(leads)
+	_heading(say("achievement.only_if"))
+	_blank(say("achievement.within"), "time", e.get("within"), func(now: Variant) -> void: _change({"within": now}), true, say("achievement.any_time"))
+	_blank(say("achievement.lost_at_most"), "number", e.get("lost_at_most"), func(now: Variant) -> void: _change({"lost_at_most": now}), true, say("achievement.any_losses"))
+	_tall(say("achievement.level"), parts.choice([[null, say("achievement.any_level")]] + ["normal", "hard"].map(func(l: String) -> Array: return [l, mission.level_name(l)]), e.get("level") if not parts.same(e.get("level"), "easy") else null, func(now: Variant) -> void: _change({"level": now})))
 	_note_free_buttons()
 
 

@@ -102,14 +102,14 @@ func person(v: Dictionary, s: Dictionary, who: Dictionary) -> Control:
 	var facts := PackedStringArray()
 	if who.get("me", false):
 		facts.append(look.say("together.you"))
+	var eye: String = win.eye.of_person(v, who)
+	if eye != "":
+		facts.append(eye)          # first, because a narrow row cuts off the end
 	facts.append(win._state(who))
 	for c in s.get("choices", []):
 		for a in c.of:
 			if a.answer == s.picks.get(c.choice):
 				facts.append(a.name)
-	var eye: String = win.eye.of_person(v, who)
-	if eye != "":
-		facts.append(eye)
 	if who.get("wish", "") != "":
 		facts.append(look.say("together.would_like", {"role": who.wish}))
 	elif s.get("kept", false) and v.role == "host":
@@ -427,12 +427,15 @@ func _give_row(into: Control, v: Dictionary, o: Dictionary, who: Dictionary) -> 
 
 ## The maker's picture, the face of a person, or the sign of what the role leads.
 func face(s: Dictionary, v: Dictionary, side: float) -> Control:
-	var ours: String = mine(v).get("side", v.seats[0].side if not v.seats.is_empty() else "")
+	# Whoever only looks from above has no side: nobody's enemy, and for them the first side has the friendly colour.
 	var sides := []
 	for one in v.seats:
-		if not one.side in sides:
+		if not one.side in sides and not one.get("above", false):
 			sides.append(one.side)
-	var tone: Color = look.side_colour(s.side, ours, sides)
+	var ours: String = mine(v).get("side", "")
+	if not ours in sides and not sides.is_empty():
+		ours = sides[0]
+	var tone: Color = look.SOFT if s.get("above", false) else look.side_colour(s.side, ours, sides)
 	var seen: Texture2D = _picture(s.picture)
 	var made: Control
 	if seen != null or s.face:

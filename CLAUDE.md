@@ -6,6 +6,8 @@ A framework mod for the Steam game Defilade: build, test, play and share scenari
 
 GitHub (`NotInTheBand/The-Scenario-Box`, branch `main`) is the source of truth. Work on a branch and open a pull request.
 
+**0.1.0 is made from `main`,** which is the only line (the user's decision, December 29, 2026). So the networked work (Gods Eye View for joined players, scenarios in a second process) stays outside `main` until 0.1.0 is out wherever it changes files that today's missions use. Parts of it that touch none of them may go in, not switched on.
+
 ## This repository is public
 
 Never commit any of these, or put them in an issue or pull request:

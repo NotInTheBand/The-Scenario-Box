@@ -38,6 +38,7 @@ The order: a version of our mod manager with the page for Radio comes before the
 
 - [ ] Each one starts, shows what it is there for, and comes to an end without a fault. Three were played to an end on December 27, as they were that day: *The Quiet Road*, *The Sallow Bridge* and *One More Trip*. The seven of `seven_more` started on December 28 and ran for a minute each, but nobody has played them to an end.
 - [x] The way from a won mission to the next one of the campaign (December 27).
+- [ ] An achievement is shown when it is earned, stands on the closing screen, and is still there on the Scenarios page after the game was closed. Built on December 29, never seen in the game. No Demo Mission has one yet.
 - [ ] Save in the middle and go on, with goals and talks as they were. Save a second time beside the first, and go on with each of them from the mission's page and from "Your saves". A program saved and went on several times on December 28, and the story went on. The two pages were not part of that.
 - [ ] Two faults of December 24 were mended and have to be seen gone: countdowns ran out too early from the second battle on, and W, A, S, D, Q and E moved the camera behind the briefing.
 - [x] "Start over" gives the same mission once more, and so does its fresh map (December 28).

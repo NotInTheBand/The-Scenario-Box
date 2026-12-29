@@ -1481,6 +1481,7 @@ func as_test() -> Dictionary:
 	expect["never"] = report.never_ran
 	for state in ["done", "failed"]:
 		expect[state] = report.goals.keys().filter(func(n: String) -> bool: return report.goals[n] == state)
+	expect["achieved"] = report.achieved
 	for key in expect.keys():
 		if expect[key] is Array and expect[key].is_empty():
 			expect.erase(key)

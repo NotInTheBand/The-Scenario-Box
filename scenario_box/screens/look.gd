@@ -520,12 +520,40 @@ class Mark extends Control:
 				draw_circle(c, s * 0.5, Color(colour, 0.2), true, -1, true)
 				for d in [Vector2(0.2, 0.2), Vector2(0.2, -0.2)]:
 					draw_line(c - d * s, c + d * s, colour, 2.0, true)
+			"star", "star_open":                 # an achievement, earned or not yet
+				var points := PackedVector2Array()
+				for i in 11:
+					points.append(c + Vector2.UP.rotated(TAU * i / 10.0) * s * (0.48 if i % 2 == 0 else 0.21) + Vector2(0, s * 0.03))
+				if kind == "star":
+					draw_colored_polygon(points.slice(0, 10), colour)
+				draw_polyline(points, colour, 1.4, true)
 			"radio":
 				draw_circle(Vector2(s * 0.12, s * 0.5), s * 0.11, colour, true, -1, true)
 				for r in [0.38, 0.68]:
 					draw_arc(Vector2(s * 0.12, s * 0.5), s * r, -0.8, 0.8, 12, colour, 1.6, true)
 			_:
 				draw_arc(c, s * 0.5 - 1.0, 0, TAU, 28, colour, 1.6, true)
+
+
+## An achievement as every list has it: {title, about, earned, secret, new}. A secret one without a title says only that it is there.
+func achievement(a: Dictionary) -> PanelContainer:
+	var earned: bool = a.get("earned", false)
+	var made := pane(14, GOLD if earned else LINE)
+	made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var line := row(14)
+	made.add_child(line)
+	line.add_child(mark("star" if earned else "star_open", GOLD if earned else FAINT, 26))
+	var both := column(2)
+	both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(both)
+	var hidden: bool = str(a.get("title", "")) == ""
+	both.add_child(paragraph(say("achievement.secret") if hidden else a.title, 2, 17, INK if earned else SOFT, 620))
+	var about: String = say("achievement.secret_help") if hidden else str(a.get("about", ""))
+	if about != "":
+		both.add_child(paragraph(about, 3, 14, SOFT if earned else FAINT))
+	if a.get("new", false):
+		both.add_child(heading(say("achievement.new"), GOLD))
+	return made
 
 
 ## How long a scenario takes and for how many it is, in one line. `entry` as on the page. `short`: for a row of a list.

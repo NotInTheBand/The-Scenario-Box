@@ -229,6 +229,7 @@ func _menu_and_page() -> void:
 	await _checking()
 	await _saved_on_the_page()
 	await _saves()
+	await _achievements()
 	await _into_the_editor()
 	await _manager()
 	await _notice()
@@ -259,6 +260,58 @@ func _into_the_editor() -> void:
 	_check("one's own is opened as it is", said == [{m = "edit", pack = list[0].pack, scenario = list[0].scenario, copy = false}])
 	screens.close_page()
 	screens._last = []
+
+
+# How many on the page, all of them on a page of their own, and what a battle says about them.
+func _achievements() -> void:
+	var list := _entries()
+	var all := []
+	for i in 24:
+		all.append({title = ["Not a scratch", "Quiet hands", ""][i % 3], about = ["Win without losing a man.", "Take the bridge before anybody notices you, and let the crew of the second truck go.", ""][i % 3], earned = i < 2, secret = i % 3 == 2})
+	for i in 4:
+		list[i]["achievements"] = all.slice(0, [24, 3, 1, 5][i])
+	screens.show_page(list)
+	for i in 3:
+		screens._page.choose(i)
+		await _shot("5j-page-achievements-%d" % i)
+		_check("nothing is pushed out of the window", _in_window(screens._page))
+		_check("the page says how many", _reads(words["achievement.button"].format({earned = mini(2, list[i].achievements.size()), all = list[i].achievements.size()})))
+	screens._page.choose(0)
+	await _wait(0.1)
+	for b in screens._page.find_children("*", "Button", true, false):
+		if b.text == words["achievement.button"].format({earned = 2, all = 24}).to_upper():
+			b.grab_focus()
+	await _key(KEY_ENTER)
+	await _shot("5k-achievements")
+	_check("they have a page of their own", screens._achievements != null and not screens._page.visible and not screens.page_is_in_front() and _in_window(screens._achievements))
+	_check("a secret one keeps its secret", _reads(words["achievement.secret"]) and _reads(words["achievement.count"].format({earned = 2, all = 24})))
+	await _key(KEY_DOWN)
+	_check("the keys scroll", screens._achievements._scroll.scroll_vertical > 0)
+	await _key(KEY_ESCAPE)
+	_check("Escape leads back", screens._achievements == null and screens._page.visible)
+	screens.close_page()
+	var data := {title = "The Crossing", sides = {west = {led_by = "players"}, east = {led_by = "story"}}, seats = {one = {side = "west", name = "Assault"}, two = {side = "west", name = "Support"}},
+		goals = {a = {text = "Take the bridge"}}, achievements = {clean = {title = "Not a scratch", about = "Win without losing a man.", ending = "won"}, well = {title = "Down the well", secret = true}, hers = {title = "Hers"}}}
+	screens.begin_scenario({data = data, seat = "one", alone = false, plan = {}, units = {}, people = {}})
+	_check("whose it is", ["everyone", "west", "one"].all(screens.is_mine) and not ["east", "two", "", null].any(screens.is_mine))
+	screens.show({m = "achievement", achievement = "well", "for" = "one", text = "Down the well", sub = "Look into the old well behind the mill.", "new" = true})
+	screens.show({m = "goal", t = 1, goal = "a", state = "open", text = "Take the bridge"})
+	screens.tick(4.5)
+	await _wait(0.3)
+	_check("a goal goes first", _reads("Take the bridge") and not _reads(words["achievement.told"]))
+	screens.tick(12.0)
+	screens.tick(12.1)
+	await _shot("20j-achievement")
+	_check("then what was earned", _reads(words["achievement.told"]) and _reads("Down the well"))
+	screens.show({m = "achievement", achievement = "hers", "for" = "two", text = "Hers"})
+	await _wait(0.2)
+	_check("and what somebody else did", _reads(words["achievement.other"].format({who = "Support", what = "Hers"})))
+	screens.show({m = "achievement", achievement = "clean", "for" = "everyone", text = "Not a scratch"})
+	screens.show({m = "end", ending = "won", result = "won", results = {west = "won"}, seconds = 200, goals = {a = "done"}, achieved = {well = "one", hers = "two", clean = "everyone", gone = "everyone"}})
+	await _wait(2.5)
+	await _shot("20k-end-achievements")
+	_check("the closing screen has one's own", _reads("Not a scratch") and _reads("Down the well") and not _reads("Hers") and _reads(words["achievement.new"]))
+	screens.end_scenario()
 
 
 # A battle that was saved in the middle.
@@ -1496,6 +1549,7 @@ func _role_from_above() -> void:
 	for seat in ["god", "first"]:
 		screens.begin_scenario({data = data, people = {}, seat = seat, alone = true})
 		screens.show({m = "sign", who = "ben", name = "Ben", on = true, to = "east"})
+		_check("what the players earn is theirs, as %s" % seat, ["everyone", "west", "first", "god", ""].filter(screens.is_mine) == (["god"] if seat == "god" else ["everyone", "west", "first"]))
 		_check("signs of the other side, as %s" % seat, screens._signs._signs.is_empty() == (seat == "first"))
 		screens.end_scenario()
 

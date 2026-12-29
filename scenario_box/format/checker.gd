@@ -8,7 +8,7 @@ const TIME := "^\\d{1,3}:[0-5]\\d\\z"
 const COMMENT := "note"
 const PLACEHOLDER_MAPS := ["", "NOT-CHOSEN-YET"]
 const TOP := ["format", "version", "title", "about", "minutes", "tried_with", "needs", "map", "sides", "seats", "places", "groups", "values",
-	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from", "dismount", "with_mods", "saved_as", "next", "colours"]
+	"goals", "talks", "events", "own_steps", "stages", "briefing", "endings", "ends_by", "wiped_out", "people", "unit_types", "posts", "lists", "desk", "join_late", "difficulty", "music", "sounds", "radio", "gods_eye", "talking", "hear_from", "dismount", "with_mods", "saved_as", "next", "colours", "achievements"]
 const PEOPLE := ["name", "side", "soldier", "class", "voice", "talking", "noise", "noise_pitch", "picture", "if_dead", "face", "skill", "temper", "protected", "leader", "sign"]
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
@@ -22,6 +22,7 @@ const PARTS := {
 	"events": ["when", "do", "stays_true", "repeat", "stage", "off", "name", "folder"],
 	"own_steps": ["blanks", "do", "name", "folder"],
 	"endings": ["result", "title", "text", "side", "voice"],
+	"achievements": ["title", "about", "secret", "goal", "ending", "within", "level", "lost_at_most"],
 	"music": ["file", "files", "shuffle", "loudness", "once", "fade", "pause", "for"],
 	"sounds": ["file", "files", "shuffle", "one", "repeat", "pause", "pause_up_to", "loudness", "at", "reach", "for", "kind", "vary", "carries"],
 	"people": PEOPLE,
@@ -365,7 +366,7 @@ func _scenario(n: String) -> void:
 	elif RegEx.create_from_string("^[A-Z][0-9A-Z]-.*[0-9]").search(map.code.strip_edges()) == null or map.code == "MADE-UP-CODE":
 		_say("warning", "map", "\"%s\" doesn't look like a map code of the game. Take one that the game shows for a map." % map.code.left(40))
 	# Everything below compares things with each other. With far too many of them it would take minutes, also on the Scenarios page.
-	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps", "music", "sounds"].map(_too_many).has(true):
+	if ["groups", "places", "events", "talks", "values", "goals", "posts", "lists", "people", "sides", "seats", "endings", "own_steps", "music", "sounds", "achievements"].map(_too_many).has(true):
 		return
 	for f in _maps.check(_s):
 		_put_down(f.level, f)
@@ -414,6 +415,7 @@ func _scenario(n: String) -> void:
 	_radio()              # before the music, because a station is a way to hear it
 	_music()
 	_sounds()
+	_achievements()
 	_can_end()
 
 
@@ -1968,6 +1970,8 @@ func _step(at: String, step) -> void:
 				_kind("%s.%s" % [at, b], blanks[b], step[b])
 				if blanks[b] == "talk" and step[b] is String and _own_step_does(value, "talk", b):
 					_seen["talk:" + step[b]] = at
+				if blanks[b] == "achievement" and step[b] is String:
+					_seen["award:" + step[b]] = at
 				if blanks[b] == "group" and step[b] is String:
 					_seen["order:" + step[b]] = at       # what the own step does with it isn't followed further
 					_seen["send:" + step[b]] = at if _own_step_does(value, "send", b) else _seen.get("send:" + step[b])
@@ -2293,6 +2297,38 @@ func _can_end() -> void:
 	_hidden_deadlines()
 
 
+## After the events, because one of them may be what gives an achievement.
+func _achievements() -> void:
+	for n in _part("achievements"):
+		var at := "achievements.%s" % n
+		var a := _entry(_part("achievements"), n)
+		if a.has("title"):
+			_short(at + ".title", a.title, r.limit("name_letters", 48))
+		else:
+			_say("error", at + ".title", "The title is missing here.")
+		if a.has("about"):
+			_text(at + ".about", a.about)
+		else:
+			_say("warning", at, "Without \"about\" nobody reads what to do for this achievement.")
+		if a.has("secret"):
+			_yes_no(at + ".secret", a.secret)
+		if a.has("goal") and _known(at + ".goal", a.goal, _part("goals"), "goal") and _is(_entry(_part("goals"), a.goal).get("do"), "story") \
+			and not _seen.has("finish:" + a.goal) and not _is(_entry(_part("goals"), a.goal).get("unless_failed"), true) and _led.size() < 3:
+			_say("warning", at, "No event ever finishes the goal \"%s\", so nobody earns this." % a.goal)
+		if a.has("ending"):
+			_known(at + ".ending", a.ending, _names_of(["won or lost", "endings"]), "ending")
+		if a.has("within") and _a_time(at + ".within", a.within) and _seconds(a.within) == 0:
+			_say("error", at + ".within", "Nobody can be this quick.")
+		if a.has("level") and _known(at + ".level", a.level, w.get("difficulty", {}).get("levels", {}), "difficulty"):
+			var levels: Dictionary = r.levels(_s)
+			if a.level != "easy" and (levels.is_empty() and a.level == "hard" or not levels.is_empty() and not levels.has(a.level)):
+				_say("warning", at + ".level", "This mission can't be played on this difficulty, so nobody earns this.")
+		if a.has("lost_at_most") and (not _is_whole(a.lost_at_most) or a.lost_at_most < 0 or a.lost_at_most > 10000):
+			_say("error", at + ".lost_at_most", "This has to be a whole number from 0 to 10000.")
+		if not a.has("goal") and not a.has("ending") and not _seen.has("award:" + n):
+			_say("warning", at, "Nothing gives this achievement. Say with which goal or ending it is earned, or award it in an event.")
+
+
 ## A question is a promise: whatever players answer, something has to come of it.
 func _answers_count(n: String) -> void:
 	var ask = _part("talks")[n].then_ask
@@ -2308,7 +2344,7 @@ func _answers_count(n: String) -> void:
 ## Whether anything looks at this value: a condition, a sum, a text, or a group that comes only with it.
 func _is_read(v: String) -> bool:
 	if not _joined.has("readers"):
-		_joined["readers"] = JSON.stringify([_part("events"), _part("own_steps"), _part("goals"), _part("posts"), _part("groups"), _part("talks"), _part("endings"), _part("music"), _s.get("briefing")])
+		_joined["readers"] = JSON.stringify([_part("events"), _part("own_steps"), _part("goals"), _part("posts"), _part("groups"), _part("talks"), _part("endings"), _part("music"), _part("achievements"), _s.get("briefing")])
 	var all: String = _joined.readers
 	if all.contains("\"value\":\"%s\"" % v) or all.contains("{%s}" % v) or all.contains("\"show\":\"%s\"" % v) or all.contains("\"%s\":" % v) and _part("groups").values().any(func(g): return g is Dictionary and g.get("with") is Dictionary and g["with"].has(v)):
 		return true
@@ -2757,7 +2793,7 @@ func _filled_in(at: String, text) -> void:
 
 
 func _fills_in(at: String) -> bool:
-	return at.get_slice(".", 0).get_slice("[", 0) in ["events", "own_steps", "talks", "goals", "endings"]
+	return at.get_slice(".", 0).get_slice("[", 0) in ["events", "own_steps", "talks", "goals", "endings", "achievements"]
 
 
 ## Every text of the pack for whoever translates it: key -> what it says in the maker's language. After `check`.

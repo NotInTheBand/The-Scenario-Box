@@ -79,6 +79,7 @@ These need a second person with a PC and a Steam account of their own, so they s
 
 - Somebody joins, gets the scenario and plays to the end.
 - Four people on one side, and five or more in a match: everybody stands on the side of their role, and the AI keeps its own.
+- Three to six sides, each against all others (*Each Alone* in the Test Range, which one person can start alone): each side fights all others, whoever has nobody left is out and watches, the last one wins, and the game's own page for skirmishes is as it was afterwards.
 - Somebody on the way in changes their mind: "Back to the lobby" is there until the map loads, and it works.
 - Somebody who joined leaves, or loses the connection, and goes back in.
 - The host leaves, or their game crashes, while somebody else is in the match: that person gets back to the menu.

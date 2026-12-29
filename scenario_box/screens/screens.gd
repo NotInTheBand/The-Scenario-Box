@@ -1514,7 +1514,7 @@ func _side() -> String:
 func _colour(side: Variant) -> Color:
 	if side == null or str(side) == "":
 		return look.SOFT
-	return look.OURS if str(side) == _side() else look.THEIRS
+	return look.side_colour(str(side), _side(), _table(_table(_play.get("data")).get("sides")).keys())
 
 
 ## `values` came with the message: what stands between { and } in its texts.

@@ -345,9 +345,10 @@ func _tell_outcome() -> void:
 	_shows = [{"text": _outcome, "colour": look.GOOD if won else look.WARN, "weight": 640}]
 	if whose != "" and won:
 		_won_after[whose] = run.t
-	# How far the two are apart says at once whether the mission is fair.
-	if whose != "" and _won_after.size() > 1:
-		_shows.append({"text": _say("through_both", {"a": mission.title("sides." + led[0]), "a_time": look.clock(_won_after[led[0]]), "b": mission.title("sides." + led[1]), "b_time": look.clock(_won_after[led[1]])}), "colour": look.INK})
+	# How far they are apart says at once whether the mission is fair.
+	var could: Array = led.filter(func(n: String) -> bool: return _won_after.has(n)) if whose != "" else []
+	for other in could.slice(1):
+		_shows.append({"text": _say("through_both", {"a": mission.title("sides." + could[0]), "a_time": look.clock(_won_after[could[0]]), "b": mission.title("sides." + other), "b_time": look.clock(_won_after[other])}), "colour": look.INK})
 	for other in led:
 		if whose != "" and other != whose and not _won_after.has(other):
 			_shows.append({"text": _say("through_for", {"side": mission.title("sides." + other)}), "colour": look.ACCENT, "press": play_through.bind(other)})

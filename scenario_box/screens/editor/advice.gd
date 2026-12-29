@@ -14,11 +14,11 @@ const SAID := [
 	["\"%s\" doesn't look like a map code of the game. Take one that the game shows for a map.", "odd_map"],
 	# Players and sides
 	["This seat has no group, so its player has nobody to lead.", "no_group"],
-	["People lead both sides, so there is only one level and this does nothing.", "one_level"],
-	["Both sides get this, so the enemy does as well. Say for whom it is with \"%s\", or write \"%s\": \"everyone\".", "both_see"],
+	["People play against each other, so there is only one level and this does nothing.", "one_level"],
+	["Every side gets this, so the enemy does as well. Say for whom it is with \"%s\", or write \"%s\": \"everyone\".", "both_see"],
 	["No group and no event asks for \"%s\", so it makes no difference what is picked.", "pick_for_nothing"],
 	["Nobody plays on this side, so this changes nothing.", "nobody_there"],
-	["This side has no goal that counts, so it wins only when the other side fails or has nobody left.", "side_without_goal"],
+	["This side has no goal that counts, so it wins only when the others fail or have nobody left.", "side_without_goal"],
 	# Groups and people
 	["This group waits, but no event ever sends it.", "never_sent"],
 	["\"%s\" waits, and no event ever sends it, so nothing comes of this.", "about_never_sent"],

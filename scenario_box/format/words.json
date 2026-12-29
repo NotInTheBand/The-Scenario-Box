@@ -226,7 +226,7 @@
       "says": "Gives the player something to call for, such as smoke or help, and is true at the moment they press it. It only stands in the `when` of an event. The player can press it whenever the event listens and everything else in its `when` is true, so `repeat` says how often and how soon again. Turning the event off with `event` takes it away.",
       "fields": {
         "called": "What stands on the button, such as `\"@well.smoke\"`.",
-        "to": "Who can press it. Left out: the players' side, and if people lead two sides, both."
+        "to": "Who can press it. Left out: every side that players lead."
       },
       "wakes": "Within a quarter of a second.",
       "example": {"called": "@well.smoke"},
@@ -652,7 +652,7 @@
       "with": {"place": "place"},
       "may": {"ink": "ink", "to": "hearer"},
       "says": "Words on the map that stay. New ones at the same place, for the same people, take the place of the old ones.",
-      "fields": {"mark": "The words.", "place": "Where.", "ink": "`blue` (the usual), `red` or `black`.", "to": "Who sees it. Left out: the players' side, and if people lead two sides, both."},
+      "fields": {"mark": "The words.", "place": "Where.", "ink": "`blue` (the usual), `red` or `black`.", "to": "Who sees it. Left out: every side that players lead."},
       "usual": {"ink": "blue"},
       "example": {"mark": "@mark.column", "place": "ridge", "ink": "red"},
       "sentence": "write {mark} on the map at {place}[ in {ink}][, for {to}]",
@@ -663,7 +663,7 @@
       "takes": "place",
       "may": {"text": "text", "to": "hearer"},
       "says": "A marker, and a key to look there. The camera stays with the player.",
-      "fields": {"look": "The place.", "text": "A few words at the marker.", "to": "Who sees it. Left out: the players' side, and if people lead two sides, both."},
+      "fields": {"look": "The place.", "text": "A few words at the marker.", "to": "Who sees it. Left out: every side that players lead."},
       "example": {"look": "ridge"},
       "sentence": "point the players to {look}[ with {text}][, for {to}]",
       "under": "On the map",
@@ -911,7 +911,7 @@
         "text": "What stands beside it, such as `\"@well.time_left\"`.",
         "like": "`number` (the usual) or `time`, for seconds as minutes and seconds.",
         "of": "How much it can be at most, for \"3 of 12\".",
-        "to": "Who sees it. Left out: the players' side, and if people lead two sides, both."
+        "to": "Who sees it. Left out: every side that players lead."
       },
       "usual": {"like": "number"},
       "shown": {"like": {"number": "numbers", "time": "minutes and seconds"}},
@@ -1012,7 +1012,7 @@
       "takes": "ending",
       "may": {"why": "text", "side": "side"},
       "says": "The battle is over.",
-      "fields": {"end": "`won`, `lost` or one of your `endings`.", "why": "One sentence for the closing screen.", "side": "Only if people lead two sides: whose ending this is. The other side gets the opposite. `lost` without it: nobody wins."},
+      "fields": {"end": "`won`, `lost` or one of your `endings`.", "why": "One sentence for the closing screen.", "side": "Only if people lead several sides: whose ending this is. The others get the opposite. `lost` without it: nobody wins. With more than two sides, `lost` only puts this one out while two others are left."},
       "example": {"end": "won_at_a_price", "why": "@end.price"},
       "mistakes": [{"wrong": "`end` right after a `card` or a `mark`", "right": "They don't hold up the next step. Put a `wait` between them. After a `talk` none is needed"}],
       "sentence": "the battle ends: {end}[ for {side}][, {why}]",
@@ -1745,6 +1745,7 @@
     "with_mods": 8,
     "mod_data_kb": 64,
     "mod_data_values": 5000,
+    "sides": 6,
     "seats": 12,
     "kind_letters": 24,
     "role_letters": 300,

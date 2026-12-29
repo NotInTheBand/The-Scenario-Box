@@ -1013,7 +1013,7 @@ const TWO_SIDES_MISTAKES := [
 	["goals.west_holds.side", "wset", "wset"],
 	["goals.west_holds.side", 4, "not 4"],
 	["sides.east.led_by", "story", "No player is on this side"],
-	["sides.north", {"led_by": "players"}, "At most two sides"],
+	["sides.north", {"led_by": "players"}, "but it has no seat"],
 	["seats.voss.side", "west", "it has no seat"],
 	["events.burnt.do", [{"end": "won"}], "say who has won"],
 	["events.burnt.do", [{"end": "won", "side": "wset"}], "wset"],
@@ -1025,7 +1025,7 @@ const TWO_SIDES_MISTAKES := [
 	["events.shown_the_way.do", [{"look": "north"}], "the enemy does as well"],
 	["talks.east_begins.heard_by", null, "the enemy does as well"],
 	["talks.west_begins.then_ask.asked", null, "say who is asked"],
-	["goals.east_holds.optional", true, "wins only when the other side fails"],
+	["goals.east_holds.optional", true, "wins only when the others fail"],
 ]
 
 
@@ -1177,6 +1177,120 @@ func test_a_side_without_anybody_left_has_lost() -> void:
 	p.f.men("more", 0)
 	p.f.men("them", 0)
 	same(result(p.run(12)), ["won", "won", "lost", "west"], "and can be beaten")
+
+
+# --- More than two sides, each against all others
+
+const ALL_SIDES := ["west", "east", "north", "south", "fifth", "sixth"]
+
+## `count` sides with a player, a group and a goal that nothing settles by itself: men "m_west", goal "g_west" and so on.
+func each_alone(count: int, change := {}, start := {}) -> Play:
+	var s := {"sides": {}, "seats": {}, "groups": {}, "goals": {}, "ends_by": "goals"}
+	var here := {}
+	for n in ALL_SIDES.slice(0, count):
+		s.sides[n] = {"led_by": "players"}
+		s.seats["p_" + n] = {"side": n, "name": "Player " + n, "if_empty": "ai"}
+		s.groups["m_" + n] = {"side": n, "units": ["rifles"], "at": "hill", "seat": "p_" + n}
+		s.goals["g_" + n] = {"do": "story", "side": n, "text": n}
+		here["p_" + n] = "player"
+	for key in change:
+		if s.get(key) is Dictionary: s[key].merge(change[key], true)
+		else: s[key] = change[key]
+	var whole := base()
+	for key in ["sides", "seats", "groups", "goals"]:
+		whole[key] = s[key]
+		s.erase(key)
+	whole.merge(s, true)
+	whole["people"] = {}
+	whole["sums"] = {}
+	find_sums(whole.events, whole["sums"])
+	var p := Play.new()
+	p.e = load(HOME + "story/engine.gd").new()
+	p.e.setup(whole, p.f, {"seats": here}.merged(start, true))
+	return p
+
+
+func after(seconds: String, steps: Array) -> Dictionary:
+	return {"when": {"after": seconds}, "do": steps}
+
+
+func test_the_last_side_left_wins() -> void:
+	for count in range(3, 7):
+		var p := each_alone(count)
+		var sides := ALL_SIDES.slice(0, count)
+		for i in count - 1:
+			p.f.men("m_" + sides[i], 0)
+			p.run(12)
+			if i < count - 2:
+				check(not p.e.ended(), "%d sides: goes on with %d left" % [count, count - 1 - i])
+				same(p.shown("card").filter(func(m): return m.text == "You are out").map(func(m): return m.to), sides.slice(0, i + 1), "each one that is out hears it, once")
+				same(p.e.goal_states()["g_" + sides[i]], "failed", "their goals are over")
+		var results := {}
+		for n in sides:
+			results[n] = "won" if n == sides[-1] else "lost"
+		check(p.e.ended(), "%d sides: over" % count)
+		same(p.shown("end").map(func(m): return m.results), [results], "one side has won, all others haven't")
+
+
+func test_a_failed_goal_puts_only_that_side_out() -> void:
+	var p := each_alone(3, {"events": {"x": after("0:05", [{"fail": "g_west"}])}}).run(10)
+	check(not p.e.ended(), "two are left")
+	same(p.shown("card").map(func(m): return [m.to, m.text]), [["west", "You are out"], ["east", "{_who} is out"], ["north", "{_who} is out"]], "everybody hears what it means for them")
+	same(p.e.about_group("m_west").owner, "ai", "the AI has their men now")
+	same(p.e.about_group("m_east").owner, "player", "nobody else's")
+	p = each_alone(3, {"events": {"x": after("0:05", [{"fail": "g_west"}]), "y": after("0:15", [{"fail": "g_north"}])}}).run(25)
+	same(p.shown("end")[0].results, {"west": "lost", "east": "won", "north": "lost"}, "the last one wins")
+	p = each_alone(4, {"events": {"x": after("0:05", [{"finish": "g_south"}])}}).run(12)
+	same(p.shown("end")[0].results, {"west": "lost", "east": "lost", "north": "lost", "south": "won"}, "the first with all its goals wins")
+
+
+func test_the_winner_has_done_the_goal() -> void:
+	var p := each_alone(3)
+	p.f.men("m_west", 0)
+	p.run(12)
+	p.f.men("m_north", 0)
+	p.run(14)
+	same(p.shown("end")[0].goals, {"g_west": "failed", "g_east": "done", "g_north": "failed"}, "\"Be the last one left\" is done by the one who is")
+
+
+func test_several_out_at_once() -> void:
+	var p := each_alone(4, {"events": {"x": after("0:05", [{"fail": "g_west"}, {"fail": "g_east"}])}}).run(12)
+	check(not p.e.ended(), "two of four are left")
+	p = each_alone(3, {"events": {"x": after("0:05", [{"fail": "g_west"}, {"fail": "g_east"}])}}).run(12)
+	same(p.shown("end")[0].results, {"west": "lost", "east": "lost", "north": "won"}, "only one was left")
+	p = each_alone(3)
+	for n in ["west", "east", "north"]:
+		p.f.men("m_" + n, 0)
+	p.run(14)
+	same(p.shown("end")[0].results, {"west": "lost", "east": "lost", "north": "lost"}, "nobody is left, so nobody wins")
+
+
+func test_an_end_step_with_several_sides() -> void:
+	var p := each_alone(3, {"ends_by": "events", "events": {"x": after("0:05", [{"end": "lost", "side": "west"}])}}).run(10)
+	check(not p.e.ended() and p.shown("card").any(func(m): return m.text == "You are out" and m.to == "west"), "lost for one of three: that one is out")
+	p = each_alone(3, {"ends_by": "events", "events": {"x": after("0:05", [{"end": "lost", "side": "west"}]), "y": after("0:09", [{"end": "lost", "side": "east"}])}}).run(20)
+	same(p.shown("end")[0].results, {"west": "lost", "east": "lost", "north": "won"}, "the second one ends it")
+	p = each_alone(3, {"ends_by": "events", "events": {"x": after("0:05", [{"end": "won", "side": "east"}])}}).run(10)
+	same(p.shown("end")[0].results, {"west": "lost", "east": "won", "north": "lost"}, "won by one is lost by all others")
+
+
+func test_a_side_that_is_out_stays_out() -> void:
+	var p := each_alone(3, {"events": {"x": after("0:05", [{"fail": "g_west"}]), "y": after("0:30", [{"owner": "m_west", "to": "player"}])}}).run(10)
+	var saved = JSON.parse_string(JSON.stringify(p.e.save()))
+	var q := each_alone(3, {"events": {"x": after("0:05", [{"fail": "g_west"}]), "y": after("0:30", [{"owner": "m_west", "to": "player"}])}})
+	q.e.load_state(saved)
+	for one in [p, q]:
+		one.run(30)
+		same(one.e.about_group("m_west").owner, "ai", "nobody of theirs leads again")
+		one.f.men("m_east", 0)
+		one.run(14)
+		same(one.shown("end")[0].results, {"west": "lost", "east": "lost", "north": "won"}, "and that one can't win any more")
+
+
+func test_no_sides_against_each_other() -> void:
+	# One side alone: nobody to fight, only the goals.
+	var p := each_alone(1, {"events": {"x": after("0:05", [{"finish": "g_west"}])}}).run(12)
+	same(p.shown("end").map(func(m): return m.result), ["won"], "a mission without any enemy")
 
 
 func test_an_end_step_says_who_won() -> void:

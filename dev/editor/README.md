@@ -88,7 +88,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `sent_before_ordered` (an order to a group that comes later sends it in first, and "lost if they get there" in two picks)
   - `what_leads_here` (which triggers belong together, and how late each step comes)
   - `by_typing` (a new trigger from nothing, only by typing)
-  - `against_each_other` (a side goes from the AI to a player and back)
+  - `against_each_other` (a side goes from the AI to a player and back, and up to six sides)
   - `wave_after_wave` (waves from the list at T, one more later, towns as places)
   - `campaign` (three missions, what goes from one to the next)
   - `change_of_mind` (a finished mission: all triggers at once, long lines, deleting with what needs it)

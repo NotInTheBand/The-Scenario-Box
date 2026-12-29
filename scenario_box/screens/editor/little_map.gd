@@ -263,7 +263,7 @@ func _draw_groups(on: Control) -> void:
 		var at: Vector2 = map.put() * (group[0] as Vector2)
 		if symbols.shapes and sides.find(group[1]) > 0:
 			on.draw_colored_polygon(symbols.diamond(at, DOT * 1.9 + 1.4), Color.WHITE)
-			on.draw_colored_polygon(symbols.diamond(at, DOT * 1.9), symbols.RED)
+			on.draw_colored_polygon(symbols.diamond(at, DOT * 1.9), symbols.side_colour(group[1]))
 			continue
 		on.draw_circle(at, DOT + 1.0, Color.WHITE, true, -1.0, true)
-		on.draw_circle(at, DOT, symbols.BLUE if sides.find(group[1]) <= 0 else symbols.RED, true, -1.0, true)
+		on.draw_circle(at, DOT, symbols.BLUE if sides.find(group[1]) <= 0 else symbols.side_colour(group[1]), true, -1.0, true)

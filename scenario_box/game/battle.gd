@@ -279,7 +279,7 @@ func start(message: Dictionary) -> void:
 		return _problem("Your saved war couldn't be copied first, so nothing was started.")
 	told.emit({"m": "loading", "part": "map", "share": 0.1})
 	var words: String = _reader.words(_s.get("title", "")).left(80)
-	var why: String = await maps.load_map(_s, words, _faction(0), _faction(1), _reader.words)
+	var why: String = await maps.load_map(_s, words, _faction(0), _faction(1), _reader.words, range(2, _teams.size()).map(_faction))
 	if why != "":
 		if run == _run:
 			await _give_up(why)
@@ -421,8 +421,9 @@ func _check(from_menu := true) -> bool:
 		_problem(gone)
 		return false
 	_teams = teams_of(_s.sides)
-	if _s.sides.size() > 2:
-		_problem("This scenario has more than two sides, and The Scenario Box can't do that yet.")
+	if _s.sides.size() > 2 and not field.missing_more_sides().is_empty():
+		log_line.emit("Missing in this version of the game: " + ", ".join(field.missing_more_sides()))
+		_problem("This version of Defilade has changed, and The Scenario Box can't have more than two sides in it yet. An update of the mod is needed.")
 		return false
 	return true
 
@@ -434,7 +435,7 @@ static func _has_word(data, list: Array) -> bool:
 	return data is Array and data.any(_has_word.bind(list))
 
 
-## Which of the game's two sides each side of a scenario is. The first that players lead is the first.
+## Which of the game's sides, from 0 on, each side of a scenario is. The first that players lead is the first.
 static func teams_of(sides: Dictionary) -> Dictionary:
 	var teams := {}
 	for side in sides:
@@ -442,12 +443,14 @@ static func teams_of(sides: Dictionary) -> Dictionary:
 			teams[side] = 0
 	for side in sides:
 		if not teams.has(side):
-			teams[side] = 1 if teams.values().has(0) else 0
+			teams[side] = teams.size()
 	return teams
 
 
-# "west" and "east" look like it. Other names get what is left.
+# "west" and "east" look like it. Other names get what is left, and from the third side on they take turns.
 func _faction(team: int) -> int:
+	if team > 1 and not _teams.find_key(team) in ["west", "east"]:
+		return team % 2
 	var name_: String = ""
 	for side in _teams:
 		if _teams[side] == team:
@@ -1391,6 +1394,8 @@ func go_on(message: Dictionary) -> void:
 	if not war.remember():
 		return _problem("Your saved war couldn't be copied first, so nothing was started.")
 	_loads = true
+	if _s.sides.size() > 2:
+		field.note_menu()
 	var why: String = maps.begin(_s, _reader.words)
 	if why == "":
 		why = await field.load_saved(saves.folder, str(message.get("slot", "")))
@@ -2750,6 +2755,7 @@ func _gone(then := "menu") -> void:
 func _wait_for_menu() -> void:
 	for i in 600:
 		if field.menu_is_up() or field.is_loading():
+			field.menu_as_before()
 			return
 		await get_tree().process_frame
 

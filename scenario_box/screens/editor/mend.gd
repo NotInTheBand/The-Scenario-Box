@@ -79,7 +79,7 @@ const FOR := {
 	"No event ever goes to the stage": "_stage_out",
 	"There is no seat, so nobody could play.": "_first_role",
 	"A group has between 1 and": "_alone_there",
-	"Both sides get this, so the enemy does as well.": "_who_sees",
+	"Every side gets this, so the enemy does as well.": "_who_sees",
 	"There is no ": "_choose_another",
 	THEY_LEAVE: "_let_stay",
 	DEAD_END: "_fail_without_them",

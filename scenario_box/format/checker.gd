@@ -455,10 +455,8 @@ func _sides_and_seats() -> void:
 			_say("error", "sides.%s" % n, "A side can't have the same name as a group or a seat.")
 		if n == "everyone":
 			_say("error", "sides.%s" % n, "This name is taken: it means every player.")
-	if _led.size() > 2:
-		_say("error", "sides", "At most two sides can be led by \"players\".")
-	if sides.size() > 3:
-		_say("error", "sides", "There can be at most 3 sides.")
+	if sides.size() > r.limit("sides", 6):
+		_say("error", "sides", "There are %d sides, at most %d." % [sides.size(), r.limit("sides", 6)])
 	_choices = {"difficulty": w.difficulty.levels}
 	_difficulty()
 	var seats := _part("seats")
@@ -536,7 +534,7 @@ func _difficulty() -> void:
 		_say("error", "difficulty", "This is \"none\", or says what a level changes, as in %s." % JSON.stringify(w.difficulty.example))
 		return
 	if _against():
-		_say("warning", "difficulty", "People lead both sides, so there is only one level and this does nothing.")
+		_say("warning", "difficulty", "People play against each other, so there is only one level and this does nothing.")
 	for level in _s.difficulty:
 		var at := "difficulty.%s" % str(level).left(60)
 		if _is(level, "says"):
@@ -573,9 +571,14 @@ func _levels_say() -> void:
 			_say("error", at, "This sentence has %d letters, at most %d. It stands below the buttons for the level." % [letters, r.limit("level_letters", 90)])
 
 
-## Whether people lead two sides, and so play against each other.
+## Whether people lead more than one side, and so play against each other.
 func _against() -> bool:
-	return _led.size() == 2
+	return _led.size() > 1
+
+
+## How to write one of the sides that people lead: `"side": "west" or "east"`.
+func _one_of_led() -> String:
+	return "\"side\": " + " or ".join(_led.slice(0, 6).map(func(n): return "\"%s\"" % n))
 
 
 ## The side that something counts for has to be one that people lead.
@@ -587,10 +590,10 @@ func _for_players(at: String, side) -> bool:
 	return side in _led
 
 
-## Between two sides, what isn't meant for anybody in particular is seen by the enemy too.
+## Between sides that people lead, what isn't meant for anybody in particular is seen by the enemy too.
 func _seen_by_both(at: String, entry: Dictionary, key: String) -> void:
 	if _against() and not entry.has(key):
-		_say("warning", at, "Both sides get this, so the enemy does as well. Say for whom it is with \"%s\", or write \"%s\": \"everyone\"." % [key, key])
+		_say("warning", at, "Every side gets this, so the enemy does as well. Say for whom it is with \"%s\", or write \"%s\": \"everyone\"." % [key, key])
 
 
 ## What players read about a role before they take it, and what they can pick inside of it.
@@ -864,13 +867,13 @@ func _endings() -> void:
 		_known("wiped_out", _s.wiped_out, {"lost": 1, "goes_on": 1}, "choice")
 
 
-## An `end` step. Between two sides it has to be clear who has won.
+## An `end` step. Between several sides it has to be clear who has won.
 func _whose_ending(at: String, step: Dictionary, ending: String) -> void:
 	var about := _entry(_part("endings"), ending) if _part("endings").has(ending) else {}
 	if step.get("side") is String and not step.side.begins_with("$") and _part("sides").has(step.side):
 		_for_players(at + ".side", step.side)
 	elif _against() and not step.has("side") and not about.has("side") and _is(about.get("result", ending), "won"):
-		_say("error", at, "Players lead two sides here, so say who has won: \"side\": \"%s\" or \"%s\"." % _led)
+		_say("error", at, "Players lead several sides here, so say who has won: %s." % _one_of_led())
 
 
 func _stages() -> void:
@@ -935,7 +938,7 @@ func _goals() -> void:
 		if g.has("side"):
 			_for_players(at + ".side", g.side)
 		elif _against():
-			_say("error", at, "Players lead two sides here, so say whose goal this is: \"side\": \"%s\" or \"%s\"." % _led)
+			_say("error", at, "Players lead several sides here, so say whose goal this is: %s." % _one_of_led())
 		if _may_be_left_out(g.get("group")):
 			_say("warning", at, "\"%s\" may be missing, because it depends on what a player picks. Then nobody can do this goal." % g.group)
 		if _is(g.get("do"), "reach") and not g.has("after") and not _is(g.get("waits"), true):
@@ -1215,7 +1218,7 @@ func _talk(at: String, t: Dictionary) -> void:
 		if _part("sides").has(ask.asked) and not _is(_entry(_part("sides"), ask.asked).get("led_by"), "players"):
 			_say("error", at + ".asked", "No player is on this side.")
 	elif not ask.has("asked") and _against():
-		_say("error", at, "Players lead two sides here, so say who is asked, with \"asked\".")
+		_say("error", at, "Players lead several sides here, so say who is asked, with \"asked\".")
 	var choices := _list(ask.get("choices"), at + ".choices")
 	if choices.size() < 2 or choices.size() > r.limit("choices", 4):
 		_say("error", at, "There are between 2 and %d choices." % r.limit("choices", 4))
@@ -2200,7 +2203,7 @@ func _can_end() -> void:
 	if _against() and by_goals and counts:
 		for side in _led:
 			if not goals.any(func(g): return _is(g.get("side"), side) and not _is(g.get("optional"), true)):
-				_say("note", "sides.%s" % side, "This side has no goal that counts, so it wins only when the other side fails or has nobody left.")
+				_say("note", "sides.%s" % side, "This side has no goal that counts, so it wins only when the others fail or have nobody left.")
 	for e in _part("endings"):
 		if not e in ends and not e in ["won", "lost"]:
 			_say("warning", "endings.%s" % e, "No event leads to this ending.")
@@ -2210,7 +2213,8 @@ func _can_end() -> void:
 			_say("warning", "goals.%s" % n, "This goal waits, but no event ever starts it.")
 		if _seen.has("start:" + n) and not _is(g.get("waits"), true) and not g.has("after"):
 			_say("warning", "goals.%s" % n, "An event starts this goal, but it is there from the start. Add \"waits\": true.")
-		if g.get("do") is String and g.do == "story" and not _is(g.get("unless_failed"), true) and not (_seen.has("finish:" + n) or _seen.has("fail:" + n)):
+		# With more than two sides "Be the last one left" is a goal that no event has to finish.
+		if g.get("do") is String and g.do == "story" and not _is(g.get("unless_failed"), true) and _led.size() < 3 and not (_seen.has("finish:" + n) or _seen.has("fail:" + n)):
 			_say("warning", "goals.%s" % n, "No event ever finishes or fails this goal.")
 		elif _is(g.get("unless_failed"), true) and not _seen.has("fail:" + n):
 			_say("warning", "goals.%s" % n, "No event ever fails this goal, so everybody reaches it.")
@@ -2269,7 +2273,7 @@ func _was_told(when: Dictionary, after: String) -> bool:
 
 ## Whoever loses because time is up has to have known. A countdown says it, and so does somebody who speaks of it.
 func _hidden_deadlines() -> void:
-	# Between two sides, one wins by the clock or nobody does, and that is another matter.
+	# Between several sides, one wins by the clock or nobody does, and that is another matter.
 	if _against() or _seen.keys().any(func(k): return k.begins_with("countdown:")):
 		return
 	for n in _part("events"):

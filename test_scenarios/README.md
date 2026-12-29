@@ -12,9 +12,10 @@ Small battles that put a mod into one known situation, so that its developer can
 | `sound_check` | Two voices, one of them over the radio, faces, and music that changes, stops and comes back, 1 minute | Can recordings and music be heard beside the game's own sounds, and do they wait in a pause? |
 | `radio_check` | For the mod Defilade - Radio: asks for the radio, hides, locks and gives it back, and brings a station, 1 minute | Does the player hear the right music with a yes, with a no, and after taking the radio back? |
 | `own_units` | [Unit types](../docs/format.md#unit-types-in-packjson-or-in-a-scenario) beside normal units: five uniforms in a row, a person with a unit type of their own among them, a race between two tanks, five duels, 4 minutes | What does each change to a unit really do? |
+| `each_alone` | Six sides in a ring, each against all others, for one to six people, up to 6 minutes | Does the mod cope with more than two sides, and with a side that is out while the others fight on? |
 
 - The step `expect` says what should be true, such as "this group is alive within 20 seconds". It passes or fails in the report and changes nothing in the battle.
-- Nobody has to play. The one seat belongs to a man who stands aside.
+- Nobody has to play. The one seat belongs to a man who stands aside, except in `each_alone`, where you lead one of the six sides.
 - Two runs of the same battle never go exactly alike. Compare several runs with the mod and several without, and give small differences no weight.
 - `one_of_everything` has the twelve units of the [word list](../docs/words.md). The game has more kinds than that.
 

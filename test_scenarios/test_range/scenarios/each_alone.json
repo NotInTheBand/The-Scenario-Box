@@ -1,0 +1,273 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "difficulty": "none",
+  "title": "@alone.title",
+  "about": "@alone.about",
+  "minutes": 6,
+  "tried_with": [],
+  "needs": [],
+  "note": "Six sides in a ring of 130 m on open ground, two squads each. Alone, the player has one of them and the game's AI the others.",
+  "map": {
+    "code": "W3-0C7T-R0H0W2-F-3PWJI",
+    "game": "0.1.261"
+  },
+  "sides": {
+    "west": {
+      "name": "@alone.side.west",
+      "led_by": "players"
+    },
+    "east": {
+      "name": "@alone.side.east",
+      "led_by": "players"
+    },
+    "north": {
+      "name": "@alone.side.north",
+      "led_by": "players"
+    },
+    "south": {
+      "name": "@alone.side.south",
+      "led_by": "players"
+    },
+    "fifth": {
+      "name": "@alone.side.fifth",
+      "led_by": "players"
+    },
+    "sixth": {
+      "name": "@alone.side.sixth",
+      "led_by": "players"
+    }
+  },
+  "seats": {
+    "lead_west": {
+      "side": "west",
+      "name": "@alone.side.west",
+      "if_empty": "ai"
+    },
+    "lead_east": {
+      "side": "east",
+      "name": "@alone.side.east",
+      "if_empty": "ai"
+    },
+    "lead_north": {
+      "side": "north",
+      "name": "@alone.side.north",
+      "if_empty": "ai"
+    },
+    "lead_south": {
+      "side": "south",
+      "name": "@alone.side.south",
+      "if_empty": "ai"
+    },
+    "lead_fifth": {
+      "side": "fifth",
+      "name": "@alone.side.fifth",
+      "if_empty": "ai"
+    },
+    "lead_sixth": {
+      "side": "sixth",
+      "name": "@alone.side.sixth",
+      "if_empty": "ai"
+    }
+  },
+  "places": {
+    "middle": {
+      "at": [
+        -218,
+        -218
+      ],
+      "radius": 40
+    },
+    "start_west": {
+      "at": [
+        -88,
+        -218
+      ],
+      "radius": 15
+    },
+    "start_east": {
+      "at": [
+        -153,
+        -105
+      ],
+      "radius": 15
+    },
+    "start_north": {
+      "at": [
+        -283,
+        -105
+      ],
+      "radius": 15
+    },
+    "start_south": {
+      "at": [
+        -348,
+        -218
+      ],
+      "radius": 15
+    },
+    "start_fifth": {
+      "at": [
+        -283,
+        -331
+      ],
+      "radius": 15
+    },
+    "start_sixth": {
+      "at": [
+        -153,
+        -331
+      ],
+      "radius": 15
+    }
+  },
+  "groups": {
+    "men_west": {
+      "side": "west",
+      "units": [
+        "rifles:8",
+        "rifles:8"
+      ],
+      "at": "start_west",
+      "seat": "lead_west"
+    },
+    "men_east": {
+      "side": "east",
+      "units": [
+        "rifles:8",
+        "rifles:8"
+      ],
+      "at": "start_east",
+      "seat": "lead_east"
+    },
+    "men_north": {
+      "side": "north",
+      "units": [
+        "rifles:8",
+        "rifles:8"
+      ],
+      "at": "start_north",
+      "seat": "lead_north"
+    },
+    "men_south": {
+      "side": "south",
+      "units": [
+        "rifles:8",
+        "rifles:8"
+      ],
+      "at": "start_south",
+      "seat": "lead_south"
+    },
+    "men_fifth": {
+      "side": "fifth",
+      "units": [
+        "rifles:8",
+        "rifles:8"
+      ],
+      "at": "start_fifth",
+      "seat": "lead_fifth"
+    },
+    "men_sixth": {
+      "side": "sixth",
+      "units": [
+        "rifles:8",
+        "rifles:8"
+      ],
+      "at": "start_sixth",
+      "seat": "lead_sixth"
+    }
+  },
+  "goals": {
+    "last_west": {
+      "do": "story",
+      "side": "west",
+      "text": "@alone.goal"
+    },
+    "last_east": {
+      "do": "story",
+      "side": "east",
+      "text": "@alone.goal"
+    },
+    "last_north": {
+      "do": "story",
+      "side": "north",
+      "text": "@alone.goal"
+    },
+    "last_south": {
+      "do": "story",
+      "side": "south",
+      "text": "@alone.goal"
+    },
+    "last_fifth": {
+      "do": "story",
+      "side": "fifth",
+      "text": "@alone.goal"
+    },
+    "last_sixth": {
+      "do": "story",
+      "side": "sixth",
+      "text": "@alone.goal"
+    }
+  },
+  "ends_by": "goals",
+  "events": {
+    "all_there": {
+      "when": {
+        "after": "0:05"
+      },
+      "do": [
+        {
+          "card": "@alone.title",
+          "to": "everyone"
+        },
+        {
+          "expect": {
+            "alive": "men_west"
+          },
+          "within": "0:05"
+        },
+        {
+          "expect": {
+            "alive": "men_east"
+          },
+          "within": "0:05"
+        },
+        {
+          "expect": {
+            "alive": "men_north"
+          },
+          "within": "0:05"
+        },
+        {
+          "expect": {
+            "alive": "men_south"
+          },
+          "within": "0:05"
+        },
+        {
+          "expect": {
+            "alive": "men_fifth"
+          },
+          "within": "0:05"
+        },
+        {
+          "expect": {
+            "alive": "men_sixth"
+          },
+          "within": "0:05"
+        }
+      ]
+    },
+    "over": {
+      "when": {
+        "after": "6:00"
+      },
+      "do": [
+        {
+          "end": "lost",
+          "why": "@alone.done"
+        }
+      ]
+    }
+  }
+}

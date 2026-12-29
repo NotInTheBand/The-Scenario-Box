@@ -246,6 +246,20 @@ func _mission() -> void:
 			var told: String = mission.lead_side(str(n), now)
 			if told != "":
 				window.toast(told, 8.0)))
+		if mission.all_of("sides").size() > 2:
+			_all.add_child(parts.button(say("mission.drop_side", {"side": mission.title("sides." + str(n))}), func() -> void:
+				var why: String = mission.why_keep_side(str(n))
+				if why != "":
+					window.toast(why, 8.0)
+				else:
+					mission.drop_side(str(n))))
+	if mission.may_add_side():
+		var more: Button = parts.button(say("mission.add_side"), func() -> void:
+			var made: String = mission.add_side()
+			if made != "":
+				window.toast(say("mission.side_added", {"side": mission.title("sides." + made)}), 8.0))
+		more.tooltip_text = say("mission.add_side_tip")
+		_all.add_child(more)
 	_gods_eye(s)
 	_all.add_child(look.gap(4))
 	if desk.layer == "groups":
@@ -282,7 +296,7 @@ func _settings_in_words(s: Dictionary) -> String:
 	var out := [say("mission.in_words", {"minutes": int(s.minutes) if s.get("minutes") is float or s.get("minutes") is int else 20,
 		"ends": say("mission.ends_events" if mission.same_text(s.get("ends_by"), "events") else "mission.ends_goals")})]
 	var sides: Dictionary = mission.all_of("sides")
-	for n in sides.keys().slice(0, 4):
+	for n in sides.keys().slice(0, 6):
 		var led: String = str(sides[n].get("led_by", "")) if sides[n] is Dictionary else ""
 		if led in ["players", "ai", "story"]:
 			var roles: int = mission.ids("seats").filter(func(id: String) -> bool: return mission.side_of(id) == str(n)).size()

@@ -407,7 +407,11 @@ func _give_row(into: Control, v: Dictionary, o: Dictionary, who: Dictionary) -> 
 ## The maker's picture, the face of a person, or the sign of what the role leads.
 func face(s: Dictionary, v: Dictionary, side: float) -> Control:
 	var ours: String = mine(v).get("side", v.seats[0].side if not v.seats.is_empty() else "")
-	var tone: Color = look.OURS if s.side == ours else look.THEIRS
+	var sides := []
+	for one in v.seats:
+		if not one.side in sides:
+			sides.append(one.side)
+	var tone: Color = look.side_colour(s.side, ours, sides)
 	var seen: Texture2D = _picture(s.picture)
 	var made: Control
 	if seen != null or s.face:

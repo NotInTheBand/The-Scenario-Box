@@ -178,7 +178,7 @@ The window says `find`, `open` (`pack`, `scenario`, `kind`, `eye`: with Gods Eye
 
 ## What isn't there yet
 
-- More than six sides. The game can't carry more, so ten people can't play everyone for themselves. Three to six were only tried in a made-up game (December 2026).
+- More than six sides. The game can't carry more, so ten people can't play everyone for themselves. Six were tried in the real game with one person and the AI (December 28), and with several people only in a made-up game.
 - Coming into a role that is empty or led by the AI while the match runs. `join_late` in a scenario is kept for that.
 - A block of flats that the scenario takes away moves the numbers of the blocks behind it. Whoever comes in late can see an old hit on the wrong block until then.
 - A joined player can choose only the groups they may lead, once the host's list has come (`eye` messages, [gods-eye.md](gods-eye.md)). Without the Box on their computer, or if an update of the game gets in the way, the host takes back orders to locked groups. Between two players of one side nothing takes an order back.

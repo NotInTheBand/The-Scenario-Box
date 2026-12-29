@@ -2278,9 +2278,20 @@ func _reads(text: String) -> bool:
 
 
 # Whether every button that can be seen lies inside of the window.
+# What lies in a list that scrolls may be above or below what can be seen of it. Then the list has to be in the window, and the button not too wide.
 func _in_window(what: Node) -> bool:
+	var window := get_viewport().get_visible_rect()
 	return what.find_children("*", "Button", true, false).all(func(b: Control) -> bool:
-		return not b.is_visible_in_tree() or get_viewport().get_visible_rect().encloses(b.get_global_rect().grow(-1.0)))
+		if not b.is_visible_in_tree():
+			return true
+		var place := b.get_global_rect().grow(-1.0)
+		var over := b.get_parent()
+		while over != what and not over is ScrollContainer:
+			over = over.get_parent()
+		if over is ScrollContainer:
+			var list: Rect2 = over.get_global_rect().grow(-1.0)
+			return window.encloses(list) and place.position.x >= window.position.x and place.end.x <= window.end.x
+		return window.encloses(place))
 
 
 func _first_choice() -> Vector2:

@@ -171,7 +171,8 @@ func _ends(v, seen: Dictionary) -> bool:
 	if v.has("end"):
 		return true
 	var named := []
-	if v.get("a") == "run":
+	# "listen" and the step "event" let a trigger of the mission go off that was asleep.
+	if v.get("event") is String and not is_same(v.get("on"), false) and v.get("a", "run") in ["run", "listen"]:
 		named = ["events", v.event]
 	elif v.get("use") is String:
 		named = ["own_steps", v.use]
@@ -192,13 +193,11 @@ func _too_many(n: int, action: Dictionary) -> String:
 			if part in MOST_OF:
 				more[part] = more.get(part, 0) + x["with"][part].keys().filter(func(m): return m.begins_with(NEW)).size()
 	for part in more:
-		var mine: Array = _made.get(n, {}).get(part, [])
-		if not mine.is_empty():
-			var there: Dictionary = scenario.call().get(part, {})
-			mine = mine.filter(func(x): return there.has(x))
-			_made[n][part] = mine
-		if mine.size() + more[part] > MOST_OF[part]:
-			return "You have %d %s in this battle already. Take one out first." % [mine.size(), {"events": "triggers", "goals": "goals", "places": "places"}[part]]
+		# The names of those that are gone stay in the list: doing a step again brings them back.
+		var there: Dictionary = scenario.call().get(part, {})
+		var mine: int = _made.get(n, {}).get(part, []).filter(func(x): return there.has(x)).size()
+		if mine + more[part] > MOST_OF[part]:
+			return "You have %d %s in this battle already. Take one out first." % [mine, {"events": "triggers", "goals": "goals", "places": "places"}[part]]
 	return ""
 
 

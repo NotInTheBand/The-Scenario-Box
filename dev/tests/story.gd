@@ -4400,3 +4400,21 @@ func test_who_leaves_before_a_save_goes_on() -> void:
 	q.e.load_state(kept, true)
 	q.run(1)
 	same(q.e._m.seats.two, "player", "who left the match before doesn't count for this one")
+
+
+func test_sums_in_goals_and_first_orders() -> void:
+	var o := opened(WAVES)
+	o[0].scenarios.waves.goals["stay"] = {"do": "survive", "for": "=30 + 10 * wave", "text": "x", "optional": true}
+	o[0].scenarios.waves.groups.first["order"] = {"do": "search", "place": "farm", "for": "=5 * 2"}
+	o[0].found.clear()
+	o[1].check()
+	same(o[1].errors(), 0, "the checker takes both: " + o[1].as_text())
+	# `play` only knows the sums that stand in events, so they stand there once more.
+	var p := play({"ends_by": "goals", "goals": {"g": {"do": "survive", "for": "=30 + 10 * n", "text": "g"}},
+		"groups": {"late": {"side": "east", "units": ["rifles"], "at": "hill", "waits": true, "order": {"do": "search", "place": "farm", "for": "=5 * 2"}}},
+		"events": {"e": ev({"after": "0:01"}, [{"send": "late"}]), "sums": ev({"after": "9:00"}, [{"wait": "=30 + 10 * n"}, {"wait": "=5 * 2"}])}})
+	p.run(20)
+	same(p.shown("goal")[-1].need, 30, "the goal says how long it takes")
+	same(p.orders("order")[0].seconds, 10.0, "and the first order how long they look around")
+	p.e._set_value("n", 3)
+	same(p.run(20).e.report().result, "won", "it keeps the time it began with")

@@ -660,7 +660,7 @@ func _settle(n: String) -> void:
 	else:
 		_own(n, owner)
 	if g.has("order") and _m.groups[n]["is"] == "here":
-		_command(n, g.order)
+		_command(n, _fill(_ready(g.order, "order"), {}))
 
 
 func _own(n: String, who: String, place = "", seat := "", lend := false) -> void:
@@ -3085,6 +3085,18 @@ func _side_of_goal(n: String) -> String:
 	return s.goals[n].get("side", _players)
 
 
+## How long a goal takes, in seconds. A sum is worked out once, when it is first asked for, so that the goal keeps its time.
+func _goal_time(n: String) -> float:
+	var to = s.goals[n]["for"]
+	if not (to is String and to.begins_with("=")):
+		return _time(to)
+	var known = _m.goals[n].get("for")
+	if known == null or known[0] != to:
+		known = [to, _time(_fill(_ready(to, "for"), {}))]
+		_m.goals[n]["for"] = known
+	return known[1]
+
+
 # The side itself if people lead it, otherwise the first that they lead.
 func _own_side(side: String) -> String:
 	return side if side in _led else _players
@@ -3165,7 +3177,7 @@ func _goal(n: String, passed: float) -> void:
 				state.lost = snappedf(state.lost + passed, 0.000001)
 			else:
 				state.lost = 0.0
-			if state.held >= _time(g["for"]) - 0.001:
+			if state.held >= _goal_time(n) - 0.001:
 				_close(n, "done")
 			elif state.lost >= RETAKEN - 0.001:
 				_close(n, "failed")
@@ -3193,7 +3205,7 @@ func _goal(n: String, passed: float) -> void:
 			elif _m.groups[g.group]["is"] == "here" and _group(g.group) != null and _strength(g.group) == 0:
 				_close(n, "done")
 		"survive":
-			if _m.t - state.since >= _time(g["for"]) - 0.001 and _somebody_lives(own):
+			if _m.t - state.since >= _goal_time(n) - 0.001 and _somebody_lives(own):
 				_close(n, "done")
 		"keep_alive":
 			if g.has("person") and _person(g.person) == "dead":
@@ -3215,9 +3227,9 @@ func _progress(n: String) -> Array:
 	var g: Dictionary = s.goals[n]
 	match g.do:
 		"hold":
-			return [int(minf(_m.goals[n].held, _time(g["for"])) + 0.001), int(_time(g["for"])), "seconds"]
+			return [int(minf(_m.goals[n].held, _goal_time(n)) + 0.001), int(_goal_time(n)), "seconds"]
 		"survive":
-			return [int(minf(_m.t - _m.goals[n].since, _time(g["for"])) + 0.001), int(_time(g["for"])), "seconds"]
+			return [int(minf(_m.t - _m.goals[n].since, _goal_time(n)) + 0.001), int(_goal_time(n)), "seconds"]
 		"destroy":
 			if g.get("count", false) == true:
 				var lost := 0

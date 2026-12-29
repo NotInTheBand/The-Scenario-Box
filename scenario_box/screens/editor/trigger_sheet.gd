@@ -6,7 +6,7 @@ extends Control
 const BACK := Color(0.055, 0.066, 0.075)
 const VIEWS := ["lines", "nodes", "script"]
 ## Rows of the list with a page of their own, and its file.
-const PAGES := {"seats": "role_sheet", "unit_types": "unit_sheet", "briefing": "briefing_sheet", "difficulty": "difficulty_sheet", "campaign": "campaign_sheet", "music": "media"}
+const PAGES := {"seats": "role_sheet", "unit_types": "unit_sheet", "briefing": "briefing_sheet", "difficulty": "difficulty_sheet", "limits": "limits_sheet", "campaign": "campaign_sheet", "music": "media"}
 const HEAD := 52.0
 ## The headings of the list of words, in the order in which most missions need them.
 const ORDERS := "Orders"

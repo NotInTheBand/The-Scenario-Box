@@ -20,11 +20,11 @@ const DO := {
 	"heal": {"actions": ["heal"], "part": "units"},
 	"refill": {"actions": ["refill"], "part": "units"},
 	"remove": {"actions": ["remove"], "part": "units"},
-	"say": {"actions": ["say"], "part": "messages"},
 	"smoke": {"step": ["for"], "part": "effects"},
 	"explode": {"step": ["size"], "part": "effects"},
 	"fire": {"step": ["size", "for"], "part": "effects"},
 	"lay_mines": {"step": ["count", "side"], "part": "effects"},
+	"say": {"actions": ["say"], "part": "messages"},
 }
 ## What an action may carry with limits. `owner` is there for the screen's sake and doesn't count: `led_by` decides.
 const MAY_CARRY := {

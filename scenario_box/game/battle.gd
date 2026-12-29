@@ -2027,6 +2027,15 @@ func is_above(seat: String) -> bool:
 	return _s.get("seats", {}).has(seat) and str(_s.seats[seat].get("side", "")) == ""
 
 
+## Whether nobody on the field, or still to come, is this seat's to lead. Without a side that is always so.
+func leads_nobody(seat: String) -> bool:
+	var side := str(_s.get("seats", {}).get(seat, {}).get("side", ""))
+	for n in _groups:
+		if side != "" and _groups[n].side == side and _open_to_players(_groups[n]) and _groups[n].seat in ["", seat]:
+			return false
+	return true
+
+
 static func _open_to_players(g: Dictionary) -> bool:
 	return g.owner != "frozen" and (g.players if g.players is bool else g.owner == "player" or g.lent)
 

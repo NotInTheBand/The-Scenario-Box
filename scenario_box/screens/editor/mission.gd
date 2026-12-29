@@ -10,11 +10,11 @@ const BESIDE := 24.0                 # metres to the east and the south, for a c
 const PARTS := {
 	"groups": ["groups"], "areas": ["places"], "routes": ["places"], "triggers": ["events", "own_steps"], "people": ["people"],
 	"posts": ["posts"], "talks": ["talks"], "goals": ["goals"], "values": ["values"], "music": ["music", "sounds"], "seats": ["seats"], "unit_types": ["unit_types"],
-	"briefing": [], "difficulty": [], "endings": ["endings"], "achievements": ["achievements"], "campaign": [],
+	"briefing": [], "difficulty": [], "limits": [], "endings": ["endings"], "achievements": ["achievements"], "campaign": [],
 }
 const ON_MAP := ["areas", "routes", "groups"]
-const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "achievements", "difficulty", "campaign"]
-const ALONE := ["briefing", "difficulty", "campaign"]      # sheets for one thing, without a list of entries
+const SHEETS := ["triggers", "posts", "talks", "music", "goals", "values", "seats", "unit_types", "briefing", "endings", "achievements", "difficulty", "limits", "campaign"]
+const ALONE := ["briefing", "difficulty", "limits", "campaign"]      # sheets for one thing, without a list of entries
 const ONES := {"events": "trigger", "own_steps": "own_step", "groups": "group", "places": "area", "people": "person", "talks": "talk", "goals": "goal", "values": "value", "music": "music", "sounds": "sound",
 	"seats": "seat", "posts": "post", "unit_types": "unit_type", "endings": "ending", "achievements": "achievement"}
 ## These share their names in the file with each other, because orders and conditions only say "guard".

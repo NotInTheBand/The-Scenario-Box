@@ -109,6 +109,6 @@
   },
   "somebody_up_there": {
     "look": ["seats.god", "events.god_ahead", "events.god_shell", "events.too_quiet"],
-    "try": ["events.god_car", "seats.god"]
+    "try": ["events.god_car", "groups.bell_men"]
   }
 }

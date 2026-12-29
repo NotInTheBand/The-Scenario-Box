@@ -156,6 +156,9 @@ func _led_by(seat: String) -> Array:
 
 func _eye_in_words(eye: Variant) -> String:
 	var known: Dictionary = mission.words.get("gods_eye", {}).get("parts", {})
+	if eye is Dictionary:
+		var can: Variant = eye.get("can")
+		return say("seats.eye_limits", {"what": ", ".join(can.values().filter(func(e: Variant) -> bool: return e is Dictionary and e.get("do") is String).map(func(e: Dictionary) -> String: return say("limits.do." + e["do"]) if mission.words.gods_eye.limits["do"].has(e["do"]) else e["do"])) if can is Dictionary else ""})
 	if not eye is Array:
 		return say("seats.eye_all")
 	return say("seats.eye_some", {"what": ", ".join(known.keys().filter(func(p: String) -> bool: return p in eye).map(func(p: String) -> String: return known[p].menu))})

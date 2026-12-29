@@ -28,6 +28,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `gods_eye/keep.gd` | Keeping what the host built as a scenario, and a diary of what they did |
 | `gods_eye/skirmish.gd` | Whether it may be used in a skirmish of the game's own, and the host's wish for it. See "A normal skirmish with others" |
 | `gods_eye/rights.gd` | Whether it may be used now, and for what |
+| `gods_eye/limits.gd` | With limits ([format.md](format.md#limits)): what an action falls under, what it costs and what is missing. For battle, screen and dry run alike. It counts nothing |
 | `gods_eye/agreement.gd` | With others: who has agreed ([together.md](together.md#gods-eye-view)) |
 | `assistant/commander.gd` | An AI program that commands for the host ([commander.md](commander.md)). Its steps come with a name in `by`, so they don't go into the host's Undo, and `attend` keeps the mode on while it works, whatever the screens show |
 | `gods_eye/pieces.gd`, `gods_eye/far.gd` | The same screens in a window that doesn't hold the battle. Not switched on, see "In a window without the battle" |

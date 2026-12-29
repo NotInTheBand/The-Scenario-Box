@@ -223,13 +223,14 @@ func hear_call(id: int, at: Array) -> void:
 	called.emit({"m": "called"}.merged(one))
 
 
-## The host looks after a call. The player reads that, and it leaves the list. Returns the call, or {}.
-func take_call(who: int) -> Dictionary:
+## Somebody who has the mode looks after a call. The player reads that, and it leaves the list for everybody who has the mode, so
+## that only one goes there. `by`: their name, if it isn't the host. Returns the call, or {} if somebody else was quicker.
+func take_call(who: int, by := "") -> Dictionary:
 	for id in _calls:
 		if _calls[id].who == who:
 			var one: Dictionary = _calls[id]
 			_calls.erase(id)
-			story.tell(id, {"m": "eye_heard"})
+			story.tell(id, {"m": "eye_heard"} if by == "" else {"m": "eye_heard", "name": by})
 			return one
 	return {}
 

@@ -2156,6 +2156,9 @@ func test_eye_calls_the_host() -> void:
 	is_true(e.eye.others(1).calls.size() == 1 and not str(e.eye.others(1)).contains("\"id\""), "and it stays on the list")
 	is_true(e.eye.take_call(102).at == [10.0, -20.0] and e.eye.others(1).calls.is_empty(), "until the host looks"); run_eyes(e, 3.0)
 	is_true({"m": "eye_heard"} in a.seen and not {"m": "eye_heard"} in e.guests[3].seen, "which this player reads: %s" % [a.seen])
+	run_eyes(e, 20.0); a.eye.call_host([]); run_eyes(e, 3.0)
+	is_true(e.eye.take_call(102, "Bo").name == "P2" and e.eye.take_call(102, "Cy") == {}, "with several who have the mode only one goes there"); run_eyes(e, 3.0)
+	is_true({"m": "eye_heard", "name": "Bo"} in a.seen, "and the player reads who: %s" % [a.seen])
 	# Whoever changes their own Box may send it as often as they like, and whatever they like.
 	run_eyes(e, 20.0); told.clear()
 	for i in 200: a.story.call_host([i, 0.0]); run_eyes(e, 0.1)

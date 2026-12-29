@@ -36,7 +36,7 @@ If the second program breaks down in the middle, the window goes back to the mai
 
 - Tries from the editor, because what is open there may not be in a file yet
 - Matches with others
-- Scenarios with mods that play along
+- Scenarios with mods that play along. `who_needs_one_program` in `companions.gd` names the one that needs it, and our notes say so. One that can do without a window stays in one program, too, until the way over there is handed to it
 - From Gods Eye View: an AI commander, and keeping what was built as a scenario of one's own
 
 ## Gods Eye View
@@ -47,7 +47,7 @@ It works like the one of a player who joined a match: the window asks (`gods_eye
 
 - A pause is the game's own: the window stands still, and the game has the battle stand still, too.
 - Such a battle is saved in notes only (`docs/messages.md`, "A save"), written by the second program. It goes on in either way.
-- "Again" always starts a new second program. Clearing the same ground over there ends the match for the window (seen outside the game).
+- "Again" always starts a new second program. While one starts that nobody had waiting, the player reads that this takes longer (`wait.second`). Clearing the same ground over there ends the match for the window (seen outside the game).
 - The game asks the window to join before the map stands there. So `begin` waits until the window is really in.
 - **Loading.** Starting the second program takes about 20 seconds by itself (real game, December 2026), building the map there 5, and then the window builds it, too. So `keep_ahead` in `second.gd` has it start as soon as the Scenarios page opens, by the game's own way for its skirmish page. It waits there and gets the scenario when the player presses Play (`_look_what_for` in `main.gd`). If the player leaves the page, the game ends it, and it ends by itself if the window's program is gone.
 - Houses that a scenario adds or takes away are changed by each program for itself, as in a match with others.

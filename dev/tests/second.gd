@@ -217,6 +217,7 @@ func _silent() -> void:
 class Ahead extends RefCounted:
 	var pid := -1
 	var line = null
+	var _up := false
 	var _look := 0.0
 	var _from_ms := 0
 	var _set := {}
@@ -261,6 +262,9 @@ func _ahead() -> void:
 	second.runs = func(_pid: int) -> bool: return true
 	second.keep_ahead()
 	_is(a.starts == 1 and a._look > 1.0 and a.was_on == [true] and f.split.on == false, "one starts, and the game's own switch is as before: %s" % [a.was_on])
+	_is(not second.waits(), "it still starts, so the player reads that this takes longer")
+	a._up = true
+	_is(second.waits(), "now it only waits for its battle")
 	a._look = 0.0
 	second.keep_ahead()
 	_is(a.starts == 1 and a._look > 1.0, "it is kept while the page is open")
@@ -278,5 +282,6 @@ func _ahead() -> void:
 	second.keep_ahead()
 	_is(a.starts == 2 and a.pid == -1, "too little memory: none starts")
 	f.split.i.ahead = null
+	_is(not second.waits(), "nobody waits where the game can't do it")
 	second.keep_ahead()                  # an older or newer game without it
 	f.split.i = null

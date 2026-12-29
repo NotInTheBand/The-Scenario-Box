@@ -307,6 +307,8 @@ func start(message: Dictionary) -> void:
 	if _may_be_apart():
 		var hand := {"start": _plain_start()}
 		elsewhere = func(c, picture) -> bool:
+			if not second.waits():
+				told.emit({"m": "loading", "part": "second", "share": 0.1})
 			away[0] = await second.begin(c, picture, hand)
 			if not away[0]:
 				log_line.emit("This battle runs in the window. " + second.why_not)
@@ -339,6 +341,11 @@ func start(message: Dictionary) -> void:
 func _may_be_apart() -> bool:
 	if not wants_second.is_valid() or not wants_second.call() or _start.get("others") is Array or _start.get("test") == true:
 		return false
+	var who: String = companions.who_needs_one_program(_s)
+	if who != "":
+		log_line.emit("The mod \"%s\" keeps this battle in one program." % who.left(40))
+		return false
+	# A mod that can do without a window isn't handed the way over there yet.
 	return _s.get("with_mods", {}).is_empty() and second.missing().is_empty()
 
 

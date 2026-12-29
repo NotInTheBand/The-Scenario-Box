@@ -85,6 +85,7 @@ For the first two seconds only the ending's name stands over the battlefield, an
 5. **Next mission** (or **Play it next** outside of a campaign) leads on. Above it stands what that mission is about, and whether the answers led there. In a campaign it goes where the maker says for this ending, also after a defeat, and takes along what the campaign remembers. Otherwise it is the next scenario of the same mod that isn't won, after a victory. Ours count as one mod. After the last mission of a campaign the screen says that it is over, how many of its endings were found and which missions were never seen, and then leads to something else.
 
 6. If the host changed the battle in Gods Eye View, the closing screen lists what they did, for everybody. The host can keep it there as a scenario of their own, with **Keep as a scenario**.
+   Whoever plays for no side, or only watches, reads "The battle is over", who has won, and who changed the battle from above. Their progress stays as it was.
 7. How far a campaign has come and what it remembers is kept (`format/campaign.gd`). The page puts the mission where it goes on at the top, under "Your campaign", and Play goes on with what happened so far. Playing an older mission again changes nothing. Only **Next mission** after an older mission takes the campaign back there, and the closing screen says so before.
 
 Still rough: who died and is in the campaign's `carry` doesn't come back in the next mission, but nothing on the page says so.

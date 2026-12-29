@@ -11,7 +11,7 @@ signal covers_top(down_to: float)      # how far down something of ours stands a
 signal wants_list()                    # the leader wants to see who has Gods Eye View
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
-const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls", "commander"]
+const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls", "commander", "mission"]
 const TOP := 70.0                      # where a single line stands
 ## These can't be taken back, so the line about them offers no undo: it would take back something else.
 const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
@@ -19,6 +19,8 @@ const FOR_GOOD := ["do", "say", "heal", "kill", "run", "time", "keep"]
 var look: RefCounted
 var settings: RefCounted               # settings.gd, or null
 var keys_elsewhere := Callable()       # says whether the arrows, Enter and Escape belong to a question of the story
+var mission := Callable()             # the numbers and calls that the mission has for this player (for_above in screens.gd)
+var calls_for := Callable()           # and what a press on one of them does
 var load_part: Callable                # "screens/gods_eye/kit.gd" -> GDScript
 var waits := {}                       # what the battle hasn't answered yet, as far.gd says it
 var picture := {}

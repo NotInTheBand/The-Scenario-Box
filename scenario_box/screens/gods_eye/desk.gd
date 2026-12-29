@@ -3,12 +3,13 @@ extends Control
 ## has it over the battle in 3D, and once more in the second window, over the flat map (`flat`, second.gd). Both show the same
 ## battle with the same hand. The middle lets the mouse through to whatever is behind it.
 
-const TABS := ["bring", "here", "triggers", "tell"]
+const TABS := ["mission", "bring", "here", "triggers", "tell"]
 const NEEDED := {"bring": "units", "triggers": "triggers", "tell": "messages"}      # the right without which a tab is off
 const TOP := 58.0
 const GAP := 12.0
 const WIDE := 316.0
 const NARROW := 360.0                  # with less between the panels, only one of them is open at a time
+const MOST_NUMBERS := 3                # of the mission, below the tabs. Its own tab has all of them
 const LOW := 640.0                     # below this height, at normal text size, there is little room in the middle
 ## How long a line about something that was done stays. What went wrong stays longer.
 const DID := 5.0
@@ -29,6 +30,10 @@ var _left: PanelContainer
 var _tab := "bring"
 var _tab_buttons := {}
 var _off: Label
+var _mission := {}                     # what the mission has for this player, as talk.gd says it
+var _age := 0.0                        # seconds since it is there
+var _mission_in := 0.0                 # seconds until we look again
+var _numbers: VBoxContainer            # its numbers, below the tabs whatever is open, where there is room
 var _did: PanelContainer
 var waits := {}                        # as in panel.gd
 var _waits: Label                      # what the battle still owes us, one line above what came of something
@@ -92,6 +97,7 @@ func _ready() -> void:
 	_fit.call_deferred()
 	if _memory.get("hidden_flat" if flat else "hidden", false):
 		hide_panels(true)
+	_show_mission()
 
 
 func _dress(what: Control) -> void:
@@ -101,6 +107,13 @@ func _dress(what: Control) -> void:
 
 
 func _say_on(message: Dictionary) -> void:
+	if message.m == "call_for":
+		if panel.calls_for.is_valid():
+			panel.calls_for.call(message.call)
+		_show_mission()
+		if _first != null:
+			_first.called()
+		return
 	panel.say_on(message, self)
 
 
@@ -144,6 +157,8 @@ func _make_left() -> void:
 		row.add_child(b)
 		_tab_buttons[name_] = b
 	all.add_child(look.rule())
+	_numbers = look.column(4)
+	all.add_child(_numbers)
 	_off = look.paragraph("", 6, 14, look.SOFT)
 	all.add_child(_off)
 	for name_ in TABS:
@@ -339,6 +354,11 @@ func _process(seconds: float) -> void:
 	if on != _keys_on and not flat:
 		_keys_on = on
 		_say_on({"m": "keys", "on": on})
+	_age += seconds
+	_mission_in -= seconds
+	if _mission_in <= 0.0:
+		_mission_in = 0.2
+		_show_mission()
 	if _did_left > 0.0:
 		_did_left -= seconds
 		if _did_left <= 0.0:
@@ -363,6 +383,44 @@ func open_tab(name_: String) -> void:
 			box.content_margin_left = 7
 			box.content_margin_right = 7
 	_open_tab_now()
+
+
+# The mission's own numbers and buttons have a tab, but only while there are any. It is the first thing a player sees up here
+# if they can call for something, because that is what the maker made for them.
+func _show_mission() -> void:
+	if not tabs.has("mission"):
+		return
+	_mission = panel.mission.call() if panel.mission.is_valid() else {}
+	var calls: Array = _mission.get("calls", [])
+	var numbers: Array = _mission.get("numbers", [])
+	var there := not calls.is_empty() or not numbers.is_empty()
+	_tab_buttons.mission.visible = there
+	kit.can_call = not calls.is_empty()
+	if not calls.is_empty() and not _memory.has("saw_mission"):
+		_memory["saw_mission"] = true
+		if _age < 3.0:                     # later they are in the middle of something else
+			open_tab("mission")
+	elif not there and _tab == "mission":
+		open_tab("bring")
+	elif calls.any(func(c: Dictionary) -> bool: return c.lit) and not flat and (_tab != "mission" or not tabs.mission.visible):
+		if _hidden:                        # the keys lead through them
+			hide_panels(false)
+		_left_first = true
+		open_tab("mission")
+		_arrange()
+	if tabs.mission.visible:
+		tabs.mission.show_mission(_mission)
+	_numbers.visible = not numbers.is_empty() and _tab != "mission" and size.y >= LOW * look.big and _left.anchor_bottom > 0.0
+	if _numbers.visible:
+		numbers = numbers.slice(0, MOST_NUMBERS)
+		while _numbers.get_child_count() > numbers.size():
+			var last := _numbers.get_child(-1)
+			_numbers.remove_child(last)
+			last.queue_free()
+		while _numbers.get_child_count() < numbers.size():
+			_numbers.add_child(_scripts.mission.number_row(look, 14))
+		for i in numbers.size():
+			_scripts.mission.show_number(_numbers.get_child(i), numbers[i])
 
 
 # Only the open one is filled, so the others cost nothing.

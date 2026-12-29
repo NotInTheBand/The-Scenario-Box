@@ -822,6 +822,31 @@ func _ready_calls() -> Array:
 	return _call_buttons.values().filter(func(b: Button) -> bool: return not b.disabled)
 
 
+## For Gods Eye View, which shows this player's numbers and calls in its own panel, because `covered` hides ours: {"numbers":
+## [{"text", "number", "share"}], "calls": [{"call", "text", "says", "ready", "lit"}], "key"}. `share` is -1 for a number without
+## an aim, `lit` is the one that the keys stand on, `key` the one that leads to them.
+func for_above() -> Dictionary:
+	var numbers := []
+	for child in _counters_list.get_children():
+		var name = _counter_rows.find_key(child)
+		if name != null and not child.is_queued_for_deletion():
+			numbers.append({"text": child.get_child(0).text, "number": child.get_child(1).text, "share": _share(_counters[name]) if _counters[name].has("need") else -1.0})
+	var calls := []
+	var ready := _ready_calls()
+	for name in _calls:
+		if _offered.has(name):
+			var words: Node = _call_buttons[name].get_child(0)
+			calls.append({"call": name, "text": words.get_child(0).text, "says": words.get_child(1).text, "ready": not _call_buttons[name].disabled,
+				"lit": _choices.is_empty() and _on >= 0 and _on == ready.find(_call_buttons[name])})
+	return {"numbers": numbers, "calls": calls, "key": OS.get_keycode_string(KEY)}
+
+
+## The player pressed this one there. It goes the way of our own button.
+func call_for(name: String) -> void:
+	if _call_buttons.has(name) and not _call_buttons[name].disabled:
+		_call_buttons[name].pressed.emit()
+
+
 ## Where goals, numbers and calls stand, and where somebody speaks or asks. What stands beside us has to leave these free. The list of
 ## goals comes and goes and changes its height all the time, so its place only ever grows, or whoever makes way would jump about.
 func places() -> Array[Rect2]:

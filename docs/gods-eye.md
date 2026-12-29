@@ -31,6 +31,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `game/spare.gd` | Keeps the view from above quick |
 | `screens/gods_eye/panel.gd` | The screen |
 | `screens/gods_eye/triggers.gd` | Its Triggers tab |
+| `screens/gods_eye/mission.gd` | Its Mission tab: what the maker of the mission has for this player |
 | `online/gods_eye.gd` | What the others in a match have to hear of it |
 
 A part that is missing, or misses something in the game (`missing()`), switches off only its own actions. `off` in the picture says why.
@@ -66,6 +67,7 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - "Tidy up" comes beside the number of men once it is yellow. It asks `units.idle()` when it is pressed, never by itself, and removes nobody without a yes.
 - Whoever was just placed or copied is chosen, unless more of it is still in the hand. A panel is never built anew while the mouse is pressed on it, or the button would be gone under the click.
 - While the host is in the view from above, the players' own list of goals is hidden (`covers_goals`). The host has it in the tab "Story".
+- What the mission's maker has for this player, its numbers and what can be called for, stands in the tab "Mission" (`mission.gd`), which is only there while there is any. It is open at first if there is something to call for. `for_above` in `talk.gd` says what stands there, and a press goes to the button beside the goals (`call_for`), so there is one way only. F6 leads to it. In a window with room the numbers stay below the tabs whatever is open.
 - What can be changed about the chosen ones (skill, name, ammunition, protection) is folded away under "More ...".
 - In a low window, or with large text, messages stand under the top bar instead of above the orders.
 - Favourites (`eye_favourites`) and the first steps (`eye_first_steps`) are kept in the player's settings, nothing else.

@@ -55,7 +55,7 @@ func _ready() -> void:
 	stage.tell()
 	if not options.has("try"):
 		return
-	get_tree().create_timer(120.0).timeout.connect(func() -> void:
+	get_tree().create_timer(150.0).timeout.connect(func() -> void:
 		print("FAILED  the tries stopped on the way")
 		get_tree().quit(1))
 	await _wait(0.3)
@@ -682,8 +682,71 @@ func _question() -> void:
 	await _key(KEY_ENTER)
 	_check("the arrows and Enter answer it", answers.size() == 1 and answers[0].get("choice") == 2)
 	panel.desk._first.done.emit()
+	await _mission(screens, answers)
 	screens.queue_free()
 	panel.keys_elsewhere = Callable()
+
+
+# The mission's own numbers and buttons, which stand beside the goals everywhere else.
+func _mission(screens: Node, answers: Array) -> void:
+	await _wait(0.3)
+	screens._talk.close_ask()
+	_check("without numbers or buttons there is no tab for them", _button("tab.mission") == null)
+	panel.mission = screens.for_above
+	panel.calls_for = screens.call_for
+	panel._memory.erase("saw_mission")
+	panel.settings.put("eye_first_steps", true)
+	stage.told.emit({"m": "closed", "why": ""})
+	screens.show({"m": "counter", "counter": "fog", "state": "open", "text": "Until the fog lifts", "have": 521.0, "unit": "seconds"})
+	screens.show({"m": "counter", "counter": "feet", "state": "open", "text": "On their feet", "have": 14.0, "need": 19})
+	var all := {"mill": "Men at the mill", "wood": "Men in the wood", "car": "An armoured car for the chapel", "smoke": "Smoke to hide Holt's squad", "help": "Get the wounded up, new ammunition"}
+	for name in all:
+		screens.show({"m": "call", "call": name, "state": "ready", "text": all[name]}.merged({"left": 2} if name == "smoke" else {}))
+	stage.told.emit({"m": "opened"})
+	stage.tell()
+	await _wait(0.6)
+	_check("what the mission has for a player is open at first", panel.desk._tab == "mission" and _shows("Until the fog lifts") and _shows("8:41") and all.values().all(func(t: String) -> bool: return _shows(t)))
+	var window: Rect2 = get_viewport().get_visible_rect()
+	_check("all of its buttons are in the panel", all.keys().all(func(n: String) -> bool: return _button("mission." + n) != null and panel.desk._left.get_global_rect().encloses(_button("mission." + n).get_global_rect())))
+	_check("beside the first steps, which name them", panel.desk._first.steps.has("call") and panel.desk._first.visible and not panel.desk._first.get_global_rect().intersects(panel.desk._left.get_global_rect()) and window.encloses(panel.desk._first.get_global_rect()))
+	await _shot("12b-mission")
+	answers.clear()
+	await _press("mission.mill")
+	_check("a press calls for it, as beside the goals", answers.size() == 1 and answers[0].get("m") == "call" and answers[0].get("call") == "mill")
+	await _wait(0.1)
+	_check("and it can't be pressed twice", _button("mission.mill").disabled and panel.desk._first._did.has("call"))
+	screens.show({"m": "call", "call": "mill", "state": "gone"})
+	screens.show({"m": "call", "call": "wood", "state": "rests", "text": all.wood, "until": 60.0})
+	await _wait(0.4)
+	_check("one that is gone goes, one that rests says how long", _button("mission.mill") == null and _button("mission.wood").disabled and _shows("1:00"))
+	await _press("tab.bring")
+	await _wait(0.3)
+	var roomy: bool = window.size.y >= 640.0 * look.big
+	_check("the numbers stay in sight where there is room", _shows("On their feet") == roomy)
+	await _shot("12c-mission-bring-in")
+	await _key(KEY_F6)
+	await _wait(0.4)
+	_check("its key leads to the buttons", panel.desk._tab == "mission" and screens.answers_with_keys())
+	await _shot("12d-mission-keys")
+	await _key(KEY_ENTER)
+	_check("and Enter calls", answers.size() == 2 and answers[1].get("call") == "car")
+	panel.hand.choose(["alpha"])
+	await _wait(0.4)
+	await _shot("12e-mission-chosen")
+	await _press("tab.mission")
+	await _wait(0.4)
+	_check("a press on the tab brings them back beside whoever is chosen", _button("mission.smoke") != null)
+	panel.hand.choose([])
+	for name in all:
+		screens.show({"m": "call", "call": name, "state": "gone"})
+	for name in ["fog", "feet"]:
+		screens.show({"m": "counter", "counter": name, "state": "gone"})
+	await _wait(0.4)
+	_check("once nothing is left, the tab goes", _button("tab.mission") == null and panel.desk._tab == "bring")
+	panel.desk._first.done.emit()
+	await _press("tab.here")
+	panel.mission = Callable()
+	panel.calls_for = Callable()
 
 
 func _in_and_out() -> void:

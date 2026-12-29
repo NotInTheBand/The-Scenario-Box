@@ -137,11 +137,11 @@ class First extends PanelContainer:
 
 	# True if it has changed. The rights are only known once the first picture is there, and may change later.
 	func _plan() -> bool:
-		var now := ["look"]
+		var now := ["look", "call"] if kit.can_call or _did.has("call") else ["look"]
 		for one in [["place", "units"], ["order", "control"]]:
 			if kit.why_not(one[1]) == "":
 				now.append(one[0])
-		if now.size() < 3 and kit.why_not("messages") == "":
+		if not now.has("order") and not (now.has("place") and now.has("call")) and kit.why_not("messages") == "":
 			now.append("tell")
 		now.append("back")
 		var before := _planned
@@ -154,6 +154,10 @@ class First extends PanelContainer:
 			_tick(message.action.a)
 		elif message.m == "act" and message.action.get("a") == "say":
 			_tick("tell")
+
+	## Something of the mission's own was called for.
+	func called() -> void:
+		_tick("call")
 
 	func fill() -> void:
 		if _plan():
@@ -178,7 +182,7 @@ class First extends PanelContainer:
 		return kit.look.say("eye.first.next", {"step": _words_of(left[0])}) if not left.is_empty() else ""
 
 	func _words_of(step: String) -> String:
-		return kit.look.say("eye.first." + (step if step != "back" or kit.has_team() else "watch"), {"key": kit.key})
+		return kit.look.say("eye.first." + ("watch" if step == "back" and not kit.has_team() else "place_tab" if step == "place" and steps.has("call") else step), {"key": kit.key})
 
 	func _tick(step: String) -> void:
 		if step in steps and not _did.has(step):
@@ -193,7 +197,7 @@ class First extends PanelContainer:
 		if _shut.get_parent() != _head:
 			_shut.reparent(_head, false)
 		kit.clear(_rows)
-		_title.text = look.say("eye.first.title" if steps.size() == 4 else "eye.first.title.few")
+		_title.text = look.say("eye.first.title" if steps.size() == 4 and not steps.has("call") else "eye.first.title.few")
 		for step in steps:
 			var row: HBoxContainer = look.row(10)
 			var mark: Control = look.mark("done" if _did.has(step) else "open", look.GOOD if _did.has(step) else look.FAINT, 16)

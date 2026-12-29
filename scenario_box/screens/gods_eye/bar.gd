@@ -202,7 +202,7 @@ func fill(picture: Dictionary) -> void:
 	var inside: bool = picture.get("inside", true)
 	_window.visible = _window.visible and (flat or picture.has("window"))
 	_window.text = look.say("eye.window.close" if flat or picture.get("window", false) else "eye.window")
-	var way := "eye.back" if inside else "eye.inside"
+	var way := "eye.inside" if not inside else "eye.back" if kit.has_team() else "eye.watch"
 	if _out.text != look.say(way).to_upper():
 		_out.text = look.say(way).to_upper()
 		_fit_top.call_deferred()
@@ -213,7 +213,7 @@ func fill(picture: Dictionary) -> void:
 		var what := str(picture.get(one[1], ""))
 		one[0].disabled = what == ""
 		one[0].tooltip_text = look.say("eye.%s.tip" % one[1]) if what == "" else "%s: %s" % [look.say("eye.%s.tip" % one[1]), look.plain(what, 100)]
-	var now := [picture.get("sides", {}), picture.get("limits", {}), picture.get("meanwhile", "go_on"), kit.own_side(), picture.get("rights", {}), _heavy(picture)]
+	var now := [picture.get("sides", {}), picture.get("limits", {}), picture.get("meanwhile", "go_on"), kit.own_side(), picture.get("rights", {}), _heavy(picture), kit.has_team()]
 	if now != _built:
 		_built = now.duplicate(true)
 		_build(picture)
@@ -255,8 +255,8 @@ func _build(picture: Dictionary) -> void:
 		one.tooltip_text = look.say("eye.others.heavy.tip")
 		one.set_meta("room", true)
 		_strengths.add_child(one)
-	# In the second window it says nothing new, and room is scarce there.
-	if kit.why_not("control") == "" and not flat:
+	# In the second window it says nothing new, and room is scarce there. Without a team there is nothing to say.
+	if kit.why_not("control") == "" and not flat and kit.has_team():
 		var one: HBoxContainer = look.row(6)
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		one.add_child(look.label(look.say("eye.meanwhile"), 13, look.FAINT))

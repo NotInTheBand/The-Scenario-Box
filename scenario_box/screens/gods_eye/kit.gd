@@ -102,9 +102,21 @@ static func fits(text: String, wanted: String) -> bool:
 
 # --- Sides ---
 
+## Whether whoever sits here also leads soldiers. Not with a role that has none, or without a role at all.
+func has_team() -> bool:
+	return str(picture.get("own_side", "?")) != ""
+
+
+## The side of whoever sits here. Without a team it is the first one that somebody plays, so that colours, lists and what is
+## placed next begin with the players' side for them, too.
 func own_side() -> String:
 	var sides: Dictionary = picture.get("sides", {})
-	return str(picture.get("own_side", sides.keys()[0] if not sides.is_empty() else ""))
+	if picture.has("own_side") and has_team():
+		return str(picture.own_side)
+	for s in picture.get("seats", {}).values():
+		if s.get("here", true) and sides.has(s.get("side", "")):
+			return s.side
+	return sides.keys()[0] if not sides.is_empty() else ""
 
 
 ## A side that players lead: the host's own, and with others also the one that somebody else leads.

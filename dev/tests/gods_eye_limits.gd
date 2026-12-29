@@ -86,7 +86,7 @@ class Story extends RefCounted:
 
 
 func _initialize() -> void:
-	for x in ["whose_pool", "prices", "where", "uses_and_waits", "many", "taking_back", "orders", "each_minute", "saving", "a_helper", "without_limits"]:
+	for x in ["whose_pool", "standing_in", "prices", "where", "uses_and_waits", "many", "taking_back", "orders", "each_minute", "saving", "a_helper", "without_limits"]:
 		await begin()
 		print(x.replace("_", " ") + ":")
 		call("limits_" + x)
@@ -138,6 +138,27 @@ func limits_whose_pool() -> void:
 	check(act(3, SMOKE).ok and act(4, SMOKE).why.begins_with("Not yet: 1:00"), "two who have it from the scenario share one pool")
 	check(act(2, SMOKE).ok, "and the role has its own")
 	check(d.mine({"who": 4, "seat": ""}).limits.can.smoke.left == 1, "both see what is left")
+
+
+class Stands_in extends Rights:
+	var for_seat := "god"
+	func now(who := 0) -> Dictionary: return super(who).merged({"seat": for_seat if who == 0 else ["", "second", "god", "", ""][who]})
+
+
+# While the one with the role is away, the host does it for them, with what is left to that role and nothing more.
+func limits_standing_in() -> void:
+	check(act(2, SMOKE).ok, "the one with the role")
+	var stands := Stands_in.new()
+	stands.of = rights.of
+	m.rights = stands
+	check(act(0, SMOKE).why.begins_with("Not yet") and act(0, {"a": "remove", "who": ["alpha"]}).why.contains("doesn't have that"), "the host has the same wait and may do no more")
+	battle.s.seats.god["side"] = "west"
+	var one := act(0, squad())
+	check(one.ok and left() == [16, 50] and battle.s.groups[one.made[0]].owner == "story", "pays from the same, and nobody else gets the men")
+	check(act(0, order(one.made[0], "a")).ok and act(2, order(one.made[0], "b")).ok, "both can order them")
+	check(d.mine({"who": 0, "seat": "boss"}).limits == d.mine({"who": 2, "seat": "god"}).limits, "and both see the same left")
+	stands.for_seat = "boss"
+	check(act(0, squad([400, 0])).ok and left() == [16, 50] and not d.mine({"who": 0, "seat": "boss"}).has("limits"), "in their own place again nothing is counted")
 
 
 func limits_prices() -> void:

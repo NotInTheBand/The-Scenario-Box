@@ -7,7 +7,7 @@ const MINE := "user://scenario_box/mine"      # what the player builds
 const STUCK := 300.0       # seconds without a step while a battle loads, until we give up
 # What nobody needs before the main menu stands there. First what the Scenarios page asks for.
 const LATER := ["format/reader.gd", "format/checker.gd", "format/map_check.gd", "format/script.gd", "format/check_job.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd",
-	"share/versions.gd", "share/unzip.gd", "share/packer.gd", "game/dismount.gd", "game/surface.gd"]
+	"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "game/dismount.gd", "game/surface.gd"]
 # What Gods Eye View consists of, apart from everything in the folders `EYE_IN`. It is half of what the mod loads, and nobody can open it
 # at the main menu. One that is missing here still works, but then it is loaded together with others in one picture.
 const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_view.gd", "game/marks.gd", "game/tags.gd", "game/spare.gd", "screens/editor/symbols.gd",
@@ -28,7 +28,10 @@ var library: RefCounted
 var online: Node           # playing together
 var saves: RefCounted      # battles saved in the middle
 var store: RefCounted      # what came from other players
-var shelf: RefCounted      # what the player added from a file
+var shelf: RefCounted:     # what the player added from a file; made when somebody first asks for it
+	get:
+		return _shelf if _shelf != null else _make_shelf()
+var _shelf: RefCounted
 var settings: RefCounted   # what the player has set
 var language      # format/language.gd: our own words, in the player's language
 var eye: Node              # Gods Eye View: the host changes the running battle
@@ -210,7 +213,7 @@ func _load_parts() -> bool:
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/map_data.gd",
 			"screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd",
-			"format/media.gd", "format/language.gd", "share/shelf.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
+			"format/media.gd", "format/language.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
 		if _part(path) == null:
 			return false
 	_later = LATER + _part("screens/screens.gd").FILES.map(func(file: String) -> String: return "screens/%s.gd" % file)
@@ -255,10 +258,6 @@ func _load_parts() -> bool:
 	settings.open()
 	store.parcels = _part("send/parcel.gd")
 	words_list["box_version"] = str(api.load_json("mod.json", {}).get("version", ""))
-	shelf = _part("share/shelf.gd").new()
-	shelf.load_part = _part
-	shelf.words_list = words_list
-	shelf.ours = Array(DirAccess.get_directories_at(api.mod_dir.path_join("examples")))
 	library.load_part = _part
 	library.words_list = words_list
 	language = _part("format/language.gd").new()
@@ -321,7 +320,17 @@ func _speak() -> void:
 	language.use(language.pick(settings.value("language"), locale))
 	# A scenario may speak a language that the Box doesn't.
 	library.language = language.codes(locale)[0] if settings.value("language") == "auto" else settings.value("language")
-	shelf.language = library.language
+	if _shelf != null:
+		_shelf.language = library.language
+
+
+func _make_shelf() -> RefCounted:
+	_shelf = _part("share/shelf.gd").new()
+	_shelf.load_part = _part
+	_shelf.words_list = words_list
+	_shelf.ours = Array(DirAccess.get_directories_at(api.mod_dir.path_join("examples")))
+	_shelf.language = library.language
+	return _shelf
 
 
 # How much longer lines and questions stay than the maker thought.

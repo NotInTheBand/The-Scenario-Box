@@ -374,16 +374,9 @@ Since DefiladeSE 1.3.0 a skirmish against the AI can run in a second program bes
 - **The choice is DefiladeSE's own, the one it keeps for each mod.** So its F9 menu shows the same, and it holds until the player chooses again. "Always One Process" and "Always Two Processes" go over all mods there. If one of them is in the way, our button sets it to "Auto". "Always two" comes back with the other choice (`eye_solo_two` in the settings).
 - We decide only for the Box and for scenarios that are nothing but data. Other mods are named, never changed.
 - **In a battle in the second program** the key says why it doesn't work, and offers Gods Eye View for the next one. This battle can come into the window too: saved and loaded again, it runs there, until it is restarted.
-- Scenarios always run in the window, whatever was chosen. The choice is only about normal skirmishes.
+- This choice is only about normal skirmishes. Scenarios have one of their own in Options, and Gods Eye View works in them either way (docs/second-program.md).
 - With `"battle_process": "works"` in our `mod.json`, a player who never chose anything would get the second program, and the key wouldn't work. Whoever adds it changes what new players get first.
 
-**Why the mode doesn't reach the second program.** It would be possible, because its screen and its door (`act`) already speak in plain messages. But the window only gets a picture of the battle, and the mode works on the battle itself. So it would take:
-
-- the whole mode and `battle.gd` in the second program, and only the screen in the window, with a new way for every action and every answer between the two;
-- units that both sides know by the same number, for choosing, rings, signs and the view from above;
-- a way of its own for all that the game doesn't bring over: goals, words, signs, smoke, changed unit types, pausing, and that a player's order goes first;
-- a second set of tries for all of it, because each part would then run in two ways.
-
-That is more than a thousand lines through nearly every part of the mode (a guess), so that solo battles look smoother while someone looks down on them. One click before the battle gives the same for nothing. It is worth another look if DefiladeSE brings a way for mods to talk in both directions, or if many players ask for it.
+**Why the mode doesn't reach a skirmish in the second program.** For scenarios most of it is built: the mode at the battle, its screen in the window, and the way between them. A skirmish isn't started by the Box, so three things are missing there: something that wakes our part over there when the player presses the key, a battle that is taken over (`adopt`) while the window follows, and tries of all that in two real programs. Not built (December 2026). One click before the battle gives the same.
 
 `dev/tests/gods_eye_skirmish.gd` tries when it may be used and what the card says beforehand, `godot --path dev/screens skirmish.tscn` the card with mouse and keys. The choice was tried with the real DefiladeSE 1.3.0 outside the game, not yet in the real one (December 2026).

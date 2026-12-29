@@ -65,7 +65,7 @@ func tick(_seconds: float) -> void:
 	if _way == null:
 		return
 	var now: float = _mode.battle.time()
-	_absent.tick(now - _clock)           # stands still in a pause
+	_absent.tick(maxf(0.0, now - _clock))           # stands still in a pause, and goes back if the battle begins anew
 	_clock = now
 
 

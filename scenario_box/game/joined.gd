@@ -79,6 +79,13 @@ func take(scenario: Dictionary, second_) -> void:
 		_not_in("The battle's own program couldn't be reached. You can try it again.")
 
 
+## The battle over there begins anew on the same ground (second_window.gd). What the map got from us stays, as it does over there.
+func begin_anew() -> void:
+	_soldiers = {}
+	if is_ == Is.IN:
+		field.forget_last(_fog)
+
+
 func _has_fog(scenario: Dictionary) -> bool:
 	return scenario.get("needs") is Array and "fog" in scenario.needs
 

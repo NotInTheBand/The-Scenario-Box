@@ -267,8 +267,8 @@ func _begin_second(hand: Dictionary) -> void:
 			return wire):
 		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
 	there.setup(battle, joining)
-	if not _let_mods_in(joining, there):
-		return api.log_error("A part of The Scenario Box is missing or broken. Install it again.")
+	if not _let_mods_in(joining, there):       # whoever needs one hears that it isn't there, everybody else can play
+		api.log_error("A part of The Scenario Box is missing or broken, the one for mods that play along. Install it again.")
 	there.signs = _part("online/gods_eye.gd").new()
 	there.signs.battle = battle
 	if hand.get("people") is Dictionary:       # with others
@@ -1807,6 +1807,8 @@ func _travel(to: Dictionary) -> void:
 
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
+	if message.then == "again" and far_eye != null and battle.is_ == battle.Is.APART:
+		far_eye.begin(battle.scenario())           # the battle begins anew over there, and this window stays on its way
 	heard.forget()
 	media.forget()                       # its music alone can be 100 MB
 	# Whoever comes back from the end of a mission finds the next one of the campaign chosen, not the one they have just played.

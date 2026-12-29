@@ -342,7 +342,11 @@ func _saved_on_the_page() -> void:
 	await _key(KEY_ENTER)
 	_check("won since the save, Enter plays it again", said == [{m = "start", pack = "box_examples", scenario = "ambush"}] and _reads(words["page.again"]))
 	said.clear()
-	await _press("page.continue")
+	for b in screens._page.find_children("*", "Button", true, false):
+		if b.text == words["page.continue"].format({time = "4:32"}).to_upper():
+			await _click(b.get_global_rect().get_center())
+			break
+	await _wait(0.1)
 	_check("and the save can still go on", said == [{m = "continue", pack = "box_examples", scenario = "ambush"}])
 	list[1].erase("progress")
 	list[1].saved.erase("before_win")

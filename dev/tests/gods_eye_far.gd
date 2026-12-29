@@ -437,6 +437,22 @@ func _a_match() -> void:
 	go(0.5)
 	check("it is back", last("waits").open and last("picture").picture.groups.has("alpha"))
 
+	# A battle of one's own in the second program may be paused from above, one with others may not
+	check("with others there is no pause", not last("picture").picture.alone)
+	far.alone = func() -> bool: return true
+	go(0.6)
+	far.hear({"m": "act", "n": 97, "action": {"a": "time", "paused": true}})
+	go(0.1)
+	check("alone it stands still at once, and the picture says so", paused and last("did").ok and last("picture").picture.alone and last("picture").picture.paused)
+	far.hear({"m": "act", "n": 98, "action": {"a": "time", "paused": false}})
+	check("and goes on", not paused)
+	far.hear({"m": "act", "n": 99, "action": {"a": "time", "paused": true}})
+	far.close()
+	check("whoever leaves the view doesn't leave the battle standing", not paused)
+	far.alone = Callable()
+	far.toggle()
+	go(0.6)
+
 	# The end of the right
 	said.clear()
 	battle.on = false

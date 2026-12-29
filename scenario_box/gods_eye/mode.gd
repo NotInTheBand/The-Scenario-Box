@@ -39,6 +39,7 @@ var home := ""                            # the folder of the mod
 var view
 var used := false                         # in this battle, by at least one change
 var meanwhile := "go_on"                  # what the host's own team does: "go_on", "ai", "hold"
+var without := []                         # parts that this program has no use for
 var off := {}                             # part -> why it doesn't work
 var desk                                  # battle_desk.gd: every change goes through it, also those of people at other windows
 
@@ -79,6 +80,9 @@ func setup(load_part_: Callable, battle_: Node, words_list_: Dictionary) -> bool
 	desk = desk_script.new()
 	desk.setup(self, _actions, history.new())
 	for n in PARTS:
+		if n in without:
+			off[n] = "Not in this program."
+			continue
 		var script = load_part.call(PARTS[n])
 		if not script is GDScript:
 			off[n] = "This part isn't built yet."

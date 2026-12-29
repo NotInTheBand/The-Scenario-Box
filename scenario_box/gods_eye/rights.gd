@@ -8,6 +8,7 @@ const PARTS := ["units", "control", "triggers", "effects", "messages"]     # as 
 
 var scenario_now := Callable()       # () -> the scenario that is being played, or {}
 var alone := func() -> bool: return true     # nobody else is in this battle
+var one_window := false              # the battle runs in a program of its own, and whoever asks sits at its only window (docs/second-program.md)
 var online                           # online/online.gd, or null
 var _mode                            # gods_eye/mode.gd. Its `skirmish` answers for a normal skirmish
 
@@ -39,6 +40,8 @@ static func of_role(scenario: Dictionary, seat: String) -> Array:
 ## {"on", "why": for the player if it is off, "may": parts, "alone", "can_ask": the others could be asked now, "commander": an
 ## AI program may lead units, too, "can_ask_commander": the others could be asked about that}
 func now(who := 0) -> Dictionary:
+	if one_window:
+		who = 0
 	var out := {"on": false, "why": "", "may": [], "alone": true, "can_ask": false, "commander": false, "can_ask_commander": false}
 	var skirmish = _mode.get("skirmish") if _mode != null else null
 	if skirmish != null and skirmish.is_here():

@@ -30,6 +30,18 @@ Take one request from each person in turn, so that nobody waits behind somebody 
 
 Whoever gives an action a new field decides in `gate.gd` whether a window may send it. `dev/tests/gate.gd` fails until then.
 
+## Somebody drops out
+
+`gods_eye/absent.gd` says how long what they led waits for them: 15 seconds of battle. A pause costs nothing. Whoever leaves by themselves or is removed isn't waited for. Times away add up and are forgotten slowly, so a line that breaks again and again doesn't hold on to men that nobody leads.
+
+    absent.lost.connect(func(who): desk.lost(who, "..."))
+    absent.went(who, left)                  # the line is gone. left: for good
+    absent.came(who)                        # here again. Their rights are asked anew
+    absent.tick(seconds)                    # of battle, 0 in a pause
+    absent.waits(who)                       # nothing of theirs goes back yet
+
+While somebody is away, their units go on with the orders they have, and they themselves can change nothing. What they placed stays in any case. `begin()` belongs to every new battle. After a change run `dev/tests/absent.gd`.
+
 ## What it doesn't do
 
 Whoever has the right to triggers can still decide a battle: they can bring about what one of the mission's own triggers waits for. No check could tell that from good play. So everybody is told before they agree, and the host can take the mode away at any moment.

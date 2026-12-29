@@ -87,6 +87,10 @@ func scatter(t: int, card: Dictionary, c: Vector3, r: float) -> Array:
 	return super(t, card, c, r) if our_turn else []
 """
 const KEY_NEEDS := {"core/save_ids.gd": ["key_of", "_stamp"]}
+const QUIET_HAS := "net_game"           # of the game object, for `clear` in a second program
+# Marks and smoke that a window draws by itself. One that an update took away stays until the battle is left, and nothing else happens.
+const LAST_ONE := ["_impacts", "_strikes", "_collapse_dust_fx", "_building_fire", "_muzzles", "_plumes", "_barrel_smoke", "_barrel_smoke_below",
+	"_cookoffs", "_ricochets", "_lights", "_explosions", "radio", "shouts"]
 const FOG_NEEDS := {"ui/fog_shroud.gd": ["_img", "settle", "restore_found"]}
 const STORY := &"scenario_story"        # the story, on what the game saves with the battle
 const GENERAL := &"scenario_general"    # the group that an AI leads
@@ -1759,8 +1763,16 @@ func stop(winner: int, why: String) -> void:
 	game().net_forfeit(winner, why)
 
 
+## Whether `clear` can keep the player's window in a battle that runs in a second program.
+func can_clear_quietly() -> bool:
+	var g := game()
+	return g != null and QUIET_HAS in g and is_instance_valid(g.sandbox)
+
+
 ## Takes everything off the field, on the same ground, so that a battle can be placed anew.
-func clear() -> void:
+## `quietly`: in a second program. The game would offer the emptied ground as a new match, and the player's window would be out of it.
+## So it isn't told, and finds out by itself who has gone, as it does with whoever is removed during a battle.
+func clear(quietly := false) -> void:
 	var g := game()
 	_let_go()
 	if is_instance_valid(g.command):
@@ -1791,9 +1803,37 @@ func clear() -> void:
 	_give_save_key(sb.get("_marks"), keys[1])
 	if only_us:
 		only_we_place()
+	var told = g.get(QUIET_HAS) if quietly else null
+	if quietly:
+		g.set(QUIET_HAS, null)
 	g._spawn_round()
+	if quietly:
+		g.set(QUIET_HAS, told)
 	hide_tools()
 	await frames(5)
+
+
+## In a window whose battle begins anew in the second program: what only this window remembers of the last one. Men, vehicles and works
+## go by themselves, as the game tells of them.
+func forget_last(with_fog: bool) -> void:
+	var g := game()
+	if g == null:
+		return
+	for n in LAST_ONE:
+		var kept = g.get(n)
+		if is_instance_valid(kept) and kept.has_method("clear"):
+			kept.clear()
+	if "smokes" in g and g.smokes is Array:
+		# Only clouds that were made for themselves. The game keeps others in stock to use them again, and crashes if one is gone.
+		var own := script("fx/smoke_cloud.gd")
+		for i in range(g.smokes.size() - 1, -1, -1):
+			var cloud = g.smokes[i]
+			if own != null and is_instance_valid(cloud) and cloud.get_script() == own:
+				g.smokes.remove_at(i)
+				cloud.queue_free()
+	if with_fog:
+		fog_off()
+		fog_on()
 
 
 ## Back to the main menu, with everything as we found it.

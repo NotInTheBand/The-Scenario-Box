@@ -411,11 +411,14 @@ func _hear_apart(message: Dictionary) -> void:
 		"again":
 			if message.has("level"):
 				_start["chosen"] = _picked().merged({"difficulty": message.level}, true)
-			# Always from the map on. Clearing the same ground over there ends the match, and the window would be out of it.
-			_more_to_play = _start.merged({"m": "start", "same_war": true}, true)
-			_more_to_play.erase("slot")
-			_more_to_play.erase("notes")
-			_leave_apart("again")
+			# Out of a save it's always from the map on, see `_again`.
+			if not _start.get("others") is Array and message.get("fresh", false) != true and (not _start.has("slot") or _start.get("notes") == true):
+				companions.left()        # their parts over there hear it, too, and `ready` brings both back
+				field.close_pause_menu()
+				get_tree().paused = false
+				_keys.end()
+				return _far.again(message, _again_far)
+			_again_far()
 		"begin":
 			_keys.end()
 			_far.hear(message)
@@ -423,6 +426,21 @@ func _hear_apart(message: Dictionary) -> void:
 			_far.hear(message, {"said": said_so_far.call() if said_so_far.is_valid() else []})
 		"answer", "skip", "call", "pace", "seat":
 			_far.hear(message)
+
+
+# The slow way to begin anew, from the map on and in a new program: after a save, and if it can't be done over there.
+func _again_far() -> void:
+	if is_ != Is.APART:
+		return
+	_more_to_play = _start.merged({"m": "start", "same_war": true}, true)
+	_more_to_play.erase("slot")
+	_more_to_play.erase("notes")
+	_leave_apart("again")
+
+
+## In the second program: whether "again" can be done here, on the same ground and with the window staying in.
+func can_again() -> bool:
+	return is_ in [Is.READY, Is.RUNNING, Is.OVER] and not _loaded and field.is_open() and field.can_clear_quietly()
 
 
 func _leave_apart(then: String) -> void:
@@ -3018,7 +3036,7 @@ func _again(fresh := false) -> void:
 	told.emit({"m": "left", "then": "again"})
 	mines.take_up()
 	_noted = {}                      # from the beginning
-	await field.clear()
+	await field.clear(_is_second)
 	if run != _run:
 		return
 	if not field.is_open():

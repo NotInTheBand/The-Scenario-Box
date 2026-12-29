@@ -6,7 +6,7 @@ extends Node
 
 signal left_alone()                 # the window doesn't come back: this program has nobody left
 
-const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace", "music_ran", "seat"]     # what battle.gd may hear from there
+const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace", "music_ran", "seat", "again"]     # what battle.gd may hear from there
 const ALONE := 270.0                 # seconds without the player's window, then this program ends. The game does it after four minutes, if nobody at all is linked
 const CLOCK := 0.1                   # seconds between two words about the time
 
@@ -172,6 +172,8 @@ func _told(message: Dictionary) -> void:
 		return                         # the window knows it before we do
 	if signs != null:
 		message = signs.dress(message)
+	if message.get("m") == "left" and message.get("then") == "again":
+		_begin_anew()
 	message = _plain(message)
 	if message.get("m") == "end" and was_helped.is_valid() and was_helped.call():
 		message["helped"] = true
@@ -180,6 +182,17 @@ func _told(message: Dictionary) -> void:
 		_kept.append(message)
 	else:
 		way.tell(who, "battle.told", message)
+
+
+# The battle begins once more on the same ground. The way, its seal and the window's place on it stay.
+func _begin_anew() -> void:
+	_said = []
+	_next = 0.0
+	_may_save = false
+	if signs != null:
+		signs.begin(battle.scenario())
+	if carrier != null:                  # it ended with the last battle, and the mods talk from the moment on at which they are asked
+		carrier.begin(battle.companions.wanted(battle.scenario()).keys(), false, true)
 
 
 # Colours and points of the engine don't go over the way as they are. Nothing that a screen reads has any, but a list in a save may.
@@ -233,6 +246,10 @@ func _asked(who: Dictionary, what: String, with: Dictionary, _ticket) -> Diction
 				for x in _said:              # they came as text
 					if x.get("colour") is String:
 						x["colour"] = Color.from_string(x.colour, Color.WHITE)
+			if message.m == "again":
+				if match_ != null or not battle.can_again():
+					return way.no("later", "It can't begin anew here now.")
+				message = {"m": "again"}.merged({"level": message.level} if message.get("level") is String else {})
 			battle.hear(message)
 			return {"ok": true}
 	return way.no("wrong", "The battle doesn't know this.")

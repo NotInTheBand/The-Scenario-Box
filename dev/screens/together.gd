@@ -643,9 +643,17 @@ func _eye_for_others_in_battle(none: Dictionary) -> void:
 	_press_on("eye_keep")
 	await _wait(0.1)
 	_check("the sign has the names", _shows("Oskar, Mira are looking from above"))
+	screens._eye._came_down = -10000          # they left it a while ago
 	screens.tell_eye(eye.merged({"who": [_has_it(1, "Oskar", {"me": true, "on": false}), who[1]]}, true), false)
 	await _wait(0.1)
 	_check("taken back, they read that, too", _shows("Mira has taken Gods Eye View back."))
+	screens._eye._state = ""
+	screens.show({"m": "card", "text": "A long title of a mission that needs two lines", "sub": "at dawn", "seconds": 3})
+	await _wait(0.1)
+	_check("the sign goes below a title", screens._eye._box != null and screens._eye._box.position.y > screens._eye._root.size.y * 0.52)
+	await _shot("35-eye-below-title")
+	await _wait(3.3)
+	_check("and up again after it", screens._eye._box != null and screens._eye._box.position.y < 120.0)
 	screens.show({"m": "eye", "on": false, "used": true})
 
 

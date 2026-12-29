@@ -943,7 +943,7 @@ func _who_in_view() -> Array:
 		var side: String = named.get(id, {}).get("side", "")
 		var plays: Dictionary = _host_plays() if id == lobby.host() else {"how": "against" if side != "" else "above" if seat_of(id) == "" and not _roles.is_empty() or cast.is_above(seat_of(id)) else "with", "side_name": parcels.shown(side.capitalize(), 30)}
 		out.append({"number": number_of(id), "name": name_of(id), "me": id == lobby.me(), "host": id == lobby.host(), "on": counts.has(id) and not id in off, "named": named.has(id),
-			"parts": named.get(id, {}).get("parts", []), "how": plays.how, "side_name": plays.side_name})
+			"parts": named.get(id, {}).get("parts", []), "how": plays.how, "side_name": plays.side_name, "role": _role_name(seat_of(id)) if seat_of(id) != "" else ""})
 	return out
 
 

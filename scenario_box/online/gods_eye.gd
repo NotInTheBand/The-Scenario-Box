@@ -6,6 +6,7 @@ extends RefCounted
 ## becomes an action.
 
 const REINS_EVERY := 1.0             # seconds between two lists of who can't be led
+const CHOSE_FOR := 0.5              # seconds after a click in which the game shows what was chosen by it
 const SAY_AGAIN := 20.0             # seconds before a guest reads once more that somebody isn't theirs to lead
 const LED_EVERY := 20.0             # seconds until the same player reads again that the host leads units of theirs
 const LATE := 5.0                    # seconds after which the host reads that somebody gets the story late
@@ -36,6 +37,10 @@ var _told := {}                      # id -> the last list of units they can't l
 var _led := {}                       # id -> {"units", "wait": [seconds, seconds]}: groups of theirs that the host leads now, as they have heard it
 var _full := {}                      # id -> seconds for which more has been waiting for them than fits into a note
 var _said := 0.0                     # on a guest: seconds until they may read it again
+var looks_down := func() -> bool: return false      # whether Gods Eye View is open here. What is clicked there chooses nothing in the game
+var chooses := func() -> bool:       # whether the player is choosing units right now, with the mouse or a number
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or range(KEY_0, KEY_9 + 1).any(Input.is_key_pressed)
+var _chose := 0.0                    # on a guest: seconds in which what is chosen counts as their own doing
 var _reins := {}                     # on a guest: {"men", "vehicles"}
 var _above := false                  # whoever sits here has a role without a side, so no unit is anybody else's to them
 var _theirs := {}                    # on a guest: number of a unit -> true, the same list for the colours
@@ -270,13 +275,15 @@ func hear(message: Dictionary) -> bool:
 func tick_guest(seconds: float) -> void:
 	_pass(seconds)
 	_said -= seconds
+	# The game chooses units by itself, too, as a battle begins and after coming down. Nobody has to read about that.
+	_chose = 0.0 if _above or looks_down.call() else CHOSE_FOR if chooses.call() else _chose - seconds
 	if not _above and battle.get("shades") != null and _written.get("colours") != "by_side":
 		battle.shades.tick(seconds, func(u) -> bool: return _theirs.has(battle.reins.number(u)))
 	if _reins.is_empty() or _reins.men.is_empty() and _reins.vehicles.is_empty():
 		return
 	var reins = battle.get("reins")
 	if reins != null and reins.has_method("keep_off"):
-		if reins.keep_off(_reins) == true and _said <= 0.0:
+		if reins.keep_off(_reins) == true and _said <= 0.0 and _chose > 0.0:
 			_said = SAY_AGAIN
 			not_yours.emit()
 

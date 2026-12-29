@@ -18,7 +18,7 @@ const GOALS_WIDE := 300.0
 const LATER := {"extra": 1, "achievement": 2}     # news that lets others go first
 const NEWS_FOR := 5.0                  # how long a new goal, or one that is done, stands at the top
 const FRESH_FOR := 12.0                # how long it is marked in the list. After that, what is done is only counted
-const TOP_ABOVE := 70.0                # below the bar of Gods Eye View
+const HIGHEST := 70.0                  # as far up as they go for somebody who leads from above
 const SOON := 30.0                     # a countdown that has less left than this
 const GOALS_TOP := 292.0
 ## Answers a question or skips a line without the mouse. The game uses F3, F4, F8 and F11, and the player may use any other for the battle.
@@ -28,13 +28,8 @@ var covered := false                   # something else stands where the goals a
 var at_left := false                   # the goals stand at the left, because the game's build panel is at the right (a skirmish)
 var look: RefCounted
 var portrait_script: GDScript
-## This player's role is made to lead from above. Then its numbers and calls stay while `covered`, below what is at the right (`right_taken`).
+## This player's role has Gods Eye View. Such a role often has many calls, so while they just watch these may stand higher.
 var from_above := false
-var right_taken := 0.0:
-	set(value):
-		right_taken = value
-		if covered and is_instance_valid(_goals_box):
-			_show_boxes()
 var now := 0.0
 ## Room at the top that something else takes. What is said there makes way at once.
 var below := 0.0:
@@ -176,7 +171,7 @@ func _keep_in() -> void:
 		return
 	_keeping = true
 	while is_inside_tree() and is_instance_valid(_goals_box) and _tight < 5 and _goals_box.visible:
-		if _goals_box.get_combined_minimum_size().y <= get_viewport().get_visible_rect().size.y - (TOP_ABOVE if from_above else GOALS_TOP) - 10.0:
+		if _goals_box.get_combined_minimum_size().y <= get_viewport().get_visible_rect().size.y - (HIGHEST if from_above else GOALS_TOP) - 10.0:
 			break
 		_tight += 1
 		for name in _call_buttons:
@@ -824,33 +819,23 @@ func places() -> Array[Rect2]:
 		var now_there := _goals_box.get_global_rect()
 		_most = now_there if not _most.has_area() else _most.merge(now_there)
 	var out: Array[Rect2] = []
-	if _most.has_area() and (not covered or _goals_box.visible):
+	if _most.has_area() and not covered:
 		out.append(_most)
 	var wide := _bottom.custom_minimum_size.x
 	out.append(Rect2((on.x - wide) / 2.0, on.y - LIFT - SPEAKS_HIGH, wide, SPEAKS_HIGH))
 	return out
 
 
-func reaches_from_above() -> float:
-	return _goals_box.offset_top + _goals_box.get_combined_minimum_size().y if covered and _goals_box.visible else 0.0
-
-
 func _show_boxes() -> void:
 	_counters_list.visible = not _counters.is_empty()
-	_goals_title.visible = not _goals.is_empty() and not _only_extras and not covered
-	_goals_list.visible = not _goals.is_empty() and not covered
+	_goals_title.visible = not _goals.is_empty() and not _only_extras
+	_goals_list.visible = not _goals.is_empty()
 	_calls_box.visible = _call_buttons.values().any(func(b: Button) -> bool: return b.visible)
 	_rules[0].visible = _counters_list.visible and _goals_list.visible
 	_rules[1].visible = _calls_box.visible and (_counters_list.visible or _goals_list.visible)
-	_goals_box.visible = not (_goals.is_empty() and _counters.is_empty() and not _calls_box.visible)
-	var top := GOALS_TOP
-	if covered:
-		top = maxf(TOP_ABOVE, right_taken + 12.0)
-		# The least of it, or it would lie over the whole height. Who is chosen goes first if there isn't room for both.
-		_goals_box.visible = from_above and (_counters_list.visible or _calls_box.visible) and (right_taken == 0.0 or top + _goals_box.get_combined_minimum_size().y <= _root.get_viewport_rect().size.y - 12.0)
-	elif from_above:                           # many calls: up, but only as far as they need
-		top = clampf(_root.get_viewport_rect().size.y - 12.0 - _goals_box.get_combined_minimum_size().y, TOP_ABOVE, GOALS_TOP)
-	_goals_box.offset_top = top
+	_goals_box.visible = not covered and not (_goals.is_empty() and _counters.is_empty() and not _calls_box.visible)
+	if from_above:
+		_goals_box.offset_top = clampf(_root.get_viewport_rect().size.y - 12.0 - _goals_box.get_combined_minimum_size().y, HIGHEST, GOALS_TOP)
 	_goals_box.reset_size.call_deferred()
 
 
@@ -870,7 +855,7 @@ func _show_goals() -> void:
 	# What wins the battle stands above the extras, also when it came later.
 	open_ones = open_ones.filter(func(name: String) -> bool: return not _goals[name].get("optional", false)) + open_ones.filter(func(name: String) -> bool: return _goals[name].get("optional", false))
 	_only_extras = apart and _goals[open_ones[0]].get("optional", false)
-	_goals_title.visible = not _goals.is_empty() and not _only_extras and not covered
+	_goals_title.visible = not _goals.is_empty() and not _only_extras
 	_goals_list.add_theme_constant_override("separation", 10 if _tight < 3 else 5)
 	_settles = INF
 	for name in names:

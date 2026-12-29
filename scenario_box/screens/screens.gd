@@ -1884,22 +1884,8 @@ func _notes_below() -> void:
 		_talk.below = maxf(_eye.high if _eye != null else 0.0, maxf(_taken, bar) - _talk.NOTICE_TOP)
 
 
-## Down to where the numbers and calls of this player's role reach while they look from above.
-func reaches_from_above() -> float:
-	return _talk.reaches_from_above() if _talk != null else 0.0
-
-
-## How far down the right side is taken by whoever is chosen from above.
-func right_is_taken(to: float) -> void:
-	if _talk != null:
-		_talk.right_taken = to
-
-
-## While somebody looks from above (Gods Eye View), the goals would lie over the battle. A role that was made for it keeps its numbers
-## and calls.
+## While somebody looks from above (Gods Eye View), the goals would lie over the battle.
 func cover_goals(yes: bool) -> void:
-	if not yes:
-		right_is_taken(0.0)
 	if _eye != null:
 		_eye.between_panels(yes)
 	if _talk != null and _talk.covered != yes:

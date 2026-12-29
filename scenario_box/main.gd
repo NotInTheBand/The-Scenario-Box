@@ -482,8 +482,6 @@ func _add_eye() -> void:
 	eye_screen.said.connect(eye.hear)
 	eye_screen.covers_goals.connect(screens.cover_goals)
 	eye_screen.covers_top.connect(screens.top_is_taken)
-	eye_screen.covers_right.connect(screens.right_is_taken)
-	eye_screen.story_reaches = screens.reaches_from_above
 	eye_screen.keys_elsewhere = screens.answers_with_keys
 	eye.told.connect(func(message: Dictionary) -> void:
 		# Whoever plays their first mission has enough to learn, so its key isn't named before they have seen an end.

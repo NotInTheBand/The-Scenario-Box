@@ -698,6 +698,12 @@ func _battle() -> void:
 	await _wait(4.2)
 	for goal in ["take", "orlov"]:
 		screens.show({m = "goal", t = 6, goal = goal, state = "open"})
+	screens.show({m = "card", t = 7, text = "The shells brought it down on the far bank", seconds = 3})
+	await _wait(1.0)
+	var headline: Array = screens._talk._card.find_children("*", "Label", true, false).map(func(x: Label) -> Rect2: return x.get_global_rect())
+	_check("a long headline ends before the goals", headline.all(func(x: Rect2) -> bool: return not x.intersects(screens._talk._goals_box.get_global_rect())))
+	await _shot("6b-long-title")
+	await _wait(2.6)
 	screens.tick(20.0)
 	screens.show({m = "line", t = 20, talk = "quiet", line = 1, who = "orlov", say = "Two on the bridge, one asleep by the truck. We go when the engine starts.", by = "near", seconds = 5.0})
 	screens.tick(23.0)

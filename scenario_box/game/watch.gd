@@ -438,7 +438,7 @@ func _captured(n: String) -> bool:
 			return false
 		for m in _men_of(g):
 			if is_instance_valid(m) and not m.dead:
-				if m.surrendered:
+				if field.gave_up(m):
 					given_up = true
 				elif not m.downed:
 					return false

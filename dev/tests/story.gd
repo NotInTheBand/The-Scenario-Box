@@ -4157,3 +4157,12 @@ func test_both_in_a_dry_run() -> void:
 	var said := "\n".join(report.told.map(func(x): return x.text))
 	check(said.contains("us stands at depot at once") and said.contains("5 mines of east lie at depot"), "both are told: " + said)
 	check(said.contains("TITLE  in") and not said.contains("TITLE  arrived"), "they are there at once, and the walk is over: " + said)
+
+
+func test_prisoners() -> void:
+	for x in [[{"prisoner": true, "owner": "frozen"}, 0], [{"prisoner": true}, 1], [{"prisoner": true, "owner": "frozen", "units": ["truck"]}, 1], [{"prisoner": "yes", "owner": "frozen"}, 1]]:
+		var o := opened(LOOKOUT)
+		var s: Dictionary = o[0].scenarios.lookout
+		s.groups["held"] = {"side": s.sides.keys()[0], "units": ["rifles:2"], "at": s.places.keys()[0]}.merged(x[0], true)
+		o[1].check()
+		same(o[0].found.filter(func(f): return f.where.ends_with("groups.held.prisoner")).size(), x[1], "%s: %s" % [x[0], o[0].found.map(func(f): return f.text)])

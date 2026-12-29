@@ -419,6 +419,8 @@ func _act(groups: Array, now: String) -> void:
 				continue
 			var order: Variant = e.get("order")
 			var word: String = str(order.get("do")) if order is Dictionary else ""
+			if e.has("prisoner") and now != "frozen":
+				mission.change(id, {"prisoner": null})
 			match now:
 				"player":
 					mission.change(id, {"owner": null, "seat": mission.first_seat(mission.side_of(id))})
@@ -532,6 +534,10 @@ func _group(e: Dictionary) -> void:
 	_tall(say("group.acts"), parts.choice(acts.map(func(one: String) -> Array: return [one, say("acts." + one)]), mission.acts(e), func(now: String) -> void:
 		_act([_id], now)))
 	_all.add_child(look.paragraph(mission.does_what(e, e.get("order")), 5, 13, look.FAINT))
+	if mission.leader(e) == "frozen" and not units.any(mission.is_vehicle) and not e.has("rides"):
+		var hands_up: Button = parts.check(say("group.prisoner"), mission._yes(e.get("prisoner")), func(on: bool) -> void: _change({"prisoner": true if on else null}))
+		hands_up.tooltip_text = say("group.prisoner_tip")
+		_all.add_child(hands_up)
 	if mission.leader(e) == "player" and seats.size() > 1:
 		_tall(say("group.seat"), parts.choice(seats.map(func(n: String) -> Array: return [n, mission.title("seats." + n)]), e.get("seat"), func(now: String) -> void: _change({"seat": now})))
 	var order: Variant = e.get("order")

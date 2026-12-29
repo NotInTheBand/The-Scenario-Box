@@ -4795,6 +4795,8 @@
   "map.menu.go_round": "Then back to the first place, round and round",
   "map.order.round_now": "{who} goes round and round now, for as long as the battle lasts.",
   "map.order.goes_round": "{who} goes round and round, so nothing can come after it. Switch that off on the right.",
+  "map.group.prisoner": "Prisoners, with their hands up",
+  "map.group.prisoner_tip": "Nobody shoots at them, and guards beside them walk on. Once a trigger lets somebody else lead them, they take their weapons again",
   "map.group.round": "Round and round",
   "map.group.round_tip": "From the last place back to the first, for as long as the battle lasts",
   "map.here.person": "One person with a name",

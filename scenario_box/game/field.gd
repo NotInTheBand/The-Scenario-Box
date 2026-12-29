@@ -116,6 +116,9 @@ const LOOK_NEEDS := {"core/game.gd": ["look_at_ground"]}
 const ATTACK_NEEDS := {"ai/field_order.gd": ["give_attack", "let_squad_go"], "ai/squad.gd": ["field_order", "team"]}
 ## For stopping somebody in the middle of a step.
 const HALT_NEEDS := {"units/soldier.gd": ["halt", "stop_aiming"]}
+## For a prisoner of the scenario, who has his hands up so that nobody shoots at him. Without it he only stands still.
+const CAPTIVE_NEEDS := {"units/soldier.gd": ["surrender_now", "release_captivity", "surrendered"]}
+const CAPTIVE := &"box_captive"         # the mark on such a man. Whoever gives up in the fight hasn't got it
 ## For the game's own signs above units, so that our names make way for them. Without it they may lie behind one.
 const MARK_NEEDS := {"ui/command.gd": ["_unit_marks"], "ui/unit_marks.gd": ["rects"]}
 ## For manning the guns that a scenario has built. Without them these stay empty, unless a player sends somebody.
@@ -767,6 +770,26 @@ func hold_still(units: Array, on: bool) -> void:
 				u.stop_aiming()
 
 
+## Prisoners from the start: hands up, and to the game nobody whom a guard has to fight. `on` false sets them free, with their weapon.
+func hold_captive(units: Array, on: bool) -> void:
+	if not _can(CAPTIVE_NEEDS):
+		return
+	for u in there(units):
+		if not is_man(u) or u.dead:
+			continue
+		if on and not u.downed and not is_instance_valid(u.carrier) and not (u.surrendered and not u.has_meta(CAPTIVE)):
+			u.set_meta(CAPTIVE, true)
+			u.surrender_now()
+		elif not on and u.has_meta(CAPTIVE):
+			u.remove_meta(CAPTIVE)
+			u.release_captivity(true)
+
+
+## Whether this man has given up in the fight, so that he is lost to his group. A prisoner of the scenario isn't.
+static func gave_up(u) -> bool:
+	return u.surrendered and not u.has_meta(CAPTIVE)
+
+
 ## Units that still exist, dead or not.
 static func there(units: Array) -> Array:
 	return units.filter(func(u): return is_instance_valid(u) and not u.is_queued_for_deletion())
@@ -776,14 +799,14 @@ static func there(units: Array) -> Array:
 static func able(units: Array) -> Array:
 	var out := []
 	for u in units:
-		if is_instance_valid(u) and not u.is_queued_for_deletion() and not u.dead and not (is_man(u) and (u.downed or u.surrendered)):
+		if is_instance_valid(u) and not u.is_queued_for_deletion() and not u.dead and not (is_man(u) and (u.downed or gave_up(u))):
 			out.append(u)
 	return out
 
 
 ## Whether this man lies wounded and could still be helped up.
 static func may_get_up(u) -> bool:
-	return is_instance_valid(u) and not u.is_queued_for_deletion() and is_man(u) and u.downed and not u.dead and not u.surrendered
+	return is_instance_valid(u) and not u.is_queued_for_deletion() and is_man(u) and u.downed and not u.dead and not gave_up(u)
 
 
 static func is_man(u) -> bool:

@@ -4403,6 +4403,8 @@
   "map.menu.go_round": "Dann zurück zum ersten Ort, immer im Kreis",
   "map.order.round_now": "{who} geht jetzt immer im Kreis, solange das Gefecht dauert.",
   "map.order.goes_round": "{who} geht immer im Kreis, deshalb kann nichts danach kommen. Schalte das rechts aus.",
+  "map.group.prisoner": "Gefangene, mit erhobenen Händen",
+  "map.group.prisoner_tip": "Niemand schießt auf sie, und Wachen neben ihnen gehen weiter. Sobald ein Auslöser sie jemand anderem unterstellt, nehmen sie ihre Waffen wieder auf",
   "map.group.round": "Immer im Kreis",
   "map.group.round_tip": "Vom letzten Ort zurück zum ersten, solange das Gefecht dauert",
   "map.here.person": "Eine Person mit Namen",

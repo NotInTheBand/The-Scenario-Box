@@ -529,6 +529,11 @@ static func _is_saved(entry: Dictionary) -> bool:
 	return entry.get("saved") is Dictionary and not entry.saved.get("changed", false)
 
 
+# Whether going on with it is what the player most likely wants. After a victory it is the mission from its start.
+static func _goes_on_first(entry: Dictionary) -> bool:
+	return _is_saved(entry) and not entry.saved.get("before_win", false)
+
+
 static func _progress(entry: Dictionary) -> Dictionary:
 	var progress = entry.get("progress")
 	return progress if progress is Dictionary else {}
@@ -712,10 +717,10 @@ func _sheet(entry: Dictionary) -> Control:
 		saved.add_child(about_it)
 		_add_saved(about_it, entry)
 		if _is_saved(entry):
-			var on: Button = look.button(look.say("page.continue", {time = look.clock(entry.saved.time)}), true)
+			var on: Button = look.button(look.say("page.continue", {time = look.clock(entry.saved.time)}), _goes_on_first(entry))
 			on.disabled = stopped
 			on.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			on.pressed.connect(_play)
+			on.pressed.connect(_play.bind(false, false, true))
 			saved.add_child(on)
 	if entry.get("added") is Dictionary:
 		var own: HBoxContainer = look.row(12)
@@ -729,7 +734,7 @@ func _sheet(entry: Dictionary) -> Control:
 
 	if not (entry.get("lacks", []) as Array).is_empty() and not _is_small() and (look.big < 1.3 or notice.is_empty() and before_all == null):
 		under.add_child(tips.line("needs"))
-	if not stopped and not entry.has("checking") and not _is_saved(entry) and not (entry.get("brings", []) as Array).is_empty():
+	if not stopped and not entry.has("checking") and not _goes_on_first(entry) and not (entry.get("brings", []) as Array).is_empty():
 		_add_brings(under, entry)
 	var foot: HBoxContainer = look.row(20)
 	under.add_child(foot)
@@ -748,7 +753,7 @@ func _sheet(entry: Dictionary) -> Control:
 	foot.add_child(about_mods)
 	var won: bool = _progress(entry).get("won", false)
 	var checks: bool = entry.has("checking")
-	var go: Button = look.button(look.say(("page.check" if entry.checking == "stopped" else "page.check_not") if checks else "page.from_start" if _is_saved(entry) else ("page.alone_play" if entry.has("ai_leads") else "page.alone") if _needs_others(entry) else "page.go_on" if entry.has("campaign") and won else "page.again" if won else "page.play"), entry.checking == "stopped" if checks else not _is_saved(entry) and not _needs_others(entry))
+	var go: Button = look.button(look.say(("page.check" if entry.checking == "stopped" else "page.check_not") if checks else "page.from_start" if _goes_on_first(entry) else ("page.alone_play" if entry.has("ai_leads") else "page.alone") if _needs_others(entry) else "page.go_on" if entry.has("campaign") and won else "page.again" if won else "page.play"), entry.checking == "stopped" if checks else not _goes_on_first(entry) and not _needs_others(entry))
 	go.custom_minimum_size.x = 170
 	go.disabled = not checks and stopped
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1022,13 +1027,13 @@ func picks(pack: String, scenario: String) -> Dictionary:
 
 
 # On with the saved battle if there is one, unless it is to be from the start. Enter and a double click do what the main button does.
-func _play(from_start := false, alone := false) -> void:
+func _play(from_start := false, alone := false, from_save := false) -> void:
 	if _chosen < 0:
 		return
 	var entry: Dictionary = entries[_chosen]
 	if blocked == "" and (entry.get("problems", []) as Array).is_empty():
 		entry.erase("stopped")
-		if _is_saved(entry) and not from_start:
+		if from_save or _goes_on_first(entry) and not from_start:
 			go_on.emit(entry.pack, entry.scenario)
 		elif _needs_others(entry) and not alone:
 			together.emit()

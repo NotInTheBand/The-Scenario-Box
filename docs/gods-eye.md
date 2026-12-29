@@ -279,6 +279,8 @@ Nothing that a guest sends leads to `act`. They can say `here`, answer a questio
 - Whatever comes in was made by another computer. `one` in `pieces.gd` lets through only fields it knows, in their shape. A new field of the picture needs its line in `FIELDS`, or it doesn't cross.
 - So far only units and orders. Triggers need the mission itself, which this window has only as it was at the start (`HERE_NOW`).
 
+For a role without soldiers, `open_by_itself()` is called once the briefing is over. It asks again for 20 s while somebody still loads, begins above the first group that players lead, and a key press goes first. Leaving it says `watch` in `closed`, and the panel tells how to come back up.
+
 ## A normal skirmish with others
 
 This is the one part of the Box that works in the game's own matches. Alone it just works, over any skirmish with two sides (`battle.adopt()`). Not in the saved war, in replays, in the tutorial, with three sides or in quick matches.

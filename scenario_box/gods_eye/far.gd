@@ -10,6 +10,8 @@ signal log_line(text: String)
 signal showed(on: bool)
 
 const FROM_VIEW := ["pointed", "clicked", "boxed", "dragged"]
+const TRIES_FOR := 20.0
+const TRY_EVERY := 1.0
 const FOR_VIEW := ["hold", "drop", "go", "keys", "hands", "glance", "spots"]
 const PICTURE_EVERY := 0.25
 const LOOK_EVERY := 0.25                  # who of the window's own game is in which group
@@ -64,6 +66,11 @@ var _again := {}                          # {"what", "step", "until"}: the step 
 var _said_waiting := {}
 var _clock := 0.0
 var _comes_anew := false                  # the line is back, and the board not yet
+var _looks := false                       # the battle let us in, and we haven't said that we are out
+var _by_itself := -1.0                    # until when it tries to open without a key. -1: it doesn't
+var _next_try := 0.0
+var _watches := false                     # left by themselves, and there is no team to go back to
+var _was_in := false                      # in this match
 var _ends := -1.0                         # we may not look any more, and close then
 
 
@@ -106,6 +113,7 @@ func _ready() -> void:
 func begin(scenario: Dictionary) -> void:
 	end()
 	_scenario = scenario
+	_was_in = false
 
 
 func end(why := "") -> void:
@@ -136,8 +144,25 @@ func is_near() -> bool:
 	return _open or not _scenario.is_empty() and field.is_open()
 
 
+## For somebody who leads no soldiers and has nothing else to do in this battle: call it once the briefing is over. What keeps it
+## from opening right away (somebody still loads, a mouse button is held) is only said if it goes on. A key press goes first.
+func open_by_itself() -> void:
+	if _open or not is_near():
+		return
+	_by_itself = _clock + TRIES_FOR
+	_next_try = _clock + TRY_EVERY
+	set_process(true)
+	open()
+
+
+# True if it will try again, so that nothing has to be said yet.
+func _tries_again() -> bool:
+	return _by_itself > _clock and field.is_open()
+
+
 ## The key was pressed. With Shift it opens the map in its own window, or closes it.
 func toggle(with_window := false) -> void:
+	_by_itself = -1.0
 	if with_window and _open:
 		return _set_window(not _window)
 	if _inside:
@@ -164,8 +189,12 @@ func _may_come_in(answer: Dictionary) -> void:
 		return
 	if answer.get("ok") != true:
 		_opens = ""
-		told.emit({"m": "refused", "why": _why_of(answer)})
+		if not (answer.get("code") in ["busy", "lost"] and _tries_again()):
+			_by_itself = -1.0
+			set_process(false)
+			told.emit({"m": "refused", "why": _why_of(answer)})
 		return
+	_looks = true
 	_parts = {}
 	_mine = {"on": true, "why": "", "may": [], "alone": false, "undo": {}, "redo": {}}
 	way.want("eye", true)
@@ -192,12 +221,28 @@ func _come_in() -> void:
 		var why := _view_in()
 		if why != "":
 			_open = false
+			var again := _tries_again()
 			_stop_looking()
-			told.emit({"m": "refused", "why": why})
+			if again:
+				set_process(true)
+			else:
+				told.emit({"m": "refused", "why": why})
 			return
+	_by_itself = -1.0
 	showed.emit(true)
 	told.emit({"m": "opened", "inside": _inside, "window": _window})
 	_tell_picture(true)
+	if _inside and not _was_in and own_side.call() == "":
+		_go_to_the_players()
+	_was_in = true
+
+
+# Without a team there is no place where they come from. So it begins above the first group that a player leads.
+func _go_to_the_players() -> void:
+	for n in _picture.groups:
+		var g: Dictionary = _picture.groups[n]
+		if g.get("owner") == "player" and g.get("men", 0) + g.get("vehicles", 0) > 0:
+			return _tell_view({"m": "go", "who": n})
 
 
 func _view_in() -> String:
@@ -221,7 +266,10 @@ func _go_in() -> void:
 ## Back to leading the team. With the map in its own window the mode stays on, unless `all`.
 func leave(all := false) -> void:
 	if all or not _window or not _inside:
-		return close()
+		_watches = own_side.call() == ""
+		close()
+		_watches = false
+		return
 	_go_out()
 	told.emit({"m": "inside", "on": false})
 
@@ -235,9 +283,12 @@ func _go_out() -> void:
 ## Nothing here waits for a frame or for the battle.
 func close(why := "") -> void:
 	if not _open:
-		if is_processing():
-			_opens = ""
+		_opens = ""
+		_by_itself = -1.0
+		if _looks:
 			_stop_looking()
+		else:
+			set_process(false)
 		return
 	_open = false
 	if _inside:
@@ -249,11 +300,12 @@ func close(why := "") -> void:
 	_again = {}
 	_stop_looking()
 	showed.emit(false)
-	told.emit({"m": "closed", "why": why})
+	told.emit({"m": "closed", "why": why, "watch": _watches})
 
 
 func _stop_looking() -> void:
 	set_process(false)
+	_looks = false
 	way.want("eye", false)
 	way.want("eye.mine", false)
 	if way.state().open:
@@ -488,6 +540,9 @@ func _process(seconds: float) -> void:
 	if not field.is_open():
 		return end()
 	if not _open:
+		if _opens == "" and not _looks and _by_itself >= 0.0 and _clock >= _next_try:
+			_next_try = _clock + TRY_EVERY
+			open()
 		return
 	_look_what_is_done()
 	if not _open:

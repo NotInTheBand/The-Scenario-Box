@@ -4056,6 +4056,7 @@
   "eye.waits.slow": "The connection is slow. Still on the way: {count}",
   "eye.waits.broken": "No connection to the battle. It is trying again ...",
   "eye.waits.behind": "Still catching up ...",
+  "eye.watch.line": "You're just watching. {key} brings you back up.",
   "eye.tidy.no": "Keep them",
   "eye.card": "The players read: {text}",
   "eye.first.title": "New here? Four things to try",

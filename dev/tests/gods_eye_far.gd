@@ -97,6 +97,7 @@ class Fake extends RefCounted:
 	var on := true
 	var last := 0
 	var busy := 0
+	var busy_in := 0
 	var steps := []
 	var picture := {}
 	var ids := {}
@@ -106,6 +107,9 @@ class Fake extends RefCounted:
 	func hear(what: String, with: Dictionary) -> Dictionary:
 		if not on: return {"ok": false, "code": "not_yours", "why": "Anna has the mode now."}
 		match what:
+			"eye.in" when busy_in > 0:
+				busy_in -= 1
+				return {"ok": false, "code": "busy", "why": "Still loading."}
 			"eye.in": return {"ok": true, "rights": rights()}
 			"eye.out": return {"ok": true}
 			"eye.fits": return {"ok": with.at[0] < 40.0, "code": "no", "why": "There is no room here.", "note": ""}
@@ -298,7 +302,8 @@ func _a_match() -> void:
 
 	far.toggle()
 	check("no battle, no view", way.asked.is_empty())
-	far.begin({"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "unit_types": {"guard": {"says": "Guard", "men": 6}}})
+	var here := {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "unit_types": {"guard": {"says": "Guard", "men": 6}}}
+	far.begin(here)
 	battle.on = false
 	far.toggle()
 	go(0.5)
@@ -436,6 +441,45 @@ func _a_match() -> void:
 	check("pressed twice opens it once", far.is_open() and said.filter(func(m): return m.m == "opened").size() == 1)
 	far.end("The battle is over.")
 	check("the battle ends", last("closed").why == "The battle is over.")
+
+	# Somebody without soldiers: it opens by itself
+	far.own_side = func() -> String: return ""
+	far.begin(here)
+	said.clear()
+	far.view._went = {"who": null, "when": 0}
+	battle.busy_in = 2
+	far.open_by_itself()
+	go(0.6)
+	check("while somebody loads it waits without a word", not far.is_open() and last("refused").is_empty())
+	go(3.0)
+	check("then it opens, above the players' first group", far.is_inside() and last("opened").inside and far.view._went.who == "alpha")
+	panel.say_on({"m": "close"})
+	check("Escape leaves just watching, and it says how to come back", last("closed").watch and panel._why != null)
+	go(3.0)
+	check("it doesn't come back by itself", not far.is_open())
+	far.toggle()
+	far.view._went = {"who": null, "when": 0}
+	go(0.6)
+	check("the key brings it back, where it was", far.is_inside() and far.view._went.who == null)
+	far.end("The battle is over.")
+	check("the end isn't watching", not last("closed").watch)
+	far.begin(here)
+	said.clear()
+	battle.busy_in = 100
+	far.open_by_itself()
+	go(1.0)
+	far.toggle()
+	far.toggle()
+	go(3.0)
+	check("a key press goes first", last("refused").why == "Still loading.")
+	battle.busy_in = 0
+	battle.on = false
+	said.clear()
+	far.open_by_itself()
+	go(3.0)
+	check("a no is said once", said.filter(func(m): return m.m == "refused").size() == 1 and not far.is_processing())
+	battle.on = true
+	far.end()
 	await process_frame
 	far.let_go()
 	DirAccess.remove_absolute(settings.file)

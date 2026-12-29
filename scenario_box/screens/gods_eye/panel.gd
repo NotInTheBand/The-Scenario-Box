@@ -73,6 +73,8 @@ func show_message(message: Dictionary) -> void:
 		"closed", "refused":
 			if message.m == "closed":
 				_close()
+				if message.get("watch", false):
+					_say_line(look.say("eye.watch.line", {"key": _mode.key.call()}), look.ACCENT)
 			if str(message.get("why", "")) != "":
 				_say_line(str(message.why), look.WARN)
 		"hint":

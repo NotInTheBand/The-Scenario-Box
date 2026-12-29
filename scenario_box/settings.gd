@@ -34,6 +34,7 @@ const KNOWN := {
 	"eye_window": {"first": [], "numbers": 5},                         # where its second window was: x, y, width, height, and 1 if it was maximized
 	"together": {"first": true},                                      # playing together. Off: nothing of ours touches the game's lobby
 	"eye_fewer": {"first": false},                                     # from above, men far away are animated less often
+	"two_programs": {"first": false},                                  # a scenario played alone has its battle in a second program (docs/second-program.md)
 	"eye_key": {"first": "auto", "of": ["auto", "F5", "F7", "F10", "Insert", "Home"]},     # into Gods Eye View and out of it. "auto": one that no other mod has
 }
 

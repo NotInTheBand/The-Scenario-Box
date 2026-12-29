@@ -533,7 +533,6 @@ func _show_room() -> void:
 	left.add_child(look.rule())
 	left.add_child(look.gap(10))
 	var lines: VBoxContainer = look.column(3)
-	lines.custom_minimum_size.y = (look.px(15) + 7) * LINES
 	lines.alignment = BoxContainer.ALIGNMENT_END
 	left.add_child(lines)
 	_box("lines", lines)
@@ -581,7 +580,7 @@ func _fill_room() -> void:
 	if not guests.is_empty() and not v.running:
 		counts.append(look.say("together.all_ready") if late.is_empty() else look.say("together.waits_you") if late.any(func(p): return p.me) else look.say("together.waits_one" if late.size() == 1 else "together.waits_more", {"name": late[0].name, "count": late.size() - 1}))
 	_parts.corner[0].text = "   ·   ".join(counts)
-	_put("people", [v.people, v.seats, v.running, v.may_pick, v.role, v.eye.on.is_empty(), roles.chosen], func(box: Control) -> void: _people(box, v))
+	_put("people", [v.people, v.seats, v.running, v.get("begun", false), v.may_pick, v.role, v.eye.on.is_empty(), v.eye.get("who", []), roles.chosen], func(box: Control) -> void: _people(box, v))
 	_put("briefing", v.get("can_brief", false), func(box: Control) -> void:
 		if v.get("can_brief", false):
 			var read: Button = look.button(look.say("together.briefing"))
@@ -589,18 +588,20 @@ func _fill_room() -> void:
 			read.pressed.connect(func() -> void: said.emit({"m": "read_briefing", "seat": roles.shown(_view).get("seat", "")}))
 			box.add_child(read))
 	_put("lines", v.lines, func(box: Control) -> void:
+		# Only as high as what was said, so that a small window with large text has more room for the roles.
+		box.custom_minimum_size.y = (look.px(15) + 7) * mini(v.lines.size(), LINES)
 		for l in v.lines.slice(-LINES):
 			var line: Label = look.label("%s:  %s" % [l[0], l[1]], 15, look.SOFT)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			box.add_child(line))
-	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, v.eye, v.ready, v.get("saved", {}), roles.state()], func(box: Control) -> void: _side_of_room(box, v))
+	_put("side", [v.about, v.question, v.advice, v.mods, v.door, v.can_media, v.role, v.seats, v.given, v.by_host, v.may_pick, v.running, v.levels, v.level, v.eye, v.ready, v.get("saved", {}), v.get("travels", false), roles.state()], func(box: Control) -> void: _side_of_room(box, v))
 	var asked: Dictionary = {} if v.door else v.question
 	_put("answers", asked, func(box: Control) -> void: _answers(box, asked))
 	# A new question may not hide above what was being read: whoever agrees has to have seen it.
 	var asks: bool = v.role == "guest" and not v.eye.on.is_empty() and (v.eye.mine == "" or v.eye.holds)
-	if asks and _eye_seen != [v.eye.on, v.eye.plays]:
+	if asks and _eye_seen != [v.eye.on, v.eye.plays, v.eye.get("who", [])]:
 		(func() -> void: _parts.side[0].get_parent().scroll_vertical = 0).call_deferred()
-	_eye_seen = [v.eye.on, v.eye.plays] if asks else []
+	_eye_seen = [v.eye.on, v.eye.plays, v.eye.get("who", [])] if asks else []
 	# Without the scenario nobody can play along, so getting it comes first.
 	var fetches: bool = str(v.question.get("state", "")) in ["offered", "no", "lost", "missing", "refused", "checking"]
 	_put("go", [v.role, v.ready, v.running, v.state, v.can_go_in, v.eye, v.door, fetches, late.is_empty()], func(box: Control) -> void:
@@ -631,7 +632,7 @@ func _fill_room() -> void:
 			box.add_child(back)
 		else:
 			# Both answers stand side by side, and neither of them can be scrolled away.
-			if not v.eye.on.is_empty() and not v.ready:
+			if not v.eye.on.is_empty() and not v.ready and not eye.is_all_mine(v):
 				var without: Button = look.button(look.say("together.eye.ready_without"))
 				_name(without, "ready_without")
 				without.disabled = v.door
@@ -649,7 +650,11 @@ func _people(box: Control, v: Dictionary) -> void:
 	box.add_theme_constant_override("separation", 4)
 	var seated := {}
 	var side := ""
-	for s in v.seats:
+	var above: Array = v.seats.filter(func(s): return s.get("above", false))
+	if not above.is_empty():
+		box.add_child(look.gap(8))
+		box.add_child(look.group(look.say("together.above")))
+	for s in above + v.seats.filter(func(s): return not s.get("above", false)):
 		if s.side != side:
 			side = s.side
 			box.add_child(look.gap(8))
@@ -715,8 +720,8 @@ func _fill_role() -> void:
 	var s: Dictionary = roles.named(v, _role)
 	_parts.title[0].text = look.plain(s.name)
 	_put("others", [v.seats, _role], func(box: Control) -> void: roles.page_left(box, v, s))
-	_put("role", [s, v.may_pick, v.running, roles.state()], func(box: Control) -> void: roles.page(box, v, s))
-	_put("go", [s, v.may_pick, v.running, roles.state()], func(box: Control) -> void: roles.page_foot(box, v, s))
+	_put("role", [s, v.may_pick, v.running, v.get("begun", false), roles.state()], func(box: Control) -> void: roles.page(box, v, s))
+	_put("go", [s, v.may_pick, v.running, v.get("begun", false), roles.state()], func(box: Control) -> void: roles.page_foot(box, v, s))
 
 
 func _to_lobby() -> void:
@@ -768,7 +773,7 @@ func _fill_person() -> void:
 	if who.is_empty() or _view.running or _view.role != "host":
 		close_person()
 		return
-	_put("person", [who, _view.seats, _view.can_remove, _removing], func(box: Control) -> void: roles.change(box, _view, who, _removing == _person))
+	_put("person", [who, _view.seats, _view.can_remove, _removing, _view.eye], func(box: Control) -> void: roles.change(box, _view, who, _removing == _person))
 	# As high as it needs, as long as that fits into the window.
 	var scroll: ScrollContainer = _parts.person[0].get_parent()
 	var need: Vector2 = _parts.person[0].get_combined_minimum_size()
@@ -820,7 +825,11 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 	if v.door:
 		_say_with(box, "together.door", look.WARN, [["together.game_page", {"m": "game_page"}, true]])
 		return
-	if v.role == "guest":
+	if v.get("travels", false) and not v.running:
+		box.add_child(look.paragraph(look.say("together.travels", {"title": v.title}), 5, 16, look.ACCENT))
+		box.add_child(look.gap(14))
+	var later: bool = v.role == "guest" and v.question.is_empty() and eye.comes_after_role(v, roles.shown(v))
+	if v.role == "guest" and not later:
 		eye.guest(box, v)
 	if not v.get("saved", {}).is_empty() and not v.running:
 		roles.saved(box, v)
@@ -837,6 +846,9 @@ func _side_of_room(box: Control, v: Dictionary) -> void:
 			box.add_child(look.paragraph(v.about, 6, 16, look.SOFT))
 		else:
 			roles.brief(box, v, s)
+			if later:
+				box.add_child(look.gap(18))
+				eye.guest(box, v)
 			if v.about != "":
 				box.add_child(look.gap(18))
 				box.add_child(look.heading(look.say("together.scenario"), look.FAINT))

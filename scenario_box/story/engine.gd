@@ -131,7 +131,8 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 	_sort_by_side()
 	_led = _part("sides").keys().filter(func(n): return s.sides[n].get("led_by") == "players")
 	if _led.is_empty() and not _part("seats").is_empty():
-		_led = [s.seats.values()[0].side]          # nobody leads: a battle to watch
+		# Nobody leads: a battle to watch. Whoever only leads from above is on no side, so then it counts for the first one.
+		_led = (s.seats.values().map(func(seat): return seat.side) + _part("sides").keys()).filter(func(n): return n != "").slice(0, 1)
 	_players = _led[0] if not _led.is_empty() else ""
 	_m = {"t": 0.0, "begun": false, "last": 0.0, "lap": 0.0, "next": 0, "goals_at": 0.0, "stage": "", "values": {}, "remember": {}, "events": {}, "groups": {}, "goals": {},
 		"seats": {}, "runs": [], "run": 0, "id": 0, "orders": {}, "queue": [], "speaking": null, "ask": null, "said": {}, "marks": [], "number": 0,
@@ -167,7 +168,8 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 		_m.seats[n] = seats.get(n, "empty")
 	_m["host"] = start.get("host")
 	if not _m.seats.values().has("player") and not _m.seats.is_empty():
-		_m.seats[_m.seats.keys()[0]] = "player"
+		var on_a_side: Array = _m.seats.keys().filter(func(n): return s.seats[n].side != "")
+		_m.seats[(on_a_side + _m.seats.keys())[0]] = "player"
 	_never_sleep = start.get("never_sleep", false)
 	_lay_to_sleep()
 	_watch()
@@ -510,8 +512,10 @@ func _take(message: Dictionary) -> void:
 					_tell_of_seat(message.seat)
 				_wake("seats")
 				_note("", "", "The seat \"%s\" is now %s." % [message.seat, "taken" if message.state == "player" else "empty"])
+				# Those of the whole side change hands, too, if only somebody without a side was there, or is left.
+				var above: bool = s.seats.values().any(func(x): return x.side == "")
 				for g in _m.groups:
-					if _seat_of_group(g) != "" and _m.groups[g].owner == "player" and _m.groups[g]["is"] == "here":
+					if (_seat_of_group(g) != "" or above) and _m.groups[g].owner == "player" and _m.groups[g]["is"] == "here":
 						_give_to_player(g)
 				# Whoever left can't answer any more, so nobody waits for them.
 				if _m.ask != null and not _m.ask.votes.is_empty():
@@ -529,7 +533,7 @@ func _take(message: Dictionary) -> void:
 			_call(message)
 		"skip":
 			var now = _m.speaking
-			if now != null and message.get("talk") == now.talk and int(message.get("line", 0)) == now.line and _m.seats.values().count("player") <= 1:
+			if now != null and message.get("talk") == now.talk and int(message.get("line", 0)) == now.line and _m.seats.keys().filter(func(n): return _m.seats[n] == "player" and s.seats[n].side != "").size() <= 1:
 				now.until = _m.t
 				now["cut"] = true
 		_:
@@ -680,7 +684,7 @@ func _give_to_player(n: String) -> void:
 		_note("", "", "Nobody has the seat \"%s\", so \"%s\" is left out." % [_seat_of_group(n), n])
 		_remove(n)
 		return
-	if seat == "" and _seat_of_group(n) == "" and _players_may(n):
+	if seat == "" and _seat_of_group(n) == "" and _players_may(n) and not _only_from_above():
 		_own(n, "player")                  # nobody's in particular, so everybody's on this side
 	elif seat == "":
 		_own(n, "ai")
@@ -785,8 +789,8 @@ func _seat_names(who: String, other := "") -> Dictionary:
 # Somebody left in the middle, or came back: the others on that side hear who leads those men now.
 func _tell_of_seat(seat: String) -> void:
 	var side: String = s.seats[seat].side
-	if _m.end != null or _m.t < COMING or _playing(side) == 0 or _side_is_out(side):
-		return                             # at the start everybody comes in one after the other
+	if _m.end != null or _m.t < COMING or _playing(side) == 0 or _side_is_out(side) or side == "":
+		return                             # at the start everybody comes in one after the other. Without a side nobody's men change hands
 	var who: String = s.seats[seat].get("name", seat)
 	var message := {"m": "card", "text": "%s has left the battle" % "{_who}", "sub": "The AI leads their men now.", "names": _seat_names(seat), "seconds": 6.0 * _pace(), "to": side}
 	if _m.seats[seat] == "player":
@@ -2872,6 +2876,11 @@ func _stop_or_go_on(post: Dictionary, leads: Array) -> void:
 
 # --- Values
 
+## What a value of the mission is now, null if there is none of this name.
+func value(n: String):
+	return _value(n)
+
+
 func _value(n: String):
 	return _m["values"][n] if _m["values"].has(n) else _m.remember.get(n)
 
@@ -3368,9 +3377,15 @@ func _told_result(result: String, side: String) -> String:
 	return "nobody has won" if side == "" else "%s has %s" % [side, result]
 
 
+# Whether nobody is there but players without a side. They have no men to lose and can bring in new ones, so the battle goes on.
+func _only_from_above() -> bool:
+	var there: Array = _m.seats.keys().filter(func(n): return _m.seats[n] == "player")
+	return not there.is_empty() and there.all(func(n): return s.get("seats", {}).get(n, {}).get("side", "none") == "")
+
+
 ## Whoever has nobody left to lead has lost. If that is true of all sides, nobody wins.
 func _wiped_out() -> void:
-	if _m.end != null or s.get("wiped_out", "lost") != "lost" or _m.verdict != null:
+	if _m.end != null or s.get("wiped_out", "lost") != "lost" or _m.verdict != null or _only_from_above():
 		return
 	var over := _still_in().filter(_is_wiped_out)
 	var left := _still_in().filter(func(side): return not side in over)
@@ -3459,6 +3474,11 @@ func _what_can_happen() -> Dictionary:
 	_walked.clear()
 	for n in _m.falling:
 		can["add " + n] = true
+	# What Gods Eye View pays with, if it has limits (docs/gods-eye.md). It goes down and comes back without any step that says so.
+	for one in [s] + _part("seats").values():
+		if one.get("gods_eye") is Dictionary:
+			for n in one.gods_eye.get("resources", {}):
+				can["add " + n] = true
 	for run in _m.runs:
 		_add_steps(can, _events_[run.event].do, {}, true)
 	var before := -1
@@ -3972,7 +3992,10 @@ func _ask(now: Dictionary) -> void:
 
 
 func _asked_seats(asked: String) -> Array:
-	return _m.seats.keys().filter(func(n): return _m.seats[n] == "player" and (asked in [n, s.seats[n].side, "everyone"]))
+	var there: Array = _m.seats.keys().filter(func(n): return _m.seats[n] == "player" and (asked in [n, s.seats[n].side, "everyone"]))
+	# Whoever only leads from above doesn't decide for those who play, unless they are asked by name or nobody else is there.
+	var on_a_side := there.filter(func(n): return s.seats[n].side != "")
+	return there if asked != "everyone" or on_a_side.is_empty() else on_a_side
 
 
 func _answer(message: Dictionary) -> void:

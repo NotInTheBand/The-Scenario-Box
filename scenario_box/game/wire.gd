@@ -4,12 +4,17 @@ extends RefCounted
 ## kind and leaves out what nobody has asked for, so nothing changes for anybody else.
 ## Only while a match of ours runs. `close` puts everything back.
 
-const KIND := 101                    # the game's own kinds end far below it. From 128 on a number means something else
+const KIND := 101                    # for mods. The game's own kinds end far below it. From 128 on a number means something else
+const WAY := 102                     # between windows and battle (online/way_battle.gd)
 const HOST := 1                      # the host's number in every match
 const NEEDS := {"core/net.gd": ["session", "handlers", "send", "clients", "is_host", "is_client", "stage"], "core/net_game.gd": ["id_of", "obj"], "vehicles/vehicle.gd": []}
 
+const LINK := {"core/net_link_room.gd": ["on", "rate", "_book"]}      # not in NEEDS: without it only `waits` can't tell
+
+var kind := KIND                     # each user of this file has another one
 var field                            # field.gd, for the game's scripts
 var _heard: Callable                 # (peer, bytes)
+var _link = null                     # what counts it, or false
 var _on: Object                      # the session that has our function
 
 
@@ -32,11 +37,11 @@ func open(heard: Callable) -> String:
 	var s = net.session
 	if not is_instance_valid(s) or not (net.is_host() or net.is_client()):
 		return "There is no match."
-	if KIND in net.get_script_constant_map().Msg.values() or s.handlers.has(KIND):
+	if kind in net.get_script_constant_map().Msg.values() or s.handlers.has(kind):
 		return "Something else uses our kind of message."
 	_heard = heard
 	_on = s
-	s.handlers[KIND] = _came
+	s.handlers[kind] = _came
 	return ""
 
 
@@ -45,8 +50,8 @@ func is_open() -> bool:
 
 
 func close() -> void:
-	if is_instance_valid(_on) and _on.handlers.get(KIND) == _came:
-		_on.handlers.erase(KIND)
+	if is_instance_valid(_on) and _on.handlers.get(kind) == _came:
+		_on.handlers.erase(kind)
 	_on = null
 	_heard = Callable()
 
@@ -71,9 +76,25 @@ func send(peer: int, bytes: PackedByteArray, sure: bool) -> void:
 	if not is_open():
 		return
 	var b := StreamPeerBuffer.new()
-	b.put_u8(KIND)
+	b.put_u8(kind)
 	b.put_data(bytes)
 	_on.send(b, peer, not sure)
+
+
+## How many seconds of data wait for this player on the host, by the game's own count. It is only read here. Less than 0: it can't be
+## told, as in older versions of the game, without Steam, or before anything was sent. It knows what the game allows itself for each
+## player, not how quick the host's home line is.
+func waits(peer: int) -> float:
+	if not is_open():
+		return -1.0
+	if _link == null:
+		_link = field.script("core/net_link_room.gd") if field.missing(LINK, {}, []).is_empty() else false
+	if not _link or not (_link.on is bool and _link.on) or not _link._book is Dictionary or not (_link.rate is int or _link.rate is float) or _link.rate <= 0:
+		return -1.0
+	var row = _link._book.get(peer)
+	if not row is Array or row.size() < 2 or not (row[0] is int or row[0] is float) or not (row[1] is int or row[1] is float):
+		return -1.0
+	return maxf(float(row[0]) / _link.rate - maxf(Time.get_ticks_msec() - row[1], 0.0) / 1000.0, 0.0)
 
 
 ## The number that a man or vehicle has on every computer of the match, 0 if it has none.

@@ -358,10 +358,50 @@ func test_the_host_apart() -> void:
 	way.ask(ID, "trade", {}, func(a): none.append(a))
 	way.fetch(func(p): none.append(p))
 	_go(STEP)
-	_check("the battle's half has no window to ask from", none.size() == 2 and none.has({}) and none.any(func(x): return x.get("code") == "over"))
+	_check("the battle's half has no window to ask from", none.is_empty())
 	var kept := _gather()
 	_go()
 	_check("three windows, three parts", kept.size() == 1 and kept[0].size() == 3)
+	way.end()
+	_check("and hears so at the end", none.size() == 1 and none[0].code == "over")
+
+
+# The mods get ready before the way begins (online/joining.gd), or after it.
+func test_the_way_comes_later() -> void:
+	_over()
+	for later in [true, false]:
+		_anew({"lead": {ID: {"page": 2.5}}}, true)
+		var w = S.way_window.new()
+		w.line_script = S.way_line
+		way.end()
+		way.battle = null
+		if not later:
+			way.battle_begins(battle)
+			w.begin(battle)
+			way.window_begins(w)
+		way.begin([ID], {"lead": {ID: {"page": 2.5}}})
+		_check("a board", way.put_board(ID, "purse", {"from": func(who): return {"mine": {"money": shop.purse.get(who.seat, 0)}}}))
+		way.want(ID, "purse")
+		var got := []
+		way.ask(ID, "trade", {"to": "medic", "thing": "rifle", "price": 50}, func(a): got.append(a))
+		way.fetch(func(p): got.append(p))
+		if later:
+			_go()
+			_check("nothing yet", got.is_empty() and way.board(ID, "purse").is_empty())
+			way.battle_begins(battle)
+			w.begin(battle)
+			way.window_begins(w)
+		sides.append([w, way, shop])
+		_go()
+		_check("then all of it (way later: %s): %s" % [later, got], got.size() == 2 and got.any(func(x): return x.get("ok") == true) and got.has({ID: {"page": 2.5}}) and way.board(ID, "purse").mine.money == 150)
+		got = _ask(sides[-1], "later")
+		_go()
+		way.window_ends("")
+		way.battle_ends()
+		_go()
+		_check("the way ends before the mods do", _is(got, "over") and way.window == null)
+		_over()
+	_anew()
 
 
 func test_boards() -> void:
@@ -380,7 +420,7 @@ func test_boards() -> void:
 	shop.purse.scout = 9
 	_go()
 	_check("no news of a board nobody wants", sides[2][2].seen.size() == seen)
-	_check("a board needs something to show", not way.put_board(ID, "empty", {}) and not way.put_board("other", "x", {"from": func(_w): return {}}) and not sides[1][1].put_board(ID, "x", {"from": func(_w): return {}}))
+	_check("a board needs something to show", not way.put_board(ID, "empty", {}) and not way.put_board("other", "x", {"from": func(_w): return {}}))
 	way.put_board(ID, "odd", {"from": func(_w): return 3})
 	sides[1][1].want(ID, "odd")
 	_go()

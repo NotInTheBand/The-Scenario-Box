@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": [
+    "en"
+  ],
+  "campaigns": [],
+  "scenarios": [
+    "somebody_up_there"
+  ],
+  "people": {
+    "arden": {
+      "name": "Sgt. Arden",
+      "picture": "media/arden.png",
+      "side": "west",
+      "soldier": true,
+      "if_dead": "reyes"
+    },
+    "corrin": {
+      "name": "Old Corrin",
+      "picture": "media/corrin.png",
+      "side": "west"
+    },
+    "reyes": {
+      "name": "Cpl. Reyes",
+      "picture": "media/reyes.png",
+      "side": "west",
+      "soldier": true
+    }
+  }
+}

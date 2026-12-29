@@ -99,7 +99,7 @@ It ends with "All tries passed." or names what failed, and the exit code says th
   - `anything` (Ctrl+K, and several groups changed at once)
   - `what_they_say` (a talk from the map and what each answer leads to)
   - `dry_run` (the triggers played on the map, and saved tests)
-  - `dry_calls` (what a player calls for in it)
+  - `dry_calls` (what a player calls for in it, and what somebody above with limits pays for)
   - `rest_of_the_format` (briefing, endings, questions, stages, names for several groups, areas that move, groups that ride, difficulty)
 - `made_up_land.gd` and `made_up_game.gd` stand in for the game: they answer the messages of [`docs/map.md`](../../docs/map.md) with a land of their own. The walk view is an empty grey middle here.
 - `--play --assistant=/some/folder` opens a new mission with the letterbox for an assistant in that folder ([`docs/assistant.md`](../../docs/assistant.md)). With `claude_helper/server.js` copied in there, `node server.js look` asks by hand.

@@ -28,7 +28,22 @@ class Arena extends Node3D:
 	var half := 500.0
 
 
+# What only a match has: a list and a line to write in, both beside the game, on layers as high as those of whole pages.
+class Beside extends CanvasLayer:
+	var _chip := Button.new()
+	var words := Label.new()
+	func _init(at: int) -> void:
+		layer = at
+		for n in [_chip, words]: add_child(n)
+
+
+class Match extends Node:
+	var _roster = null
+	var _chat = null
+
+
 class Game extends Node3D:
+	var net_game := Match.new()
 	var arena := Arena.new()
 	var camera := Camera3D.new()
 	var hud := Hears.new()
@@ -42,7 +57,7 @@ class Game extends Node3D:
 	var _zoom_to := 40.0
 	var _cam_yaw := 45.0
 	func _init() -> void:
-		for n in [arena, hud, command, _cam_pivot]: add_child(n)
+		for n in [arena, hud, command, _cam_pivot, net_game]: add_child(n)
 		_cam_pivot.add_child(camera)
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	func _apply_camera() -> void:
@@ -122,14 +137,27 @@ func _initialize() -> void:
 	_check("whoever leads the second side of a scenario still sees their own men in our colour", view._own_first() == ["east", "west"])
 	mode.own = ""
 	_check("and without a team the order of the scenario stays", view._own_first() == ["west", "east"])
+	view._picture = {"seats": {"god": {}, "first": {"side": "west", "here": false}, "second": {"side": "east"}}}
+	_check("or the side comes first that somebody here plays", view._own_first() == ["east", "west"])
+	view._picture = {}
 	view.said.connect(func(m): said.append(m))
 
+	var chat := Beside.new(60)
+	g.net_game._chat = chat
+	root.add_child(chat)
 	_check("it opens", view.open() == "" and view._eye.current)
 	_check("where the player looked", view._eye.aim().distance_to(Vector2(20, 10)) < 0.5)
 	_check("the game rests", not g.hud.visible and not g.command.visible and not g.is_processing_unhandled_input() and not g.hud.is_processing_unhandled_input() and g._noinput)
+	_check("the button of the chat is gone, but not what is written there", chat._chip.visibility_layer == 0 and chat._chip.visible and chat.visible and chat.offset == Vector2.ZERO and chat.words.visibility_layer == 1)
+	var teams := Beside.new(45)
+	teams.visible = false
+	g.net_game._roster = teams
+	root.add_child(teams)
 	view._eye.look(Vector2(20, 0), 0.0, 60.0)
 	await _frames(2)
 
+	teams.visible = true
+	_check("who is in which team stays away, also if the game makes and shows it only now", teams.offset.y > 10000.0)
 	_point(_on(Vector3(8, 0.9, 0)))
 	_check("a man under the pointer", _last("pointed").get("who") == "alpha")
 	_click(_on(Vector3(30, 0, 12)))
@@ -165,19 +193,25 @@ func _initialize() -> void:
 	view.close()
 	_check("everything is back at once", g.hud.visible and g.command.visible and g.is_processing_unhandled_input() and g.hud.is_processing_unhandled_input() and not g._noinput
 		and g._cam_pivot.position == Vector3(20, 0, 10))
+	_check("chat and teams, too", chat._chip.visibility_layer == 1 and chat._chip.mouse_behavior_recursive == Control.MOUSE_BEHAVIOR_INHERITED and teams.offset == Vector2.ZERO and teams.visible)
 	_check("only the picture is still on its way", view._leaving != null and view.get_child_count() == 1)
 	var click := InputEventMouseButton.new()
 	view._input(click)
 	_check("and a click cuts that short", g.camera.current and view.get_child_count() == 0)
 	view.open()
+	_check("a second time as well", chat._chip.visibility_layer == 0 and teams.offset.y > 10000.0)
+	teams.free()
+	view._process(0.02)
 	view.close()
 	view.let_go()
+	_check("one that the game has deleted meanwhile does no harm", chat._chip.visibility_layer == 1)
 	_check("so does taking the mod out", g.camera.current and view.get_child_count() == 0)
 	view.hands_off(true)
 	_check("in another window: no keys, but the picture stays", g._noinput and not g.is_processing_unhandled_input() and g.hud.visible)
 	view.hands_off(false)
 	_check("and back", not g._noinput and g.is_processing_unhandled_input())
 	print("All good." if bad == 0 else "%d failed." % bad)
+	chat.free()
 	g.free()
 	mode.battle.free()
 	mode.free()

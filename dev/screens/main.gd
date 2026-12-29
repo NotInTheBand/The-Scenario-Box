@@ -87,6 +87,7 @@ func _tries() -> void:
 	await _noises()
 	await _radio()
 	await _signs()
+	await _role_from_above()
 	if not options.has("text"):
 		await _options()
 	await _hostile()
@@ -1634,6 +1635,66 @@ func _end_with_others(data: Dictionary) -> void:
 		screens.end_scenario()
 
 
+# Somebody who leads only from above, on no side: picked on the page, and a closing screen that is neither won nor lost.
+func _role_from_above() -> void:
+	var list := _entries()
+	list[1].alone_as = [{seat = "first", name = "Commander"}, {seat = "god", name = "Game master"}]
+	screens.show_page(list)
+	await _wait(0.1)
+	screens._page.choose(1)
+	await _wait(0.1)
+	var chip: Button = screens._page.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.get_meta("id", "") == "alone_as")[0]
+	_check("the page says as whom one plays", "COMMANDER" in chip.text)
+	chip.pressed.emit()
+	await _shot("20-page-as-whom")
+	_check("and another can be picked: %s" % chip.text, "GAME MASTER" in chip.text)
+	said.clear()
+	screens._page.play.emit(list[1].pack, list[1].scenario)
+	_check("then the battle begins as them", said.size() == 1 and said[0].get("seat") == "god")
+	screens.close_page()
+	var data := {title = "The Crossing", sides = {west = {led_by = "players", name = "The Watch"}, east = {led_by = "players"}}, seats = {first = {side = "west", name = "One"}, god = {side = "", name = "Game master", gods_eye = "yes"}},
+		goals = {take = {side = "west", text = "Take the bridge"}, keep = {side = "east", text = "Keep the bridge"}}}
+	for x in [[{west = "won", east = "lost"}, "The Watch"], [{}, screens.look.say("end.players_won")]]:
+		screens.begin_scenario({data = data, people = {}, seat = "god", alone = true})
+		screens.show({m = "end", t = 412, result = "won", ending = "won", seconds = 412, goals = {take = "done", keep = "failed"}, results = x[0]})
+		await _wait(2.6)
+		_check("from above it is only over", screens._ending.ending.result == "over" and _reads(words["end.over_for_all"]) and x[1] in screens._ending.ending.why)
+		await _shot("20-end-only-from-above-%d" % x[0].size())
+		screens.end_scenario()
+	for seat in ["god", "first"]:
+		screens.begin_scenario({data = data, people = {}, seat = seat, alone = true})
+		screens.show({m = "sign", who = "ben", name = "Ben", on = true, to = "east"})
+		_check("what the players earn is theirs, as %s" % seat, ["everyone", "west", "first", "god", ""].filter(screens.is_mine) == (["god"] if seat == "god" else ["everyone", "west", "first"]))
+		_check("the first side of the players looks like one's own, as %s" % seat, screens._colour("west") == screens.look.OURS and screens._colour("east") != screens.look.OURS)
+		_check("signs of the other side, as %s" % seat, screens._signs._signs.is_empty() == (seat == "first"))
+		await _story_from_above(seat)
+		screens.end_scenario()
+
+
+# What is said to a role from above isn't said to "the players", and many calls fit in the window while it just watches.
+func _story_from_above(seat: String) -> void:
+	var talk: Node = screens._talk
+	var made_for_it := seat == "god"
+	screens.show({m = "counter", counter = "left", state = "open", text = "Until the fog lifts", have = 95, unit = "seconds"})
+	screens.cover_goals(true)
+	screens.show({m = "card", text = "You decide", sub = "How hard it gets", to = seat, seconds = 5.0})
+	await _wait(0.1)
+	_check("a title for this role alone is said as it is, as %s" % seat, (screens.look.say("eye.card", {text = "You decide"}) in _words_in(talk._notice)) != made_for_it)
+	screens.cover_goals(false)
+	await _wait(0.1)
+	_check("the numbers stand where they always do, as %s" % seat, talk._goals_box.visible and talk._goals_box.offset_top == talk.GOALS_TOP)
+	if made_for_it:
+		for i in 6:
+			screens.show({m = "call", call = "more%d" % i, state = "ready", text = "Get the wounded up, new ammunition"})
+		await _wait(0.3)
+		_check("with many calls the last one is still in the window", talk._goals_box.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y)
+		await _shot("20-role-from-above")
+
+
+func _words_in(box: Node) -> Array:
+	return box.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text) if box != null else []
+
+
 # A battle that the maker started from the editor: a bar with the way back, also at the end.
 func _tried_from_the_editor(data: Dictionary) -> void:
 	screens.begin_scenario({data = data, people = {}, seat = "first", testing = true})
@@ -2057,6 +2118,38 @@ func _signs() -> void:
 		_check("the end for this side: %s" % str(x[1]), screens.how_it_ended(x[0]) == x[1])
 	await _wait(0.1)
 	_check("at the end all go", screens._signs == null)
+	# Somebody without a side.
+	var seat: String = screens._play.seat
+	screens._play.data.seats["above"] = {"name": "The storm"}
+	screens._play.seat = "above"
+	screens._play.alone = false
+	screens.show({m = "end", result = "won", ending = "won", results = {mine: "won"}, seconds = 5, goals = {}, helped = true, helped_by = ["Mira", "Ben"]})
+	_check("nothing is won or lost for somebody without a side", screens._ending.ending.result == "over" and screens._ending.ending.why == screens.look.say("end.players_won"))
+	_check("and who changed the battle", screens._ending.ending.together and _reads(screens.look.say("end.helped_by", {names = "Mira, Ben"})))
+	await _wait(screens._ending.last_look + 1.0)
+	await _shot("19-no-side")
+	screens.show({m = "end", result = "lost", ending = "lost", results = {mine: "lost"}, seconds = 5, goals = {}})
+	_check("they hear who has lost, too", screens._ending.ending.why == screens.look.say("end.players_lost"))
+	# Where people play against each other: the side as the maker calls it, everybody's goals, and themselves apart from both.
+	var data: Dictionary = screens._play.data
+	var before := {"sides": data.get("sides"), "goals": data.get("goals")}
+	data.sides = {mine: {"led_by": "players", "name": "The Watch"}, "other": {"led_by": "players"}}
+	data.goals = {"take": {"side": mine, "text": "Take the bridge"}, "keep": {"side": "other", "text": "Keep the bridge"}, "secret": {"side": "other", "text": "A secret"}}
+	screens.show({m = "end", result = "won", ending = "won", results = {mine: "won", "other": "lost"}, seconds = 5, goals = {"take": "done", "keep": "failed"},
+		played = [{"who": "Mira", "me": false, "side": mine, "side_name": "The Watch", "role": "Squad"}, {"who": "Ben", "me": false, "side": "other", "side_name": "Other", "role": "Squad"}, {"who": "Tariq", "me": true, "side": "", "side_name": "", "role": "The storm"}]})
+	_check("they read the side's own name", screens._ending.ending.why == screens.look.say("end.side_won", {side = "The Watch"}))
+	_check("and the goals of all sides, but no secret ones", screens._ending.ending.goals.map(func(g: Dictionary) -> String: return g.text) == ["Take the bridge", "Keep the bridge"])
+	_check("and stand apart in the list", _reads(screens.look.say("end.from_above")))
+	await _wait(screens._ending.last_look + 1.0)
+	await _shot("19-no-side-of-two")
+	for key in before:
+		if before[key] == null:
+			data.erase(key)
+		else:
+			data[key] = before[key]
+	screens._play.seat = seat
+	screens._play.alone = true
+	screens._play.data.seats.erase("above")
 	screens.show({m = "end", result = "lost", ending = "lost", results = {mine: "lost", "other": "lost"}, seconds = 5, goals = {}})
 	await _shot("19-nobody-wins")
 	screens.end_scenario()

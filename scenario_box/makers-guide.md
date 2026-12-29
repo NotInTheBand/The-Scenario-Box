@@ -370,6 +370,7 @@ A role is a place for one player: who they are, which groups they lead, and what
 - First give each role a group. Choose it under **Groups that this role leads**.
 - **Play as this role** starts the battle with you in it, so you can try each side of a mission for several people by yourself.
 - For players against each other, open the settings of the mission and let a player lead the other side, too. It gets a role by itself. Then each side needs a goal, and a new goal asks whose it is. **Play it through** in the dry run shows for one side after the other that it can win. What somebody says and what stands on the screen says for whom it is, and a button beside it answers that: for all, or only for one. **Add a side** in the same settings makes it three to six, each against all others, so also everyone for themselves. Whoever fails a goal or has nobody left is out and watches, and the last one left wins.
+- **Somebody who leads from above** makes a role for a game master: no soldiers and no side, only Gods Eye View. The battle is won or lost without them. On the right you say what they may change, and with **Meant for the host** whoever opens the lobby gets it first. Any other role can have Gods Eye View as well, beside its soldiers.
 - Say what happens if nobody takes a role. Another player can lead its groups, the game's AI can, or they aren't there.
 - A choice asks what the player brings along. Under each answer you add the groups that are only there if it was picked. **A new one, placed on the map** makes one right there. A trigger can ask for the answer, too.
 
@@ -419,6 +420,31 @@ Write in one sentence what to do for it. If it is Secret, players only see that 
 Everybody who plays together on a side earns it together. Between sides, only the side that did it gets it. In a trigger you can give it to one side or one role.
 
 Players see it on the screen when they earn it, again when the battle is over, and at any time on the Scenarios page. Playing from the editor earns nothing, so you can try as often as you like.
+
+## Limits from above
+<!-- here: limits -->
+
+Usually Gods Eye View is free: whoever has it can do as much as they like. With limits it becomes a game of its own: sixty men to send, and three places that call for them. Whoever has limits can do only what stands on this page, for the price that stands beside it. Looking around is always free.
+
+First choose for whom they are, at the top: the host, which is also whoever plays alone, or a role that leads from above. If you have no such role yet, make one under Player roles with **Somebody who leads from above**. Limits for a role don't change what the host may do. If only this role should have Gods Eye View, press the button that says so.
+
+Then begin with one of the ready-made sets, and change its numbers. Nobody has tried them in the game yet.
+
+- **Only infantry, 60 men**: once all of them are sent, nobody else comes. That makes players careful.
+- **Supplies that come back**: a little more each minute, up to a limit. That makes them quick.
+- **A few strong helps**: artillery, smoke and healing, each a few times and with a wait after it.
+
+What it costs has the numbers that run out. They are ordinary values, so a trigger can add twenty men when a bridge is held, or ask whether fewer than ten are left, and a text can show the number.
+
+What can be done has one entry for each kind of help. The same kind can stand there twice, so that a squad costs 10 and a tank 40.
+
+- Only inside takes one or more areas. Without it players can set a squad down behind the enemy, and then nobody defends any more.
+- Enemies at least keeps new men from appearing in the middle of a fight.
+- Who leads them decides whose the new men are: whoever sent them, the AI, or another role, for each area by itself.
+
+If help may still come after the last soldier of the players has fallen, choose It goes on under When the players have nobody left, with nothing chosen. Then a trigger has to say when the mission is lost.
+
+A help that isn't in the list is a button of your own: a trigger that waits for a call from this role, takes the price away and does the rest.
 
 ## Easy, normal and hard
 <!-- here: difficulty -->
@@ -473,7 +499,7 @@ Then let somebody else play it and watch without explaining anything. Nothing te
 
 ### Without the battle
 
-Dry run, or F6, plays only the triggers, on the map and within seconds. An order takes as long as its way, and everybody goes around water and cliffs. If no road, bridge or ford leads across, the group stays where it is and the dry run tells you. Groups that the game's AI leads go for the nearest enemies. From a list or a trigger it opens where the mission takes place, and F shows the whole map. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. The right side tells what each trigger did, and what the others still wait for.
+Dry run, or F6, plays only the triggers, on the map and within seconds. An order takes as long as its way, and everybody goes around water and cliffs. If no road, bridge or ford leads across, the group stays where it is and the dry run tells you. Groups that the game's AI leads go for the nearest enemies. From a list or a trigger it opens where the mission takes place, and F shows the whole map. Next thing goes on until something happens. Click a group to let it notice somebody, lose men or arrive somewhere. What a player can call for has a button on the right while it can be pressed. If somebody above has limits, their buttons stand there, too, with what is left and how long the next one takes. Press one, choose who and where, and the dry run pays for it. The right side tells what each trigger did, and what the others still wait for.
 
 Play it through does the players' part for you. It goes from goal to goal the straight way and tells whether the mission can come to a good end, and which triggers never ran. If one waited in an area, it says how far everybody passed from it. If a goal is still open when players have won, it stands below the ending in every dry run, with a button that mends it. It also says when a clock leaves hardly any time for a fight. How the fight goes it can't know, so it only counts who meets whom. It also says when players hear and see nothing for minutes, and what happens to somebody who just stands there. Try it after every larger change. To go another way, drag a group on the map to where the player would take it.
 

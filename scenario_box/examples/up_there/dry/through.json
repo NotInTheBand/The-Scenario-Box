@@ -1,0 +1,64 @@
+{
+  "scenario": "somebody_up_there",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "distance",
+  "note": "Some fall",
+  "seats": {
+    "first": "player",
+    "second": "player",
+    "god": "player"
+  },
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "ardens",
+      "to": "mill"
+    },
+    {
+      "at": "0:15",
+      "walk": "rockets",
+      "to": "mill"
+    },
+    {
+      "at": "0:40",
+      "call": "god_ahead"
+    },
+    {
+      "at": "1:20",
+      "kill": "mill_men"
+    },
+    {
+      "at": "1:25",
+      "kill": "ardens",
+      "leave": 5
+    },
+    {
+      "at": "1:45",
+      "walk": "ardens",
+      "to": "wood"
+    },
+    {
+      "at": "1:50",
+      "walk": "rockets",
+      "to": "wood"
+    },
+    {
+      "at": "3:00",
+      "walk": "ardens",
+      "to": "chapel"
+    },
+    {
+      "at": "3:05",
+      "walk": "rockets",
+      "to": "chapel"
+    },
+    {
+      "at": "4:00",
+      "kill": "guard"
+    }
+  ],
+  "expect": {
+    "ending": "through"
+  }
+}

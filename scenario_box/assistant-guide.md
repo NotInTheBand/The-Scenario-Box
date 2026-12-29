@@ -791,6 +791,7 @@ These go into the list `then`:
 - `{ "at": "3:30", "run_low": "squad" }` leaves them with little ammunition until a `resupply`.
 - `{ "at": "3:40", "ruin": "depot" }` brings down the buildings in a place, whether it has any or not.
 - `{ "at": "4:00", "call": "smoke" }` presses the button of the event `smoke`, which waits for `called`. Nobody presses it by themselves.
+- `{ "at": "2:00", "above": "squads", "by": "god", "units": ["rifles"], "place": "wall", "as": "helpers" }` is a role with limits that does something and pays: `above` is the name under `can`, `as` names the group that comes. Give `units`, `place` or `group` as the action needs. What the limits don't allow fails the run, and `"refused": true` expects that.
 - `{ "at": "3:00", "wound": "imre" }`.
 - `{ "at": "3:10", "capture": "imre" }`.
 
@@ -912,15 +913,32 @@ Name only files the maker has. Texts must do without sound.
 
 ## Roles
 
-A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on any sides, other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
+A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on any sides. Other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
 
 ```json
-"seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "kind": "Character", "about": ["He lost this ridge last winter."], "person": "riker",
+"seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "about": ["He lost this ridge last winter."], "person": "riker",
   "troops": "Two squads", "wins": "The ridge is yours", "strong": "Holding ground", "weak": "Armour", "if_empty": "ai",
   "choices": { "brings": { "name": "Riker brings", "value": "brings", "of": { "medic": { "name": "A medic" }, "sappers": { "name": "Engineers" } } } } } }
 ```
 
-A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
+Its value has these words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer. Events can ask for it. No goal may need such a group.
+
+**A game master** has no `side`: `"god": { "name": "God", "gods_eye": "yes" }`.
+
+**Limits from above:** in place of `"yes"`, a role (or the scenario) can say what may be done and what it costs. Nothing else can be done then.
+
+```json
+"values": { "supplies": { "type": "number", "start": 60, "least": 0, "most": 100 } },
+"gods_eye": "no",
+"seats": { "god": { "name": "God", "gods_eye": {
+  "resources": { "supplies": { "name": "Supplies", "sign": "supplies", "each_minute": 5 } },
+  "can": {
+    "squads": { "do": "bring", "units": ["rifles"], "side": "west", "costs": { "supplies": 3 }, "for_each": "man", "places": ["wall"], "led_by": "ai", "enemy_at_least": 30 },
+    "smoke": { "do": "smoke", "for": "0:25", "costs": { "supplies": 10 }, "most": 3, "rest": "1:00" }
+  } } } }
+```
+
+A resource (at most 4) is a number in `values` with `least` 0, so events can `add` to it. `do` (at most 12 entries): `bring`, `order`, `move`, `heal`, `refill` (new men for the lost), `remove`, `smoke`, `explode`, `fire`, `lay_mines`, `say`. `for_each`: `time`, `man`, `vehicle`. `led_by`: `me`, `ai` or a role.
 
 **Against each other:** 2 to 6 sides with `"led_by": "players"`. Each goal and `end` then needs a `"side"`. A side wins once its goals are done, or as the last one left: who fails or has no men is out. Give `card`, `mark` and `look` a `"to"`, talks `heard_by`, questions `asked`, or enemies see them.
 
@@ -1218,7 +1236,7 @@ An example: `"radio": {"take_over": true, "hide_widget": false, "station": "nigh
 
 ### Gods Eye View
 
-Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.
+Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it. `"gods_eye": "no"` forbids it, and a list allows only these parts. A role can have a `gods_eye` of its own. In a lobby the host switches it on, and everybody is asked before the match.
 
 | Part | What the host can do with it |
 | --- | --- |
@@ -1230,50 +1248,11 @@ Gods Eye View: whoever plays alone, or the host of a lobby, can change the runni
 
 An example: `"gods_eye": ["units", "messages"]`
 
-### Difficulty
-
-The player, in a lobby the host, picks one of three levels. Every scenario has them, and a value `difficulty` that tells which it is. `difficulty` in a scenario says what easy and hard change, in percent, for `ours` (the side that players lead) and `theirs`: every field of a unit type that is a percentage. A level that isn't there changes what `usual` says. `normal` is the battle as made. `begins` names the first choice. `"difficulty": "none"` leaves only normal, and so do players on both sides.
-
-| Level | Meaning | What it changes by itself |
-| --- | --- | --- |
-| `easy` | Our side takes more, and the enemy shoots worse and reacts later | `{"ours": {"health": 130, "nerve": 130}, "theirs": {"accuracy": 75, "reaction": 75}}` |
-| `normal` | The battle as its maker built it | Nothing, ever |
-| `hard` | The enemy shoots better, reacts faster and holds out longer | `{"theirs": {"accuracy": 130, "reaction": 130, "nerve": 120}}` |
-
-An example: `{"easy": {"ours": {"health": 150}}, "hard": {"theirs": {"accuracy": 140, "health": 120}}, "says": {"hard": "Their guns are better, and a second truck comes"}}`
-
-- A value of your own can't be called `difficulty`, and no step can change it.
-- `"hard": {}` changes nobody. That is right if only groups and events differ, with `"with": { "difficulty": "hard" }` and `{ "value": "difficulty", "equals": "hard" }`.
-- `says` tells the player what is different on a level. It changes nothing by itself.
-
-### Kinds of sounds
-
-The `kind` of an entry in `sounds`. It fills in what the entry leaves out.
-
-| `kind` | Meaning | `loudness` | `reach` | `carries` | `vary` | Heard at once |
-| --- | --- | --- | --- | --- | --- | --- |
-| `steps` | Somebody walks, runs or crawls. | 45 | 30 | 4 | 8 | 4 |
-| `voice` | A call or a scream, nothing that the story needs. | 80 | 60 | 15 | 0 | 4 |
-| `creature` | An animal or a monster. | 75 | 80 | 10 | 10 | 5 |
-| `door` | A door, a gate, a shutter. | 60 | 40 | 8 | 4 | 3 |
-| `thing` | Something falls or clatters. | 55 | 50 | 8 | 6 | 4 |
-| `breaking` | Glass, wood or a wall breaks. | 85 | 120 | 25 | 6 | 4 |
-| `shot` | A shot or a burst. | 100 | 600 | 60 | 4 | 6 |
-| `blast` | An explosion. | 100 | 1500 | 150 | 5 | 4 |
-| `engine` | A car, a generator. | 70 | 200 | 40 | 0 | 4 |
-| `alarm` | A siren, a horn, a bell. | 80 | 400 | 120 | 0 | 2 |
-
-### Short lists
-
-- **Where sounds are heard from, `hear_from`:** `camera`: From where the player looks, the usual. `own`: From the `person` of the player's seat, with marks around them for sounds with a `kind`. Players can switch it off.
-- **Owner of a group:** `story`: Does what the events order, and defends itself. `ai`: The game's AI leads it. `player`: The player whose seat it has. `frozen`: Doesn't move or react.
-- **Who leads a side, `led_by`:** `players`: People, by seat. `story`: The events. `ai`: The game's AI leads every group without another owner.
-- **What a scenario `needs`:** `bases`: Bases and buying. `fog`: Fog of war.
-- **Sizes:** small, medium, large. **Inks:** blue, red, black.
+#
 
 ### Limits
 
-At most: file kb 2048, missions 200, sides 6, seats 12, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, level letters 90, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, sounds 40, files in sound 12, sound times 100, tracks 20, track fade 20, track pause 600, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, achievements 50, people in post 6, unit types 60, men in type 12.
+At most: file kb 2048, missions 200, sides 6, seats 12, kind letters 24, role letters 300, paragraphs 6, choices in role 3, answers in choice 6, text letters 600, level letters 90, name letters 48, groups 200, units in group 40, men 600, places 300, path points 100, events 1000, stages 100, blanks 200, steps in list 200, talks 500, music 20, sounds 40, files in sound 12, sound times 100, tracks 20, track fade 20, track pause 600, voice seconds 180, lines in talk 100, choices 4, calls 6, own step depth 8, condition depth 12, values 300, goals 60, steps in moment 500, events in moment 256, waiting 256, eye resources 4, eye helps 12, eye units 80, step depth 8, times 100, while rounds 1000, groups in list 40, lists 60, sum letters 1000, people on field 40, posts 20, achievements 50, people in post 6, unit types 60, men in type 12.
 
 ### Often written wrongly
 

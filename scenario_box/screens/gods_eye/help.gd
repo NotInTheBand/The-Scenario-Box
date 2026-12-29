@@ -3,7 +3,11 @@ extends Control
 
 signal closed
 
-const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "corner", "second", "hide", "pause", "enter", "back"]
+const KEYS := ["move", "look", "wheel", "choose", "box", "order", "queue", "orders", "place", "turn", "drag", "undo", "copy", "sets", "remove", "lock", "go", "fight", "around", "search", "corner", "second", "hide", "pause", "enter", "chat", "back"]
+## The right without which a key does nothing. Those that both need aren't here.
+const NEEDS := {"order": "control", "queue": "control", "orders": "control", "lock": "control", "place": "units", "turn": "units", "drag": "units", "copy": "units", "remove": "units"}
+## And the action it does, which a mission with limits may not have.
+const ACTIONS := {"order": "order", "queue": "order", "orders": "order", "lock": "players", "place": "place", "turn": "turn", "drag": "put", "copy": "copy", "remove": "remove"}
 
 var kit: RefCounted
 var _list: ScrollContainer
@@ -51,7 +55,7 @@ func _fill() -> void:
 			_grid.remove_child(n)
 			n.queue_free()
 		_grid.columns = 4 if both else 2
-		var names := KEYS.filter(func(n: String) -> bool: return n != "pause" or kit.picture.get("alone", false))
+		var names := KEYS.filter(func(n: String) -> bool: return (n != "pause" or kit.picture.get("alone", false)) and (n != "chat" or not kit.picture.get("alone", true)) and kit.why_not(NEEDS.get(n, "")) == "" and (not ACTIONS.has(n) or kit.may(ACTIONS[n])))
 		var half := ceili(names.size() / 2.0)
 		for i in names.size() + names.size() % 2 if both else names.size():
 			var at: int = i / 2 + (half if i % 2 == 1 else 0) if both else i
@@ -59,7 +63,8 @@ func _fill() -> void:
 			var key: Label = look.paragraph(look.say("eye.key." + n, {"key": kit.key}) if n != "" else "", 2, 14, look.ACCENT, 620)
 			key.custom_minimum_size.x = wide * (0.17 if both else 0.36)
 			_grid.add_child(key)
-			var does: Label = look.paragraph(look.say("eye.key.%s.does" % n) if n != "" else "", 4, 14, look.INK)
+			var says := "eye.key.%s.does" % n if n != "back" or kit.has_team() else "eye.key.back.watch"
+			var does: Label = look.paragraph(look.say(says) if n != "" else "", 4, 14, look.INK)
 			does.custom_minimum_size.x = wide * (0.33 if both else 0.64) - 20.0
 			_grid.add_child(does)
 	_list.custom_minimum_size.x = wide + 20.0
@@ -80,11 +85,12 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Four things to try, each ticked off once the host has done it. It goes by itself after the last one, or for good when closed.
+## A few things to try, each ticked off once it was done. It goes by itself after the last one, or for good when closed.
 class First extends PanelContainer:
 	signal done
 
-	const STEPS := ["look", "place", "order", "back"]
+	## What may be done here. Whoever may only send messages is shown how to do that.
+	var steps := []
 
 	var kit: RefCounted
 	var hand: RefCounted
@@ -94,6 +100,8 @@ class First extends PanelContainer:
 	var _rows: VBoxContainer
 	var _head: Control
 	var _shut: Button
+	var _title: Label
+	var _planned := []
 	var high := 0.0                     # with all steps, as last laid out
 	## Where there is little room: only the next step.
 	var small := false:
@@ -104,6 +112,7 @@ class First extends PanelContainer:
 
 	func _ready() -> void:
 		var look: RefCounted = kit.look
+		_plan()
 		var none := StyleBoxEmpty.new()
 		add_theme_stylebox_override("panel", none)
 		var sheet: PanelContainer = kit.sheet(look.ACCENT, 14)
@@ -113,7 +122,8 @@ class First extends PanelContainer:
 		var head: HBoxContainer = look.row(24)
 		all.add_child(head)
 		_head = head
-		var title: Label = look.paragraph(look.say("eye.first.title"), 2, 16, look.INK, 660)
+		var title: Label = look.paragraph("", 2, 16, look.INK, 660)
+		_title = title
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(title)
@@ -127,11 +137,33 @@ class First extends PanelContainer:
 		hand.said.connect(_heard)
 		_build()
 
+	# True if it has changed. The rights are only known once the first picture is there, and may change later.
+	func _plan() -> bool:
+		var now := ["look", "call"] if kit.can_call or _did.has("call") else ["look"]
+		for one in [["place", "units"], ["order", "control"]]:
+			if kit.why_not(one[1]) == "" and kit.may(one[0]):
+				now.append(one[0])
+		if not now.has("order") and not (now.has("place") and now.has("call")) and kit.why_not("messages") == "" and kit.may("say"):
+			now.append("tell")
+		now.append("back")
+		var before := _planned
+		_planned = [now, kit.has_team()]
+		steps = now
+		return before != _planned
+
 	func _heard(message: Dictionary) -> void:
 		if message.m == "act" and message.action.get("a") in ["place", "order"]:
 			_tick(message.action.a)
+		elif message.m == "act" and message.action.get("a") == "say":
+			_tick("tell")
+
+	## Something of the mission's own was called for.
+	func called() -> void:
+		_tick("call")
 
 	func fill() -> void:
+		if _plan():
+			_build()
 		if not small:
 			high = get_combined_minimum_size().y
 		# Only flying counts, not the mouse going across the ground.
@@ -144,10 +176,18 @@ class First extends PanelContainer:
 
 	# Everything but the way back, which takes this screen with it.
 	func nearly() -> bool:
-		return _did.size() == STEPS.size() - 1
+		return _did.size() == steps.size() - 1
+
+	## The next step as a line, or "". Whoever has chosen a unit reads what to do with it, whatever else is still open.
+	func next_in_words(chosen: bool) -> String:
+		var left := steps.filter(func(s: String) -> bool: return not _did.has(s) and (s == "order") == chosen)
+		return kit.look.say("eye.first.next", {"step": _words_of(left[0])}) if not left.is_empty() else ""
+
+	func _words_of(step: String) -> String:
+		return kit.look.say("eye.first." + ("watch" if step == "back" and not kit.has_team() else "place_tab" if step == "place" and steps.has("call") else step), {"key": kit.key})
 
 	func _tick(step: String) -> void:
-		if not _did.has(step):
+		if step in steps and not _did.has(step):
 			_did[step] = true
 			_build()
 			# The last step is only a word about the key. Whoever has done the others doesn't need this box any more.
@@ -159,12 +199,13 @@ class First extends PanelContainer:
 		if _shut.get_parent() != _head:
 			_shut.reparent(_head, false)
 		kit.clear(_rows)
-		for step in STEPS:
+		_title.text = look.say("eye.first.title" if steps.size() == 4 and not steps.has("call") else "eye.first.title.few")
+		for step in steps:
 			var row: HBoxContainer = look.row(10)
 			var mark: Control = look.mark("done" if _did.has(step) else "open", look.GOOD if _did.has(step) else look.FAINT, 16)
 			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(mark)
-			var words: Label = look.paragraph(look.say("eye.first." + step, {"key": kit.key}), 5, 14, look.SOFT if _did.has(step) else look.INK)
+			var words: Label = look.paragraph(_words_of(step), 5, 14, look.SOFT if _did.has(step) else look.INK)
 			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(words)
 			_rows.add_child(row)
@@ -175,8 +216,8 @@ class First extends PanelContainer:
 			return
 		_head.visible = not small
 		var next := -1
-		for i in STEPS.size():
-			if next < 0 and not _did.has(STEPS[i]):
+		for i in steps.size():
+			if next < 0 and not _did.has(steps[i]):
 				next = i
 			_rows.get_child(i).visible = not small or i == next
 		var beside: Control = _rows.get_child(next) if small and next >= 0 else _head

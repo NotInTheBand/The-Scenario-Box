@@ -157,6 +157,14 @@ func _group(side: String, men: int) -> Dictionary:
 
 # --- The tests ---------------------------------------------------------------------------------
 
+# A role above the battle has no side.
+func test_a_role_without_a_side() -> void:
+	mode.battle._s = {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "players"}}, "seats": {"god": {"name": "God"}, "one": {"side": "west", "name": "One"}}}
+	mode.battle._start = {"seat": "god"}
+	check(units.seat_for("west") == "one" and units.seat_for("west", "god") == "one" and units.seat_for("east") == "", "nobody is led by it")
+	check(units._owner_for("west") == "player" and units._owner_for("east") == "story", "sides know who leads them")
+
+
 func test_counting() -> void:
 	var rifles: int = mode.battle.words_list.units.rifles.men
 	same(units.count(["rifles"]), {"men": rifles, "vehicles": 0}, "a squad as the word list has it")

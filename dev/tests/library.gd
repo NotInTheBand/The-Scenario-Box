@@ -256,6 +256,29 @@ func test_who_leads_the_others() -> void:
 	check(not lib._ai_leads({"events": 5}, ["east"]) and not lib._ai_leads({"events": {"a": {"when": {"all": [3], "players": 4}}}}, ["east"]), "a damaged scenario")
 
 
+# A role that leads only from above: whoever plays alone may choose it, but nobody gets it without being asked.
+func test_a_role_from_above() -> void:
+	var lib := library()
+	var god := {"name": "God", "gods_eye": "yes"}
+	var one := {"side": "west", "name": "One"}
+	same(lib.first_seat({"seats": {"god": god, "one": one}}), "one", "the first with a side")
+	same(lib.first_seat({"seats": {"god": god}}), "god", "or the only one there is")
+	same(lib._alone_as({"seats": {"god": god, "one": one, "two": one}}), ["god", "one"], "who can be chosen alone")
+	var folder := copied("res://dev/tests/roles", "above")
+	var file := folder + "/scenarios/ridge.json"
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	s.seats = {"god": god}.merged(s.seats)
+	FileAccess.open(file, FileAccess.WRITE).store_string(JSON.stringify(s, "", false))
+	var reader = load(HOME + "format/reader.gd").new()
+	reader.words_list = words
+	reader.open(folder)
+	var e := {"seats": 3}
+	lib._tell_of_it(e, reader.scenarios.ridge, reader)
+	same([e.versus, e.players, e.alone_as.map(func(x): return x.seat)], [false, [1, 3], ["god", "commander"]], "what the page says of it")
+	same(reader.for_play("ridge").seats.god.side, "", "in a battle everybody can ask for its side")
+	check(not reader.scenarios.ridge.seats.god.has("side"), "but the scenario stays as it was written")
+
+
 func test_huge_packs_are_quick() -> void:
 	var many := {}
 	for i in 20000:
@@ -807,6 +830,27 @@ func test_no_best_time_after_losing() -> void:
 		library().remember("night_bridge", "bridge", "x", won, 100.0)
 		var all: Array = library().entries([{"folder": pack, "name": "Night Bridge"}], []).filter(func(e): return e.scenario == "bridge")
 		same([all[0].progress.times, all[0].progress.get("best")], [2 if won else 1, 100.0 if won else null], "after a %s" % ("victory" if won else "defeat"))
+
+
+# A win with help from above counts, but its time is never a best one, on the closing screen or on the page.
+func test_helped_wins_have_no_best_time() -> void:
+	var pack := HOME.replace("scenario_box/", "") + "dev/tests/night_bridge"
+	var lib := library()
+	var reader = lib.reader_for(pack)
+	var shown := func() -> Array:
+		var on_page: Dictionary = library().entries([{"folder": pack, "name": "Night Bridge"}], []).filter(func(e): return e.scenario == "bridge")[0].progress
+		return [on_page.won, on_page.get("best")]
+	check(not lib.record("night_bridge", "bridge", reader, "won", true, 80.0, true).has("best"), "the first win, with help: no best time")
+	lib.remember("night_bridge", "bridge", "won", true, 80.0, "", true)
+	same(shown.call(), [true, null], "what the page says after it")
+	check(not lib.record("night_bridge", "bridge", reader, "lost", false, 50.0).has("best"), "nor is there one after the next defeat")
+	var own: Dictionary = lib.record("night_bridge", "bridge", reader, "won", true, 120.0)
+	same([own.get("best"), own.new_best, own.has("before")], [120.0, false, false], "the first win of one's own, although it is slower")
+	lib.remember("night_bridge", "bridge", "won", true, 120.0)
+	var again: Dictionary = lib.record("night_bridge", "bridge", reader, "won", true, 60.0, true)
+	same([again.get("best"), again.new_best], [120.0, false], "help doesn't beat it")
+	lib.remember("night_bridge", "bridge", "won", true, 60.0, "", true)
+	same(shown.call(), [true, 120.0], "and the page agrees")
 
 
 func test_next_mission() -> void:

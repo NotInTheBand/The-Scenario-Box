@@ -10,7 +10,7 @@ signal player_ordered(group: String)       # a player gave this group an order o
 signal player_refused(group: String)       # somebody gave an order to a group that isn't theirs, and it was put back
 signal reins_changed                       # who may lead what isn't what it was
 
-enum Is { IDLE, LOADING, READY, RUNNING, OVER, LEAVING }
+enum Is { IDLE, LOADING, READY, RUNNING, OVER, LEAVING, APART }      # APART: it runs in a second program, and we hand on what is said
 
 const MUSIC := ["music", "next_track", "music_loudness"]      # messages for music.gd
 const LOOK := 0.5                # seconds of battle between two looks at the orders under way
@@ -55,6 +55,7 @@ const SUPPLY_WORDS := ["low_ammo", "resupply", "revive"]
 const BUILDING_WORDS := ["ruined", "collapse"]
 const MINE_WORDS := ["lay_mines"]
 const PUT_WORDS := ["put"]
+const MOST_FAR := 256 * 1024         # letters that a mod may take along to the next map, if they have to go over the line to the window first
 const MOST_WAITED := 40            # triggers that never ran of which the maker hears why
 const PEOPLE_WORDS := ["skill", "temper", "leader", "protected", "sign", "protect", "surrender", "kill"]
 
@@ -78,6 +79,20 @@ var reins                        # reins.gd: whether a player gave an order, and
 var shades                       # shades.gd: another colour for units that the player can't lead
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
+var wants_second := Callable()   # whether the player wants a battle in a program of its own. Without it: no
+var second:                      # second.gd, made when somebody first asks for it
+	get:
+		if second == null and load_part.is_valid():
+			second = load_part.call("game/second.gd").new()
+			second.field = field
+		return second
+var joining := Callable()        # gives online/joining.gd, which begins the way between windows and battle, or null
+var _is_second := false          # this is that program
+var _far: Node                   # second_window.gd, once a battle ran in a second program
+var _then := ""                  # what comes after leaving it
+var _more_to_play := {}          # a start that comes after leaving it
+var match_begins := Callable()       # with others: () -> second_match.gd for a battle in a second program, from online.gd
+var _match                           # the last one of these
 var others_in := Callable()      # with others: whether everybody is in, or nobody waits any longer
 var others_lost := Callable()    # with others: why nobody can come in any more, or ""
 var saves                        # saves.gd: the story as a text, and where our saves are
@@ -85,6 +100,8 @@ var companions                   # companions.gd: other mods that play along
 var pack_of := Callable()        # for a save that the player loads on the game's own page: story -> {pack, reader, id} or {text}
 var music_began := Callable()    # (name) -> seconds: how long a piece of music has gone on from the briefing
 var said_so_far := Callable()    # what the pause shows of the talks, to be saved along
+var alone_begins := Callable()   # (scenario) and, on every way out, `alone_ends`: a battle that nobody else is in, before other mods hear of it
+var alone_ends := Callable()
 var above := Callable()          # what Gods Eye View has to remember of this battle, to be saved along. {} if it wasn't used
 var is_ := Is.IDLE
 var brings := Callable()         # side -> whether the host of Gods Eye View took its people away and can still bring others
@@ -126,6 +143,7 @@ var _loads := false              # because we asked for it
 var _held = null                 # while the player's own loading goes on: why the story can't, told once it is over
 var _saving := false
 var _noted := {}                 # the save in notes from which this battle goes on
+var _windows := {}                # what the windows of other mods had kept for the last save (`window_parts` in companions.gd)
 var _note_in := 0.0              # real seconds until the story is noted anew, because the host changed something in a pause. 0: it's up to date
 var _keys                        # aside.gd: the game's own keys rest while the briefing is read
 var _run := 0                    # rises with every start and every leave, so that a late step of an old one stops
@@ -211,6 +229,8 @@ func _ready() -> void:
 
 ## From the screens.
 func hear(message: Dictionary) -> void:
+	if is_ == Is.APART and message.get("m") != "put_back":
+		return _hear_apart(message)
 	match str(message.get("m", "")):
 		"start":
 			start(message)
@@ -242,6 +262,10 @@ func hear(message: Dictionary) -> void:
 				text = "Your saved war couldn't be put back. The copy is in %s." % ProjectSettings.globalize_path(war.copies)
 			log_line.emit(text)
 			told.emit({"m": "war_back", "good": good, "text": text})
+		"music_ran":
+			for t: float in _music_since:
+				if absf(t - float(message.get("t", -1.0))) < 0.001:
+					_music_since[t] -= int(float(message.get("seconds", 0.0)) * 1000.0)
 		"seat":
 			# Somebody may come or go while the battle is still made ready. The engine hears it once it is there.
 			if _engine != null and is_ in [Is.READY, Is.RUNNING]:
@@ -283,10 +307,35 @@ func start(message: Dictionary) -> void:
 		return _problem("Your saved war couldn't be copied first, so nothing was started.")
 	told.emit({"m": "loading", "part": "map", "share": 0.1})
 	var words: String = _reader.words(_s.get("title", "")).left(80)
-	var why: String = await maps.load_map(_s, words, _faction(0), _faction(1), _reader.words, range(2, _teams.size()).map(_faction))
+	var away := [false]
+	var elsewhere := Callable()
+	if _may_be_apart():
+		var way = joining.call() if joining.is_valid() else null
+		var hand := {"start": _plain_start(), "seal": way.window.seal() if way != null else ""}         # by this it knows our window, see docs/way.md
+		var others = _start.get("others")
+		var there = match_begins.call() if others is Array else null
+		if there != null:
+			_match = there
+			hand["people"] = there.list.call()
+			hand["me"] = there.me
+		elsewhere = func(c, picture) -> bool:
+			if not second.waits():
+				told.emit({"m": "loading", "part": "second", "share": 0.1})
+			if there == null:                # `await` has to stand right before each of them, or the engine doesn't wait
+				away[0] = await second.begin(c, picture, hand)
+			else:
+				away[0] = await second.begin_match(c, picture, hand, others.size() + 1)
+			if not away[0]:
+				log_line.emit("This battle runs in the window. " + second.why_not)
+			return away[0]
+	var why: String = await maps.load_map(_s, words, _faction(0), _faction(1), _reader.words, range(2, _teams.size()).map(_faction), elsewhere)
 	if why != "":
 		if run == _run:
 			await _give_up(why)
+		return
+	if away[0]:
+		if run == _run:
+			_go_apart()
 		return
 	# Those who join build the same map and compare it with ours. So nothing is put on it before they are in.
 	if _start.get("others") is Array:
@@ -305,6 +354,201 @@ func start(message: Dictionary) -> void:
 		await _set_up(run)
 
 
+# Whether this battle can run in a program of its own. If not, it comes in the window like any other, and nobody has to ask why.
+func _may_be_apart() -> bool:
+	if not wants_second.is_valid() or not wants_second.call() or _start.get("test") == true:
+		return false
+	if _start.get("others") is Array and not (match_begins.is_valid() and second.missing_match().is_empty()):
+		return false
+	var who: String = companions.who_needs_one_program(_s)
+	if who != "":
+		log_line.emit("The mod \"%s\" keeps this battle in one program." % who.left(40))
+		return false
+	# Only alone. In a match the mods talk with the others from the host's window, and nobody has moved that yet.
+	return (_s.get("with_mods", {}).is_empty() or not _start.get("others") is Array) and second.missing().is_empty()
+
+
+# What the second program needs to know. It reads the pack anew.
+func _plain_start() -> Dictionary:
+	var out := _start.duplicate(true)
+	out.erase("reader")
+	return out
+
+
+# The battle runs in the second program now. This window is its guest and hands on what is said.
+func _go_apart() -> void:
+	if _far == null:
+		_far = load_part.call("online/second_window.gd").new()
+		if not _far.setup(load_part, self, joining.call() if joining.is_valid() else null):
+			_far = null
+			await _give_up("A part of The Scenario Box is missing or broken. Install it again.")
+			return
+		_far.told.connect(_far_told)
+		_far.ticked.connect(ticked.emit)
+		_far.left.connect(_far_left)
+		_far.log_line = log_line.emit
+		add_child(_far)
+	is_ = Is.APART
+	_then = ""
+	_more_to_play = {}
+	_paused = get_tree().paused
+	_far.begin(_s, second, _match if _start.get("others") is Array else null)
+	field.is_guest()
+	for message in _seats:               # somebody came or went meanwhile
+		_far.hear(message)
+	_seats = []
+	var lost: String = others_lost.call() if _start.get("others") is Array and others_lost.is_valid() else ""
+	if lost != "":                       # the player has stopped waiting, or the lobby is gone
+		_more_to_play = {"m": "problem", "text": lost}
+		_leave_apart("page")
+
+
+# What the player presses, while the battle is over there.
+func _hear_apart(message: Dictionary) -> void:
+	match message.m:
+		"pause":
+			get_tree().paused = message.get("on", true) == true       # the game lets the battle stand still, too
+		"leave":
+			_leave_apart(str(message.get("then", "page")))
+		"again":
+			if message.has("level"):
+				_start["chosen"] = _picked().merged({"difficulty": message.level}, true)
+			# Out of a save it's always from the map on, see `_again`.
+			if not _start.get("others") is Array and message.get("fresh", false) != true and (not _start.has("slot") or _start.get("notes") == true):
+				companions.left()        # their parts over there hear it, too, and `ready` brings both back
+				field.close_pause_menu()
+				get_tree().paused = false
+				_keys.end()
+				return _far.again(message, _again_far)
+			_again_far()
+		"begin":
+			_keys.end()
+			_far.hear(message)
+		"save":
+			_far.hear(message, {"said": said_so_far.call() if said_so_far.is_valid() else []})
+		"answer", "skip", "call", "pace", "seat":
+			_far.hear(message)
+
+
+# The slow way to begin anew, from the map on and in a new program: after a save, and if it can't be done over there.
+func _again_far() -> void:
+	if is_ != Is.APART:
+		return
+	_more_to_play = _start.merged({"m": "start", "same_war": true}, true)
+	_more_to_play.erase("slot")
+	_more_to_play.erase("notes")
+	_leave_apart("again")
+
+
+## In the second program: whether "again" can be done here, on the same ground and with the window staying in.
+func can_again() -> bool:
+	return is_ in [Is.READY, Is.RUNNING, Is.OVER] and not _loaded and field.is_open() and field.can_clear_quietly()
+
+
+func _leave_apart(then: String) -> void:
+	_then = then
+	companions.left()                # while their parts over there can still hear it
+	field.close_pause_menu()
+	get_tree().paused = false
+	_far.leave()
+
+
+func _far_told(message: Dictionary) -> void:
+	if is_ != Is.APART:
+		return
+	match message.m:
+		"view":
+			return field.look_at(Vector3(message.spot[0], message.spot[1], message.spot[2]))
+		"ready":
+			_keys.begin_hands(field)
+			_mods_beside()
+		"continued":               # out of a save: the player looks around first
+			get_tree().paused = true
+			if not field.open_pause_menu():
+				get_tree().paused = false
+			_mods_beside()
+		"mod_saves":               # a mod over there reached a point at which it wants that
+			companions.wants_save.emit()
+			return
+		"mod_goes":
+			companions.wants_to_go.emit(message.to)
+			return
+		"problem":
+			# It couldn't be set up over there. The window goes back to the menu first, as in `_give_up`.
+			_more_to_play = {"m": "problem", "text": message.get("text", ""), "found": message.get("found", [])}
+			return _leave_apart("page")
+	told.emit(message)
+	# A piece may go on from the briefing. Only the window knows since when, and a save over there needs it.
+	if message.m == "music" and message.get("t") is float and message.t < 1.0 and music_began.is_valid():
+		var ran: float = music_began.call(str(message.get("music", "")))
+		if ran > 0.0:
+			_far.hear({"m": "music_ran", "t": message.t, "seconds": ran})
+
+
+# Other mods have their part in the battle over there, and theirs in the window here, as in the window of somebody who joined a friend.
+# They hear of it once their part over there has said yes, so whatever they ask finds somebody.
+func _mods_beside() -> void:
+	var ids: Array = companions.wanted(_s).keys()
+	if ids.is_empty():
+		return
+	if companions.carrier != null:
+		companions.carrier.begin(ids, true, true)
+	var about := _about()
+	for other in ["carried", "clock"]:       # those are for the battle over there
+		about.erase(other)
+	for text in await companions.guest_ready(_s, about):
+		log_line.emit(text)
+
+
+# `why`: in the game's words, "" if the player left by a button of ours.
+func _far_left(why: String) -> void:
+	is_ = Is.LEAVING
+	_run += 1
+	companions.left()
+	_keys.end()
+	get_tree().paused = false
+	await _wait_for_menu()
+	var next := _more_to_play
+	_more_to_play = {}
+	if next.get("m") == "problem":
+		return _problem(next.text, next.found)
+	if _then == "" and second.has_died(why):
+		return _problem("The battle ran in a program of its own, and that one stopped. Nothing of yours is lost but this battle. You can play it again.")
+	_all_left(_then if _then != "" else "menu")
+	if next.get("m") == "start":
+		start(next)
+
+
+## The same in the second program, before the game loads the map there. False if it can't be: then it stays an empty battle, and
+## the window hears `problem`. `begin_second` goes on once the map stands.
+func prepare_second(start_: Dictionary) -> bool:
+	_is_second = true
+	is_ = Is.LOADING
+	_run += 1
+	_start = start_.duplicate(true)
+	report = {}
+	_seats = []
+	if not _read():
+		return false
+	var why: String = maps.begin(_s, _reader.words)
+	if why != "":
+		_problem(why)
+	return why == ""
+
+
+## The map stands and the window is in.
+func begin_second() -> void:
+	var run := _run
+	var built: bool = maps.end()
+	if not _check(false) or not _take_notes(_start):
+		return
+	if not built or not field.take_ground(_faction(0), _faction(1), range(2, _teams.size()).map(_faction)):
+		return _problem("The land of this map couldn't be built.")
+	if _start.get("others") is Array and not field.only_we_place():
+		log_line.emit("This version of the game is different where units are placed, so the story couldn't keep that to itself.")
+	await _set_up(run)
+
+
 # For a start that goes on from a save in notes: reads it, and says if it doesn't fit. Any other start has none.
 func _take_notes(message: Dictionary) -> bool:
 	_noted = {}
@@ -314,6 +558,8 @@ func _take_notes(message: Dictionary) -> bool:
 	var why: String = saves.why_not(story, _s)
 	if why == "" and story.start.get("scenario") != _start.scenario:
 		why = "The story in this save is damaged."
+	if why == "":
+		why = _with_live(story.from.engine)
 	if why == "":
 		# Who isn't in the scenario can't be placed, and nobody has more men than it gives them.
 		for n in story.from.groups:
@@ -326,6 +572,8 @@ func _take_notes(message: Dictionary) -> bool:
 		_problem(why)
 		return false
 	_noted = story
+	if story.start.has("carry"):     # the note on the page doesn't have it
+		_start["carry"] = story.start.carry
 	return true
 
 
@@ -355,30 +603,7 @@ func _check(from_menu := true) -> bool:
 	if from_menu and not field.menu_is_up():
 		_problem("A scenario can only be started from the main menu.")
 		return false
-	# The editor hands over what it has open, already checked, because it may not be in a file yet.
-	_reader = _start.get("reader")
-	if _reader == null:
-		_reader = load_part.call("format/reader.gd").new()
-		_reader.words_list = words_list
-		_reader.absent = _start.get("absent", [])
-		var checker = load_part.call("format/checker.gd").new()
-		var good: bool = _reader.open(str(_start.get("pack", "")))
-		if good and speak.is_valid():
-			speak.call(_reader)
-		if good:
-			checker.setup(_reader, load_part)
-			checker.check()
-		else:
-			checker.r = _reader
-		# A mistake in another scenario of the pack doesn't matter here. The page sees it the same way.
-		var wrong: Array = checker.stops(str(_start.get("scenario", ""))) if good else _reader.found
-		if not good or not wrong.is_empty():
-			_problem("This scenario has mistakes, so it can't be played.", wrong)
-			return false
-	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")), _start)
-	_written = _s
-	if _s.is_empty():
-		_problem("There is no scenario called \"%s\" in this pack." % str(_start.get("scenario", "")))
+	if not _read():
 		return false
 	if not field.knows_code(str(_s.map.code)):
 		_problem("This version of Defilade doesn't know the map code of this scenario: %s" % str(_s.map.code).left(40))
@@ -434,6 +659,38 @@ func _check(from_menu := true) -> bool:
 	return true
 
 
+# The scenario itself, checked for mistakes.
+func _read() -> bool:
+	# The editor hands over what it has open, already checked, because it may not be in a file yet.
+	_reader = _start.get("reader")
+	if _reader == null:
+		_reader = load_part.call("format/reader.gd").new()
+		_reader.words_list = words_list
+		_reader.absent = _start.get("absent", [])
+		var checker = load_part.call("format/checker.gd").new()
+		var good: bool = _reader.open(str(_start.get("pack", "")))
+		if good and speak.is_valid():
+			speak.call(_reader)
+		if good:
+			checker.setup(_reader, load_part)
+			checker.check()
+		else:
+			checker.r = _reader
+		# A mistake in another scenario of the pack doesn't matter here. The page sees it the same way.
+		var wrong: Array = checker.stops(str(_start.get("scenario", ""))) if good else _reader.found
+		if not good or not wrong.is_empty():
+			_problem("This scenario has mistakes, so it can't be played.", wrong)
+			return false
+	_s = _reader.for_play(str(_start.get("scenario", "")), str(_start.get("campaign", "")), _start)
+	_written = _s
+	if _s.is_empty():
+		_problem("There is no scenario called \"%s\" in this pack." % str(_start.get("scenario", "")))
+		return false
+	if _is_second:
+		_start["reader"] = _reader       # it is read before the map, and checked for this version of the game after it
+	return true
+
+
 # Whether one of these words is anywhere in the scenario. Orders name theirs as `"do": "search"`.
 static func _has_word(data, list: Array) -> bool:
 	if data is Dictionary:
@@ -482,7 +739,7 @@ func _take_level() -> void:
 
 # From empty ground to "ready".
 func _set_up(run: int) -> void:
-	_s = _written.duplicate(true)
+	_bring_in(_noted.from.engine.get("live", {}) if not _noted.is_empty() else {})
 	told.emit({"m": "loading", "part": "works", "share": 0.6})
 	var changed: Array = await land.lay(_s.map, _teams, func(share): told.emit({"m": "loading", "part": "works", "share": 0.6 + 0.2 * share}))
 	if run != _run:
@@ -513,7 +770,9 @@ func _set_up(run: int) -> void:
 	if "fog" in _s.get("needs", []):
 		field.fog_on()
 	_engine = engine_script.new()
-	_engine.setup(_s, self, _engine_start())
+	_engine.setup(_s if _noted.is_empty() else _written, self, _engine_start())
+	if not _noted.is_empty():
+		_engine.live_from_save(from.engine.get("live", {}))
 	_engine.hear({"m": "placed", "missing": short})
 	for message in _seats:
 		_engine.hear(message)
@@ -523,7 +782,9 @@ func _set_up(run: int) -> void:
 	if not _noted.is_empty() and not _engine.is_whole(from.engine):
 		await _give_up("The story in this save is damaged.")
 		return
-	var why: String = await companions.ready(_s, _about(), _noted.get("states", {}))
+	_windows = saves.windows_of(_start if _noted.is_empty() else _noted, _s.get("seats", {}))
+	_way_alone()
+	var why: String = await companions.ready(_s, _about(), _noted.get("states", {}), _windows)
 	if run != _run:
 		return
 	if why != "":
@@ -533,16 +794,33 @@ func _set_up(run: int) -> void:
 		await _begin_in_the_middle(from)
 		return
 	# The game hears a key before our screens do, and asks for some in every frame. Its camera would move behind the briefing.
-	if not _start.has("others"):
+	if not _start.has("others") and not _is_second:
 		_keys.begin_hands(field)
 	is_ = Is.READY
 	told.emit({"m": "ready"})
 
 
 # What a companion hears about the battle, besides its own data and state.
+# In a match online.gd does it, because it knows when the others are in.
+func _way_alone() -> void:
+	if alone_begins.is_valid() and not _start.has("others"):
+		alone_begins.call(_s)
+
+
 func _about() -> Dictionary:
 	return {"scenario": str(_start.get("scenario", "")), "seat": own_seat(), "seats": [own_seat()] + others_there(), "difficulty": str(_picked().get("difficulty", "normal")), "clock": _clock,
-		"players": 1 + (_start.others.size() if _start.get("others") is Array else 0), "test": _start.get("test") == true}
+		"players": 1 + (_start.others.size() if _start.get("others") is Array else 0), "test": _start.get("test") == true, "window": not _is_second, "leader": true, "carried": _start.get("carry", {})}
+
+
+## Why the battle can't go over to this scenario of the same pack, or "".
+func why_not_to(scenario_: String, carry := {}) -> String:
+	if is_ != Is.RUNNING or _adopted:
+		return "No battle of a scenario is running."
+	if _start.get("test") == true:
+		return "A try from the editor stays in its own scenario."
+	if _is_second and JSON.stringify(carry).length() > MOST_FAR:
+		return "It is too much to take along: at most %d letters from a battle in a program of its own." % MOST_FAR
+	return "" if _reader.scenarios.has(scenario_) else "This pack has no scenario \"%s\"." % scenario_.left(60)
 
 
 # --- From a later moment -----------------------------------------------------------------------
@@ -589,7 +867,7 @@ func _begin_in_the_middle(from: Dictionary) -> void:
 		await _give_up("The battle couldn't be started.")
 		return
 	_begun = true
-	var alone := not _start.has("others")
+	var alone := not _start.has("others") and not _is_second
 	if not _noted.is_empty() and alone:        # as after loading: the player looks around first. With others a battle can't stand still
 		get_tree().paused = true
 		_paused = true
@@ -616,7 +894,7 @@ func _begin_in_the_middle(from: Dictionary) -> void:
 		people.protect(p, from.protected[p])
 	is_ = Is.RUNNING
 	_look_at_own()
-	told.emit({"m": "continued", "clock": _clock, "said": from.get("said", []), "above": {}})
+	told.emit({"m": "continued", "clock": _clock, "said": from.get("said", []), "above": _noted.get("above", {})})
 	for message in _engine.picture():
 		_pass_on(message)
 	ticked.emit(_clock)
@@ -683,10 +961,14 @@ func _engine_start() -> Dictionary:
 
 ## Battle time, and what an empty screen has to show now, for somebody who joins.
 func time() -> float:
+	if is_ == Is.APART:
+		return _far.time
 	return _clock if is_ == Is.RUNNING else 0.0
 
 
 func picture() -> Array:
+	if is_ == Is.APART:
+		return _match.picture() if _match != null else []
 	if _engine == null:
 		return []
 	var all: Array = _engine.picture().map(_with_spot).map(_by_the_clock)
@@ -717,7 +999,7 @@ func _begin() -> void:
 func _look_at_own() -> void:
 	var seat := own_seat()
 	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
-	var all := _groups.keys().filter(func(n: String) -> bool: return _groups[n].side == side or side == "" and may_lead(n, seat))
+	var all := _groups.keys().filter(func(n: String) -> bool: return _groups[n].side == side or side == "" and (is_above(seat) or may_lead(n, seat)))
 	# Those of others, or that the player only finds later, count only if there is nobody else.
 	var own := all.filter(func(n: String) -> bool: return may_lead(n, seat) or seat != "" and _groups[n].seat == seat)
 	for some in [own, all]:
@@ -725,7 +1007,11 @@ func _look_at_own() -> void:
 		for n in some:
 			units.append_array(field.able(_units(n)))
 		if not units.is_empty():
-			field.look_at(middle_to_see(units.map(func(u) -> Vector3: return u.global_position)))
+			var at := middle_to_see(units.map(func(u) -> Vector3: return u.global_position))
+			if _is_second:
+				told.emit({"m": "view", "spot": [at.x, at.y, at.z]})
+			else:
+				field.look_at(at)
 			return
 
 
@@ -900,6 +1186,12 @@ func _area(place: String) -> Array:
 	return [] if _s.places.get(place, {}).has("path") else _spot_of(place)
 
 
+## Whether a spot lies in a place of the mission.
+func is_at(place: String, spot: Vector2) -> bool:
+	var area := _area(place)
+	return not area.is_empty() and spot.distance_to(Vector2(area[0].x, area[0].z)) <= area[1]
+
+
 func _moves(place: String) -> bool:
 	var p: Dictionary = _s.places.get(place, {})
 	return p.has("around") or p.has("seen_by")
@@ -989,6 +1281,8 @@ func person(n: String) -> String:
 ## With one name, asked by the engine: `[x, z]` of a group, a person or a place.
 ## With two, asked by the screens: `[x, y, z]` of what to look at. Height is that of the unit, or 0.
 func where(what: String, n := ""):
+	if is_ == Is.APART:
+		return _far.where(what, n)
 	if n == "":
 		var spot := [_middle_of(what)] if _groups.has(what) or _people.has(what) else _spot_of(what)
 		return [spot[0].x, spot[0].z] if not spot.is_empty() and spot[0] != Vector3.INF else null
@@ -1226,12 +1520,14 @@ func live_parts(parts: Dictionary) -> void:
 ## Whether the player may save here: in a battle that runs, and not in a try from the editor. With others only the host, and only in
 ## notes, because the game saves no match.
 func may_save() -> bool:
+	if is_ == Is.APART:
+		return _far.may_save
 	return is_ == Is.RUNNING and not _adopted and not _saving and _start.get("test") != true and (_in_notes() or not _start.has("others") and field.can_save())
 
 
 # Whether this scenario is saved without the game's own saves.
 func _in_notes() -> bool:
-	return _written.get("saved_as", "battle") == "notes"
+	return _written.get("saved_as", "battle") == "notes" or _is_second and not _start.has("others")        # the game saves no battle of a second program for us
 
 
 ## Saves the battle and its story in one of the places this scenario has (`slot` in saves.gd). A save that is there already stays until
@@ -1247,7 +1543,12 @@ func save(place: String) -> void:
 		for i in 2:                  # so that everybody hears that the battle stands still
 			await get_tree().process_frame
 	var why := "The battle is over."
+	var windows: Dictionary = await companions.window_parts() if run == _run else {}
 	if run == _run and is_ == Is.RUNNING:
+		if companions.has_way():
+			_windows = saves.windows_of({"windows": windows}, _s.get("seats", {}))
+			if _windows.size() < windows.size():
+				log_line.emit("What some windows wanted to keep was too much for the save.")
 		var handed: Dictionary = companions.states(_s)
 		if handed.why != "":
 			why = handed.why
@@ -1273,11 +1574,8 @@ func save(place: String) -> void:
 # Everything a save in notes has. Where every man stood, what is broken and how much ammunition is left isn't in there.
 func _write_notes(place: String, states: Dictionary) -> String:
 	var engine: Dictionary = _engine.save()
-	var live = engine.get("live", {})
-	if live is Dictionary and live.values().any(func(x): return (x is Dictionary or x is Array) and not x.is_empty()):
-		return "The battle was changed in Gods Eye View, and this scenario can't be saved with that."
 	return saves.write_notes({"id": str(_start.get("id", "")), "title": _reader.words(_s.get("title", _s.name)), "print": saves.print_of(_written), "start": _start_to_save(),
-		"clock": _clock, "from": _moment(engine), "states": states, "seats": engine.seats.keys().filter(func(n): return engine.seats[n] == "player")}, place)
+		"clock": _clock, "from": _moment(engine), "states": states, "windows": _windows, "above": above.call() if above.is_valid() else {}, "seats": engine.seats.keys().filter(func(n): return engine.seats[n] == "player")}, place)
 
 
 # This moment in the shape that `moment` in story/dry_run.gd gives.
@@ -1325,6 +1623,8 @@ func _note_story(handed := {}) -> Dictionary:
 			story["lacks"] = handed.why
 		elif not handed.states.is_empty():
 			story["states"] = handed.states
+		if not _windows.is_empty():
+			story["windows"] = _windows
 		for p in _people:
 			if is_instance_valid(_people[p]):
 				_people[p].set_meta(&"scenario_person", p)
@@ -1561,7 +1861,9 @@ func _take_over(story: Dictionary) -> String:
 	if story.has("lacks"):
 		return str(story.lacks).left(400)
 	var run := _run
-	why = await companions.ready(_s, _about(), story.get("states", {}))
+	_windows = saves.windows_of(story, _s.get("seats", {}))
+	_way_alone()
+	why = await companions.ready(_s, _about(), story.get("states", {}), _windows)
 	if run != _run:
 		return ""                    # the player has left meanwhile
 	if why != "":
@@ -1602,10 +1904,15 @@ func _with_live(saved: Dictionary) -> String:
 	if got[1] != "":
 		return got[1]
 	saved["live"] = got[0]
-	_s = _written.duplicate(true)
-	for part in got[0]["in"]:            # what was taken out stays known, as in `live_parts`
-		_s[part] = _s.get(part, {}).merged(got[0]["in"][part].duplicate(true), true)
+	_bring_in(got[0])
 	return ""
+
+
+# What was taken out stays known, as in `live_parts`.
+func _bring_in(live: Dictionary) -> void:
+	_s = _written.duplicate(true)
+	for part in live.get("in", {}):
+		_s[part] = _s.get(part, {}).merged(live["in"][part].duplicate(true), true)
 
 
 # Whether what a save says about groups, orders and people fits this scenario and has the right shape.
@@ -1633,6 +1940,11 @@ func _is_ours(story: Dictionary) -> bool:
 # --- The clock ---------------------------------------------------------------------------------
 
 func _process(seconds: float) -> void:
+	if is_ == Is.APART:
+		if get_tree().paused != _paused:
+			_paused = get_tree().paused
+			told.emit({"m": "paused", "on": _paused})
+		return
 	_hear_loading()
 	if not is_ in [Is.READY, Is.RUNNING, Is.OVER]:
 		return
@@ -1641,7 +1953,7 @@ func _process(seconds: float) -> void:
 		return
 	if is_ == Is.READY:
 		return
-	if _engine != null and _s.get("colours") != "by_side":
+	if _engine != null and _s.get("colours") != "by_side" and not is_above(own_seat()):
 		shades.tick(seconds, func(u) -> bool: return not may_choose(u))
 	if get_tree().paused != _paused:
 		_paused = get_tree().paused
@@ -1757,9 +2069,23 @@ func may_choose(u) -> bool:
 ## So a host without a role, who only leads from above, can't take anybody's units in their own view.
 func may_lead(n: String, seat: String) -> bool:
 	var g: Dictionary = _groups[n]
-	if not _open_to_players(g):
+	if not _open_to_players(g) or is_above(seat):
 		return false
 	return g.seat in ["", seat] or not _start.has("others")
+
+
+## A role that belongs to no side, such as one made for Gods Eye View: whoever has it leads nobody in the ordinary way.
+func is_above(seat: String) -> bool:
+	return _s.get("seats", {}).has(seat) and str(_s.seats[seat].get("side", "")) == ""
+
+
+## Whether nobody on the field, or still to come, is this seat's to lead. Without a side that is always so.
+func leads_nobody(seat: String) -> bool:
+	var side := str(_s.get("seats", {}).get(seat, {}).get("side", ""))
+	for n in _groups:
+		if side != "" and _groups[n].side == side and _open_to_players(_groups[n]) and _groups[n].seat in ["", seat]:
+			return false
+	return true
 
 
 static func _open_to_players(g: Dictionary) -> bool:
@@ -1768,6 +2094,8 @@ static func _open_to_players(g: Dictionary) -> bool:
 
 ## For somebody who joined: the numbers of the men and vehicles on their side that aren't theirs to lead, for `keep_off` in reins.gd.
 func not_theirs(seat: String) -> Dictionary:
+	if is_ == Is.APART:
+		return _match.not_theirs(seat) if _match != null else {"men": [], "vehicles": []}
 	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
 	var units := []
 	for n in _groups:
@@ -1780,6 +2108,8 @@ func not_theirs(seat: String) -> Dictionary:
 
 ## The groups of this seat that the story or the host leads for now, and whether each holds its fire.
 func borrowed(seat: String) -> Dictionary:
+	if is_ == Is.APART:
+		return _match.borrowed(seat) if _match != null else {}
 	var side: String = _s.get("seats", {}).get(seat, {}).get("side", "")
 	var out := {}
 	for n in _groups:
@@ -2708,7 +3038,7 @@ func _again(fresh := false) -> void:
 	told.emit({"m": "left", "then": "again"})
 	mines.take_up()
 	_noted = {}                      # from the beginning
-	await field.clear()
+	await field.clear(_is_second)
 	if run != _run:
 		return
 	if not field.is_open():
@@ -2748,6 +3078,8 @@ func let_go() -> void:
 		return release()
 	if is_ == Is.IDLE:
 		return
+	if is_ == Is.APART:
+		_leave_apart("menu")
 	is_ = Is.LEAVING
 	_run += 1
 	get_tree().paused = false
@@ -2807,6 +3139,8 @@ func _let_go_of_engine() -> void:
 	_keys.end()
 	shades.let_go()
 	companions.left()
+	if alone_ends.is_valid() and not _start.has("others"):
+		alone_ends.call()
 	if _engine != null:
 		report = _engine.report()
 		report["log"] = _engine.what_happened()
@@ -2848,6 +3182,8 @@ func _give_up(text: String) -> void:
 	is_ = Is.LEAVING
 	_run += 1
 	_let_go_of_engine()
+	if _is_second:                   # the window has to hear why before the line to it is gone. Then it leaves, and that ends this program
+		return _problem(text)
 	land.give_back()
 	field.leave()
 	await _wait_for_menu()

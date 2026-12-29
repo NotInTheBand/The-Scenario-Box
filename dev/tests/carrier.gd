@@ -164,6 +164,29 @@ func test_order_and_size() -> void:
 	_check("8 KB from a guest", a.line.send("zoo", 0, large.slice(0, 8192), true) and not a.line.send("zoo", 0, large.slice(0, 8193), true))
 
 
+func test_beside() -> void:
+	var a := _pc(501, 76)
+	var all := [host, a]
+	host.line.begin(["zoo", "bags"], false, true)
+	a.line.begin(["zoo", "bags"], true, true)
+	_go(all)
+	var one := PackedByteArray(); one.resize(12 * 1024)
+	var went := 0
+	for i in 500:                       # 240 KB a second for 25 s, more than what is at hand
+		went += int(host.line.send("zoo", 1, one, true))
+		_go(all, 0.05)
+	var got: int = a.mods.all.zoo.heard.filter(func(x): return x[0] == "came").size()
+	_check("ten times as much between two programs on one PC (%d, %d)" % [went, got], went == 500 and got >= 498 and a.notes.is_empty())
+	host.line.begin(["zoo", "bags"], false)
+	a.line.begin(["zoo", "bags"], true)
+	_go(all)
+	went = 0
+	for i in 500:
+		went += int(host.line.send("zoo", 1, one, true))
+		_go(all, 0.05)
+	_check("and the next match with a friend has what it always had (%d)" % went, went in range(80, 100))
+
+
 func test_too_much() -> void:
 	var a := _pc(501, 76); var b := _pc(502, 77)
 	var all := [host, a, b]

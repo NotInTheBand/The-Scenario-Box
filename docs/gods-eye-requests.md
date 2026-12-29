@@ -10,7 +10,7 @@ The window that asks is somebody else's computer, and its copy of the mod can be
 2. **Clean.** Letters that can't be seen are taken out of texts. A number beyond 100,000, something nested too deep, or anything that isn't plain data is refused as `wrong`.
 3. **Shape.** `actions.gd` knows what belongs into each action.
 4. **What only the battle fills in.** Some fields say how something is taken back (`INNER` and `INNER_IN` in `gate.gd`), and new things get their names from the battle. A window that sends one hears `wrong`. Taking back is a request of its own, without data. Single men are named by their number in the match (`@412`).
-5. **May they?** The rights are asked at the moment in which the request is done, not when it arrives. So taking them away counts for what is still on its way. Keeping the battle as a scenario and holding the clock are the leader's alone. Ending the battle is for the leader and for a role that belongs to no side, also when it happens through a trigger. The answer is `not_yours`.
+5. **May they?** The rights are asked at the moment in which the request is done, not when it arrives. So taking them away counts for what is still on its way. Keeping the battle as a scenario and holding the clock are the leader's alone. Ending the battle is for the leader and for a role that belongs to no side, also when it happens through a trigger, or when a sleeping trigger that does it is turned on. The answer is `not_yours`.
 6. **How much one person leaves.** At most 100 triggers, 100 places and 40 goals at a time. Then `no`, until one is taken out.
 7. **The rest** the parts of the mode know, as they do for the host: is it still there, is there room, does the mission stay sound.
 

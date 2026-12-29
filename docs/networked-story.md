@@ -1,6 +1,6 @@
 # The story of a battle in every window
 
-**Not switched on (December 2026).** Nothing in the mod uses these two files yet. In a match the story goes through `online/story.gd` and the lobby's notes, as `together.md` says. Tried only outside the game: every mission that comes with the mod, over a made-up connection.
+**Not switched on (December 2026).** In a match the story goes through `online/story.gd` and the lobby's notes, as `together.md` says. Tried only outside the game: every mission that comes with the mod, over a made-up connection, and whole matches of three windows in a made-up game.
 
 A battle and the window that shows it may be in two programs, or on two PCs. The story then has to reach each window, also one that comes late or was cut off for a while. Two files do that:
 
@@ -46,10 +46,20 @@ Who asks comes from the connection, never from the message. If an answer to a qu
 
 `story_battle.gd` keeps what was said, so a save doesn't need a window any more: `said` and `take_said`. After loading, `continued` makes it work out everything anew from the engine's picture.
 
+## In a match
+
+`STORY` in `online/way_switch.gd` chooses the road, for a whole match and for everybody in it. It only counts together with `ON`, and only tests set it. With it, `online/story_road.gd` puts the two files in their places as a part of `joining.gd`:
+
+- The notes still say who is in the battle and what time it is there, and carry what concerns Gods Eye View (`eye`, `reins`, calls for the host). `by_way` in `story.gd` keeps everything else off them, so nothing arrives twice.
+- Only one of the two tells the engine whose seat is taken. By the way, whoever leaves is gone at once, and whoever drops out after 15 seconds of battle.
+- The host's own window hears the story directly, as before.
+- A joined player who comes late or comes back can read on the pause page what was said before. By the notes they can't.
+- Whoever is on no side sees what any side sees, as in `story.gd`.
+
 ## Before it is switched on
 
-- `battle.gd` has to pass its messages here, and `screens.gd` has to take `known`, `own_soldier` and `said_before`.
-- The sentences with which a request is refused need their places under `why.` in `text/en.json`.
 - It has to be seen between two real PCs. Until then matches stay with the notes.
+- `own_soldier` isn't used yet: neither `battle.gd` fills it in nor do the screens take it.
+- After a match goes on from a save, a joined player reads only what was said since then.
 
 After a change run `dev/tests/windows.gd`. It plays every mission and compares what stands in each window, by both ways. With `-- real` it goes over `online/way_*.gd` instead of the made-up way.

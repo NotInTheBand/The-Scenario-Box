@@ -1485,6 +1485,90 @@ func test_mistakes_in_roles() -> void:
 		o[0].scenarios.ridge = before
 
 
+const ABOVE := {"name": "God", "gods_eye": "yes"}
+# With such a role in the example: [what is changed, what it becomes, what has to be said]
+const ABOVE_MISTAKES := [
+	["seats.god.gods_eye", "no", "For a role this is"],
+	["seats.god.gods_eye", true, "For a role this is"],
+	["seats.god.gods_eye", {"units": true}, "Nothing is allowed here"],
+	["seats.god.gods_eye", [], "Nothing is in this list"],
+	["seats.god.gods_eye", ["unit"], "units"],
+	["seats.god.gods_eye", ["units", "units", "units", "units", "units", "units"], "Name each once"],
+	["seats.god.host", "yes", "true or false"],
+	["seats.god.side", "norht", "no side called"],
+	["seats.god.side", "east", "led by \"players\""],
+	["seats.god.if_empty", "commander", "This does nothing"],
+	["seats.scouts.if_empty", "god", "is on no side"],
+	["seats.scouts.host", true, "is it already"],
+	["seats", {"god": {"name": "God", "gods_eye": "yes"}}, "it has no seat"],
+	["seats.god", {"name": "God"}, "side"],
+	["groups.medics.seat", "god", "on another side"],
+]
+
+
+# A role that leads from above, also one on no side. While the words are marked as not built, no scenario may use them.
+func test_roles_from_above() -> void:
+	var o := opened(ROLES)
+	for field in ["gods_eye", "host"]:
+		if words.parts.seats.fields[field].has("soon"):
+			var before := _changed(o[0], "seats.commander." + field, {"gods_eye": "yes", "host": true}[field])
+			check(o[0].found.any(func(f): return f.level == "error" and f.where == "seats.commander." + field), "%s isn't there yet: %s" % [field, o[0].found])
+			o[0].scenarios.ridge = before
+	o[0].words_list = words.duplicate(true)
+	o[0].words_list.gods_eye.limits.erase("soon")
+	for field in ["gods_eye", "host"]:
+		o[0].words_list.parts.seats.fields[field].erase("soon")
+	for eye in ["yes", ["units", "messages"]]:
+		_changed(o[0], "seats.god", ABOVE.merged({"host": true, "gods_eye": eye}, true))
+		same(o[0].found.filter(func(f): return not f.where.begins_with("map")).map(func(f): return f.text), [], "a role on no side, %s" % [eye])
+	for wrong in ABOVE_MISTAKES:
+		var s: Dictionary = _changed(o[0], wrong[0], wrong[1])
+		check(o[0].found.any(func(f): return (f.text + str(f.get("near", ""))).contains(wrong[2])), "%s = %s is found. Said was: %s" % [wrong[0], wrong[1], o[0].found.map(func(f): return f.text)])
+		o[0].scenarios.ridge = s
+	_changed(o[0], "seats.commander.gods_eye", "yes")
+	check(not o[0].found.any(func(f): return f.level == "error"), "with a side it leads soldiers as well")
+	# Nobody but whoever leads from above: then the sides belong to the AI and the story.
+	_changed(o[0], "sides.west.led_by", "ai")
+	for g in o[0].scenarios.ridge.groups.values():
+		g.erase("seat")
+		g.erase("with")
+	_changed(o[0], "seats", {"god": ABOVE.duplicate()})
+	check(not o[0].found.any(func(f): return f.where.begins_with("seats") or f.where.begins_with("sides")), "alone in a battle to watch: %s" % [o[0].found.map(func(f): return [f.where, f.text])])
+
+
+# Somebody who leads only from above is on no side: they decide nothing for those who play, lose nothing and win nothing.
+func test_who_leads_from_above_in_a_battle() -> void:
+	var god := {"seats": {"god": {"side": "", "name": "God", "gods_eye": "yes"}}}
+	var all := {"seats": {"one": "player", "two": "player", "god": "player"}, "host": "god"}
+	var p := play(ask("everyone").merged(god), all).run(5)
+	same(p.shown("ask")[0].seats, ["one", "two"], "a question to everyone is for those with a side")
+	p = play(ask("god").merged(god), all).run(5)
+	same(p.shown("ask")[0].seats, ["god"], "unless they are asked by name")
+	var alone := {"seats": {"one": "empty", "two": "empty", "god": "player"}, "host": "god"}
+	p = play(ask("everyone").merged(god), alone).run(5)
+	same(p.shown("ask")[0].seats, ["god"], "or nobody else is there")
+	var nobody := {"us": {"side": "west", "units": ["rifles"], "at": "farm", "owner": "player"}}
+	p = play({"groups": nobody}.merged(god), alone).run(3)
+	check(p.orders("owner").filter(func(m): return m.group == "us").all(func(m): return m.who != "player"), "men of a side without players aren't theirs: %s" % [p.orders("owner")])
+	p.f.men("us", 0); p.f.men("more", 0); p.run(20)
+	same(p.shown("end").size(), 0, "with nobody but them no side is wiped out")
+	p = play(god, all).run(3)
+	p.f.men("us", 0); p.f.men("more", 0); p.run(20)
+	same(p.shown("end").map(func(m): return [m.result, m.has("nobody_left")]), [["lost", true]], "with others it's lost as always")
+	check(not p.shown("end")[0].get("results", {}).has(""), "and no result for no side")
+	p = play(god, all).run(30)
+	var before: int = p.shown("card").size()
+	p.e.hear({"m": "seat", "seat": "god", "state": "empty"}); p.run(2)
+	same(p.shown("card").size(), before, "nobody hears that their men have a new leader")
+	p = play({"talks": {"t": {"lines": [line("ann", 30.0)]}}, "events": {"e": {"when": {"after": "0:01"}, "do": [{"talk": "t"}, {"card": "x"}]}}}.merged(god), {"seats": {"one": "player", "god": "player"}}).run(3)
+	p.e.hear({"m": "skip", "talk": "t", "line": 1}); p.run(2)
+	same(p.shown("card").size(), 1, "the only one with soldiers skips what is said without asking them")
+	same(play({"seats": {"god": god.seats.god, "one": base().seats.one}}).e.save().seats.find_key("player") != "god", true, "nobody is taken for them by mistake")
+	# A battle to watch: no side is led by people.
+	p = play({"sides": {"west": {"led_by": "ai"}, "east": {"led_by": "ai"}}, "events": {"e": {"when": {"after": "0:05"}, "do": [{"end": "won"}]}}}.merged(god), alone).run(10)
+	same(p.shown("end").size(), 1, "a battle between two AIs begins and ends")
+
+
 # Checks with one thing changed. Gives the scenario as it was, to put back.
 func _changed(reader, spot: String, value, n := "ridge") -> Dictionary:
 	var before: Dictionary = reader.scenarios[n]
@@ -1594,9 +1678,10 @@ func test_difficulty() -> void:
 
 func test_gods_eye() -> void:
 	var rights = load(HOME + "gods_eye/rights.gd")
+	rights.limits = load(HOME + "gods_eye/limits.gd")
 	same(words.gods_eye.parts.keys(), rights.PARTS, "the list and the part that answers know the same")
 	for x in [[null, rights.PARTS, true], ["yes", rights.PARTS, true], ["no", [], true], [["messages", "units"], ["units", "messages"], true],
-			["maybe", [], false], [[], [], false], [["units", "units"], ["units"], true], [["tanks"], [], false], [[1, {}], [], false], [7, [], false], [{"units": true}, [], false], [true, [], false]]:
+			["maybe", [], false], [[], [], false], [["units", "units"], ["units"], true], [["tanks"], [], false], [[1, {}], [], false], [7, [], false], [{"units": true}, [], false], [{"can": 7}, [], false], [{"can": {"x": 1}}, [], false], [true, [], false]]:
 		var o := opened(ROLES)
 		if x[0] != null:
 			o[0].scenarios.ridge["gods_eye"] = x[0]
@@ -1604,6 +1689,107 @@ func test_gods_eye() -> void:
 		var found: Array = o[0].found.filter(func(f): return f.level == "error").map(func(f): return f.text)
 		check(found.is_empty() == x[2], "%s in a scenario: %s" % [x[0], found])
 		same(rights.allowed(o[0].scenarios.ridge), x[1], "%s allows" % [x[0]])
+
+
+const LIMITS := {"resources": {"men_left": {"name": "Men", "sign": "men", "each_minute": 2.5}},
+	"can": {"squads": {"do": "bring", "units": ["rifles", "mg"], "side": "west", "costs": {"men_left": 8}, "for_each": "man", "places": ["ridge_top"], "led_by": {"ridge_top": "commander"}},
+		"tanks": {"do": "bring", "units": ["tank"], "side": ["west", "east"], "led_by": "ai", "most": 1}, "smoke": {"do": "smoke", "for": "0:25", "rest": "1:00"}}}
+# [where in the limits of a role on no side, what stands there, what has to be said]
+const LIMITS_WRONG := [
+	["can", {}, "Nothing is allowed here"], ["can", 5, "entries with names"], ["resources", [], "entries with names"], ["money", 1, "isn't known here"],
+	["resources.gold", {"name": "Gold"}, "no value called \"gold\""], ["resources.men_left.name", null, "Text is missing"], ["resources.men_left.sign", "gold", "no sign called"],
+	["resources.men_left.each_minute", -1, "from 0 to 1000"], ["resources.men_left.each_minute", "5", "has to be a number"], ["resources.men_left", 3, "an entry with { }"],
+	["can.squads.do", "kill", "no kind of help"], ["can.squads.do", null, "missing"], ["can.squads.costs.gold", 1, "no resource called"], ["can.squads.costs.men_left", 61, "Nobody can ever pay"],
+	["can.squads.costs.men_left", 1.5, "whole number"], ["can.squads.costs.men_left", -1, "whole number"], ["can.squads.costs", [], "entries with names"], ["can.squads.for_each", "squad", "no way to count"], ["can.squads.for_each", "vehicle", "is a squad on foot"], ["can.squads.units", ["rifles", "truck"], "is a vehicle, so it costs"],
+	["can.squads.most", 0, "from 1 to 1000"], ["can.squads.most", 1.5, "whole number"], ["can.squads.rest", 60, "minutes and seconds"], ["can.squads.places", ["moon"], "no place called"],
+	["can.squads.places", [], "Nothing is in this list"], ["can.squads.places", null, "goes by \"places\""], ["can.squads.enemy_at_least", 501, "from 0 to 500"], ["can.squads.units", ["rifels"], "no unit called"],
+	["can.squads.units", null, "which units"], ["can.squads.units", "rifles", "has to be a list"], ["can.squads.side", null, "on no side"], ["can.squads.side", "moon", "no side called"],
+	["can.squads.led_by", "nobody", "no seat called"], ["can.squads.led_by", {"moon": "me"}, "isn't one of"], ["can.squads.led_by", {}, "doesn't say who leads"], ["can.squads.side", "east", "isn't on the side"],
+	["can.squads.led_by", ["ai"], "name of a seat"], ["can.tanks.units", ["tank", "mg"], "which price counts"], ["can.smoke.size", "large", "does nothing together"], ["can.smoke.for", 20, "minutes and seconds"],
+	["can.x", 7, "an entry with { }"], ["can.Bad Name", {"do": "say"}, "isn't a name"], ["can.mines", {"do": "lay_mines"}, "on no side"], ["can.mines", {"do": "lay_mines", "side": ["west"], "count": 61}, "belong to one side"],
+	["can", {"talk": {"do": "say"}}, "ever runs out"], ["can", {"talk": {"do": "say", "most": 2}}, "Nothing costs this"],
+]
+
+
+func _limited(limits: Dictionary) -> Array:
+	var o := opened(ROLES)
+	o[0].words_list = words.duplicate(true)
+	o[0].words_list.gods_eye.limits.erase("soon")
+	o[0].scenarios.ridge["values"] = o[0].scenarios.ridge.get("values", {}).merged({"men_left": {"type": "number", "start": 60, "least": 0, "most": 60}})
+	o[0].scenarios.ridge["places"] = o[0].scenarios.ridge.get("places", {}).merged({"ridge_top": {"at": [0, 0], "radius": 50}})
+	o[0].scenarios.ridge["gods_eye"] = "no"
+	o[0].scenarios.ridge["wiped_out"] = "goes_on"
+	_changed(o[0], "seats.god", {"name": "God", "gods_eye": limits})
+	return o
+
+
+func test_limits_from_above() -> void:
+	var about := func(o: Array) -> Array: return o[0].found.filter(func(f): return "gods_eye" in f.where)
+	var o := _limited(LIMITS.duplicate(true))
+	same(about.call(o).map(func(f): return f.text), [], "limits of a role")
+	o[0].words_list = words
+	if words.gods_eye.limits.has("soon"):
+		_changed(o[0], "minutes", 5)
+		check(about.call(o).any(func(f): return f.level == "error" and f.text.contains("planned")), "not before it is built")
+	for x in LIMITS_WRONG:
+		var limits: Dictionary = LIMITS.duplicate(true)
+		var into := limits
+		var path: PackedStringArray = x[0].split(".")
+		for step in path.slice(0, -1):
+			into = into[step]
+		if x[1] == null:
+			into.erase(path[-1])
+		else:
+			into[path[-1]] = x[1]
+		o = _limited(limits)
+		check(about.call(o).any(func(f): return f.text.contains(x[2])), "%s = %s is found. Said was: %s" % [x[0], x[1], about.call(o).map(func(f): return f.text)])
+	# What such a number has to be, and who else has the view.
+	o = _limited(LIMITS.duplicate(true))
+	_changed(o[0], "gods_eye", "yes")
+	check(o[0].found.any(func(f): return f.level == "remark" and f.text.contains("in another role still has")), "the host without limits is mentioned")
+	_changed(o[0], "values.men_left.least", 5)
+	check(o[0].found.any(func(f): return f.text.contains("needs \"least\": 0")), "it has to go down to 0")
+	_changed(o[0], "values.men_left", {"type": "switch", "start": true})
+	check(o[0].found.any(func(f): return f.text.contains("isn't a number in")), "it has to be a number")
+	o = _limited(LIMITS.duplicate(true))
+	_changed(o[0], "events.ticking", {"do": [{"countdown": "men_left", "for": "0:30"}]})
+	check(o[0].found.any(func(f): return f.text.contains("can't be a countdown, too")), "no countdown: %s" % [o[0].found.map(func(f): return f.text)])
+	# Men who can still be sent don't keep a battle going by themselves.
+	var about_help := func(all: Array) -> bool: return all[0].found.any(func(f): return f.level == "remark" and f.text.contains("if help may still come"))
+	o = _limited(LIMITS.duplicate(true))
+	check(not about_help.call(o), "it goes on")
+	o[0].scenarios.ridge.erase("wiped_out")
+	_changed(o[0], "minutes", 5)
+	check(about_help.call(o), "lost although somebody could still send men")
+	var only_theirs: Dictionary = LIMITS.duplicate(true)
+	only_theirs.can.erase("squads")
+	only_theirs.can.tanks.side = "east"
+	_changed(o[0], "seats.god.gods_eye", only_theirs)
+	check(not about_help.call(o), "not for men of the enemy")
+	# One resource, two roles: it comes back once.
+	o = _limited(LIMITS.duplicate(true))
+	var more: Dictionary = LIMITS.duplicate(true)
+	more.resources.men_left.each_minute = 4
+	_changed(o[0], "seats.other_god", {"name": "Another", "gods_eye": more})
+	same(o[0].found.filter(func(f): return f.text.contains("the larger number counts")).map(func(f): return f.where), ["seats.god.gods_eye.resources.men_left.each_minute"], "said once, at the smaller one")
+	# The same for the scenario. Its own role has a side, so it can be left out.
+	o = _limited(LIMITS.duplicate(true))
+	var own: Dictionary = LIMITS.duplicate(true)
+	own.can.squads.erase("side")
+	_changed(o[0], "gods_eye", own)
+	same(o[0].found.filter(func(f): return f.where.begins_with("gods_eye")).map(func(f): return f.text), [], "limits of a scenario")
+	var rights = load(HOME + "gods_eye/rights.gd")
+	rights.limits = load(HOME + "gods_eye/limits.gd")
+	same(rights.allowed(o[0].scenarios.ridge), ["units", "effects"], "the parts that these need")
+	same(rights.of_role(o[0].scenarios.ridge, "god"), ["units", "effects"], "of a role, too")
+	# Every name in it is known by whoever renames something.
+	var mentions = load(HOME + "edit/mentions.gd").new()
+	mentions.setup(words, load(HOME + "format/map_data.gd").new())
+	var got := {}
+	for m in mentions.of(o[0].scenarios.ridge):
+		if m.id == "gods_eye" or m.id == "seats.god":
+			got[m.to] = got.get(m.to, 0) + 1
+	same([got.get("values.men_left"), got.get("places.ridge_top"), got.get("seats.commander")], [4, 4, 2], "names in both limits: %s" % got)
 
 
 func test_dismount() -> void:
@@ -1614,6 +1800,115 @@ func test_dismount() -> void:
 		_changed(o[0], "minutes", 5)
 		var found: Array = o[0].found.filter(func(f): return f.level == "error").map(func(f): return f.text)
 		check(found.is_empty() == x[1], "dismount %s in a scenario: %s" % [x[0], found])
+
+
+# What costs something from above, in a dry run: [the lines of the plan, what is said about its shape].
+const PAID_ABOVE := {
+	"resources": {"supplies": {"name": "Supplies", "each_minute": 20}},
+	"can": {
+		"squads": {"do": "bring", "units": ["rifles", "mg"], "side": "west", "costs": {"supplies": 2}, "for_each": "man", "places": ["camp", "ridge"], "led_by": {"camp": "commander", "ridge": "me"}, "enemy_at_least": 50},
+		"trucks": {"do": "bring", "units": ["truck"], "side": "west", "led_by": "ai", "most": 1},
+		"smoke": {"do": "smoke", "for": "0:25", "costs": {"supplies": 5}, "rest": "1:00"},
+		"lead": {"do": "order"}, "well": {"do": "heal", "costs": {"supplies": 1}, "for_each": "man"}, "fill": {"do": "refill"}, "off": {"do": "remove"},
+	},
+}
+const PAID_ABOVE_WRONG := [
+	[{"above": "tanks"}, "no \"tanks\" under"], [{"above": "smoke"}, "needs \"place\""], [{"above": "smoke", "place": "moon"}, "no place called"], [{"above": "smoke", "place": [1]}, "two numbers"],
+	[{"above": "smoke", "place": "camp", "by": "commander"}, "has no \"smoke\""], [{"above": "smoke", "place": "camp", "units": ["mg"]}, "isn't known here"], [{"above": "lead", "group": "nobody", "place": "camp"}, "no group called"],
+	[{"above": "squads", "units": ["tank"], "place": "camp"}, "isn't one of"], [{"above": "squads", "units": "mg", "place": "camp"}, "is a list"], [{"above": "squads", "units": ["mg:0"], "place": "camp"}, "isn't one of"],
+	[{"above": "squads", "units": ["mg"], "place": "camp", "side": "north"}, "no side called"], [{"above": "squads", "units": ["mg"], "place": "camp", "as": "guard"}, "another group"], [{"above": "squads", "units": ["mg"], "place": "camp", "as": "A b"}, "small letters"],
+	[{"above": "off", "group": "guard", "refused": 1}, "true or false"], [{"above": 7}, "under"], [{"above": "squads", "units": ["mg", "rifles:3"], "place": [3, 4.5], "by": "god", "as": "help", "refused": true, "note": "x"}, ""],
+]
+
+
+func _paid_above(plan: Array, change := Callable()) -> Dictionary:
+	var o := opened(ROLES)
+	var s: Dictionary = o[0].for_play("ridge").duplicate(true)
+	s["values"] = s.values.merged({"supplies": {"type": "number", "start": 20, "least": 0, "most": 30}})
+	s.seats["god"] = {"side": "", "name": "God", "gods_eye": PAID_ABOVE.duplicate(true)}
+	s["gods_eye"] = "no"
+	s.events["spent"] = {"when": {"is": "=supplies < 5"}, "do": [{"wait": "0:01"}]}
+	s.events["they_came"] = {"when": {"enters": "ridge", "who": "west"}, "do": [{"wait": "0:01"}]}
+	if change.is_valid():
+		change.call(s)
+	s["sums"] = {}
+	find_sums(s.events, s["sums"])
+	var dry = load(HOME + "story/dry_run.gd").new()
+	dry.know_limits(load(HOME + "story/from_above.gd"), load(HOME + "gods_eye/limits.gd"))
+	var whole := {"scenario": "ridge", "minutes": 4, "then": plan}
+	same(dry.mistakes(whole, {"ridge": s}, o[0].pack.people), [], "the plan has the right shape")
+	dry.begin(load(HOME + "story/engine.gd").new(), s, whole, words, func(x): return str(x))
+	return {"dry": dry, "s": s}
+
+
+func _said(dry) -> String:
+	return "\n".join(dry.told.map(func(x): return x.text))
+
+
+func test_somebody_above_in_a_dry_run() -> void:
+	var got := _paid_above([])
+	got.dry.finish()
+	var s: Dictionary = got.s
+	for x in PAID_ABOVE_WRONG:
+		var said: Array = load(HOME + "story/dry_run.gd").mistakes({"scenario": "ridge", "then": [x[0].merged({"at": "1:00"})]}, {"ridge": s})
+		check(said == [] if x[1] == "" else "".join(said).contains(x[1]), "%s: %s" % [x[0], said])
+	# 20 are there, a machine gun with four men costs 8, and one comes back every three seconds.
+	got = _paid_above([{"at": "0:01", "above": "squads", "units": ["mg"], "place": "camp", "as": "help"}, {"at": "0:02", "above": "smoke", "place": [0, 0]}, {"at": "0:03", "above": "squads", "units": ["rifles"], "place": "camp", "refused": true},
+		{"at": "0:30", "above": "smoke", "place": "camp", "refused": true}, {"at": "0:31", "kill": "help", "leave": 1}, {"at": "0:32", "above": "well", "group": "help"}, {"at": "0:33", "above": "fill", "group": "help"},
+		{"at": "1:05", "above": "smoke", "place": "camp"}, {"at": "1:06", "above": "lead", "group": "help", "place": "ridge", "refused": true}, {"at": "1:07", "above": "off", "group": "help"}])
+	var dry = got.dry
+	var seen := {}
+	while dry.is_running():
+		dry.step()
+		if absf(dry.t - 0.5) < 0.01:
+			seen["start"] = dry.above.state(dry, "god")
+		if absf(dry.t - 2.5) < 0.01:
+			seen["paid"] = dry.above.state(dry, "god")
+			seen["group"] = [dry.groups.help.men, dry._where("help").map(roundi), dry.engine.about_group("help").owner, dry.engine.about_group("help").seat]
+		if absf(dry.t - 33.5) < 0.01:
+			seen["full"] = dry.groups.help.men
+		if absf(dry.t - 230.0) < 0.05:
+			seen["late"] = dry.above.state(dry, "god")
+	var said := _said(dry)
+	var report: Dictionary = dry.finish()
+	same(report.wrong, [], "it goes as the plan says: %s" % said)
+	same(seen.start.resources.supplies, {"has": 20.0, "most": 30.0}, "what is there at first")
+	check(seen.start.can.squads == {"left": -1, "lacks": {}} and seen.start.can.trucks.left == 1, "what it can afford then: %s" % seen.start)
+	same(seen.group, [4, [0, 200], "player", "commander"], "they are there, and belong to whom the maker says")
+	same(seen.paid.resources.supplies.has, 7.0, "both are paid")
+	check(seen.paid.can.squads.lacks.why == "costs" and absf(seen.paid.can.squads.lacks["in"] - 0.5) < 0.2, "the next one can be paid in a moment: %s" % seen.paid.can.squads)
+	check(seen.paid.can.smoke.lacks.why == "waits" and absf(seen.paid.can.smoke.lacks["in"] - 59.5) < 0.3, "and smoke has to wait: %s" % seen.paid.can.smoke)
+	same(seen.full, 4, "filled up")
+	same(seen.late.resources.supplies.has, 30.0, "never more than fits")
+	check(said.contains("it costs 16 supplies, and there are 7") and said.contains("led by somebody else") and not dry.groups.has("help"), "it says why not: %s" % said)
+	# A plan that is wrong about it says so, both ways.
+	dry = _paid_above([{"at": "0:01", "above": "trucks", "units": ["truck"], "place": "camp"}, {"at": "0:02", "above": "trucks", "units": ["truck"], "place": "camp"}, {"at": "0:03", "above": "squads", "units": ["mg"], "place": "ridge"},
+		{"at": "0:04", "above": "squads", "units": ["mg"], "place": [900, 900]}, {"at": "0:05", "above": "smoke", "place": "camp", "refused": true}]).dry
+	while dry.is_running():
+		dry.step()
+	report = dry.finish()
+	same(report.wrong.map(func(x): return x.get_slice(": ", 0) if "should have worked" in x else x), ["At 0:02 \"trucks\" from above should have worked, but", "At 0:03 \"squads\" from above should have worked, but",
+		"At 0:04 \"squads\" from above should have worked, but", "At 0:05 \"smoke\" from above should have been refused, and it worked."], "what came out otherwise: %s" % [report.wrong])
+	same(dry.groups.keys().filter(func(n): return n.begins_with("eye_")), ["eye_group_1"], "one truck, with a name of its own")
+	# The story hears of all of it.
+	dry = _paid_above([{"at": "0:01", "kill": "enemy"}, {"at": "0:02", "above": "squads", "units": ["mg", "mg"], "place": "ridge"}, {"at": "0:10", "above": "squads", "units": ["mg"], "place": "ridge", "refused": true}, {"at": "0:20", "above": "squads", "units": ["mg:1"], "place": "ridge"}],
+		func(s_): s_.seats.god.gods_eye.resources.supplies.erase("each_minute")).dry
+	while dry.is_running():
+		dry.step()
+	report = dry.finish()
+	check(report.events.spent == 1 and report.events.they_came == 1 and report.goals.take_ridge == "done", "events and goals: %s" % report)
+	# Who is brought back is paid for, not who still stands.
+	dry = _paid_above([{"at": "0:01", "above": "squads", "units": ["mg"], "place": "camp", "as": "help"}, {"at": "0:02", "kill": "help", "leave": 1}, {"at": "0:03", "above": "fill", "group": "help"}], func(s_):
+		s_.seats.god.gods_eye.resources.supplies.erase("each_minute")
+		s_.seats.god.gods_eye.can.fill.merge({"costs": {"supplies": 1}, "for_each": "man"})).dry
+	while dry.is_running():
+		dry.step()
+	var left = dry.engine.value("supplies")
+	same([dry.finish().wrong, dry.groups.help.men, left], [[], 4, 9], "3 of 4 were lost, and 3 are paid")
+	# Without the limits at hand a plan with them isn't good by accident.
+	var bare = load(HOME + "story/dry_run.gd").new()
+	report = bare.play(load(HOME + "story/engine.gd").new(), got.s, {"scenario": "ridge", "minutes": 1, "then": [{"at": "0:01", "above": "smoke", "place": "camp"}]}, words, func(x): return str(x))
+	check(report.wrong.size() == 1 and report.wrong[0].contains("doesn't know the limits"), "said: %s" % [report.wrong])
 
 
 func test_the_dry_run_knows_choices() -> void:

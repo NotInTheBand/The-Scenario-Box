@@ -1,0 +1,75 @@
+{
+  "scenario": "somebody_up_there",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "distance",
+  "note": "Without a God, and after heavy losses the story helps instead",
+  "seats": {
+    "first": "player",
+    "second": "player",
+    "god": "empty"
+  },
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "ardens",
+      "to": "mill"
+    },
+    {
+      "at": "0:15",
+      "walk": "rockets",
+      "to": "mill"
+    },
+    {
+      "at": "1:20",
+      "kill": "ardens",
+      "leave": 3
+    },
+    {
+      "at": "1:20",
+      "kill": "rockets",
+      "leave": 4
+    },
+    {
+      "at": "1:40",
+      "kill": "mill_men"
+    },
+    {
+      "at": "1:45",
+      "walk": "ardens",
+      "to": "wood"
+    },
+    {
+      "at": "1:50",
+      "walk": "rockets",
+      "to": "wood"
+    },
+    {
+      "at": "2:50",
+      "kill": "wood_men"
+    },
+    {
+      "at": "3:00",
+      "walk": "ardens",
+      "to": "chapel"
+    },
+    {
+      "at": "3:05",
+      "walk": "rockets",
+      "to": "chapel"
+    },
+    {
+      "at": "4:10",
+      "kill": "guard"
+    }
+  ],
+  "expect": {
+    "ending": "close",
+    "ran": [
+      "story_bandages"
+    ],
+    "never": [
+      "story_car"
+    ]
+  }
+}

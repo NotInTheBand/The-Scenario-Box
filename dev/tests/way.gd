@@ -26,6 +26,7 @@ class Wire extends RefCounted:
 	var luck: RandomNumberGenerator
 	var sent := 0
 	var busy := 0.0                  # until when this end is still sending
+	var behind := {}                 # peer -> seconds that wait for them, or what a game would do to it
 	var on_way := []                 # [when it is there, from, bytes], in order
 	func open(f: Callable) -> String:
 		if not works: return "There is no match."
@@ -40,6 +41,7 @@ class Wire extends RefCounted:
 		for n in all:
 			if n != 1 and all[n].works: out[n] = ids[n]
 		return out
+	func waits(peer: int) -> float: return behind.get(peer, -1.0)
 	func send(peer: int, bytes: PackedByteArray, sure: bool) -> void:
 		if not is_open() or not all.has(peer): return
 		sent += bytes.size()
@@ -557,6 +559,20 @@ func test_leaving_and_dropping_out() -> void:
 	_go(0.3)
 	_check("who left and who dropped out: %s" % [said], said == ["went 1", "left 2", "went 2", "left 0", "went 0"])
 	a.end()
+	# The last word and the end of the connection can come in the same frame. A last word of an older line doesn't count.
+	for old in [false, true]:
+		said.clear()
+		var d = _far(503, 78)
+		_go(1.5)
+		if old:
+			battle._came(503, S.line.head(S.line.BYE, d._line.number + 1, S.line.HEAD))
+		else:
+			d.end()
+			Wire.clock += 0.1
+			net[1].arrive()
+		net[503].works = false
+		battle.tick(STEP)
+		_check("in the same frame: %s" % [said], said == (["went 3"] if old else ["left 3", "went 3"]))
 
 
 func test_old_requests_arent_done_late() -> void:
@@ -696,7 +712,7 @@ func test_one_limit_for_all() -> void:
 			_go(STEP)
 		kb[mods] = (net[1].sent - at) / 1024.0 / (400 * STEP)
 	print("  the way sends %.1f KB a second, %.1f beside 26 KB of mods, %.1f beside 60 KB" % [kb[0], kb[26], kb[60]])
-	_check("48 in all: %s" % kb, kb[0] > 30 and kb[0] < 49 and kb[26] > 18 and kb[26] < 23 and kb[60] > 3 and kb[60] < 5)
+	_check("32 in all: %s" % kb, kb[0] > 22 and kb[0] < 34 and kb[26] > 4 and kb[26] < 8 and kb[60] > 3 and kb[60] < 5)
 	var from := Wire.clock
 	var got := _ask(w, "eye.x")
 	while got.is_empty() and Wire.clock < from + 20.0: _go(STEP)
@@ -837,7 +853,119 @@ func test_hello_again_and_again() -> void:
 		print("  400 hellos in 20 s: %d lines, %d records, %d requests, %.0f KB" % [came[0], battle._known.size(), did.size(), kb])
 		_check("one line a second", came[0] <= 21 and battle._known.size() <= 4)
 		_check("64 open requests for the player", did.size() <= 64 * 4)
-		_check("not more bytes than for others", kb < 96 + 48 * 20)
+		_check("not more bytes than for others", kb < 96 + 48 * 20)      # it was 346
+
+
+# KB a second to everybody together, while a large board changes all the time.
+func _kb(seconds: float) -> float:
+	var at: int = net[1].sent
+	for i in roundi(seconds / STEP):
+		if i % 4 == 0:
+			for t in things.values(): t.why = "%d" % luck.randi() + "x".repeat(100)
+		_go(STEP)
+	return (net[1].sent - at) / 1024.0 / seconds
+
+
+func test_all_friends_together() -> void:
+	for i in 300: things["g%d" % i] = {"men": 8, "why": ""}
+	for i in 5:
+		var w = _far(501 + i, 80 + i)
+		w.want("eye")
+	_kb(20.0)
+	var kb := _kb(10.0)
+	print("  five friends: %.1f KB a second together" % kb)
+	_check("96 for five friends", kb > 70 and kb < 98)
+
+
+func test_boards_make_way_for_the_match() -> void:
+	var w = _far(501, 76)
+	for i in 300: things["g%d" % i] = {"men": 8, "why": ""}
+	w.want("eye")
+	_kb(12.0)
+	var free := _kb(5.0)
+	net[1].behind[1] = 0.0               # somebody else's number
+	net[1].behind[501] = 0.12
+	_kb(2.0)
+	var short := _kb(6.0)
+	var got := _ask(w, "eye.act", {"name": "now"})
+	_go(0.3)
+	_check("answers go on", got.size() == 1 and got[0].ok)
+	net[1].behind[501] = 0.0
+	var soon := _kb(2.0)
+	var later := []
+	for i in 6: later.append(snappedf(_kb(2.0), 0.1))
+	_check("a field that was set as `t.why` arrives", w.board("eye").a.why != "")
+	var kb_ := 0.0
+	print("  boards: %.1f KB a second, %.1f while the match is short of line, then %.1f, %s" % [free, short, soon, later])
+	_check("they make way", free > 22 and short > 2.5 and short < 5.5)
+	_check("and come back slowly, not at once", soon < 12 and later[0] < 20 and later[5] > 22)
+	# It is empty in between, so the match gets all it wants
+	for i in 400:
+		net[1].behind[501] = 0.05 if i % 3 else 0.0
+		_go(STEP)
+	_check("a queue that empties in between is none", not battle._lines[501].line.makes_way())
+	net[1].behind[501] = 0.2
+	_go(1.0)
+	_check("and makes way again", battle._lines[501].line.makes_way())
+	# A screen that has just been opened doesn't wait. Whoever opens it again and again doesn't get more by that.
+	for t in things.values(): t.why = "x"
+	_go(12.0)
+	w.want("eye", false); _go(0.5)
+	w.want("eye")
+	var from := Wire.clock
+	while not w.has_board("eye") and Wire.clock < from + 20.0: _go(STEP)
+	_check("a new board comes at once: %.2f s" % (Wire.clock - from), Wire.clock - from < 1.5 and battle._lines[501].line.makes_way())
+	var at: int = net[1].sent
+	for i in 60:
+		w.want("eye", false); _go(0.25)
+		w.want("eye"); _go(0.25)
+	kb_ = (net[1].sent - at) / 1024.0
+	print("  a board opened in %.2f s; opened 60 times in 30 s: %.0f KB" % [Wire.clock - from - 30.0, kb_])
+	_check("not again and again", kb_ < 48 + 30 * 6)
+	# Whoever comes back over a new line doesn't get more by that
+	net[501].cut(); _go(0.3)
+	net[501].works = true
+	_go(2.5)
+	_check("also with a new line", battle._lines.has(501) and battle._lines[501].line.makes_way())
+	net[1].behind.erase(501)
+	_kb(12.0)
+	_check("nobody can tell: as before", not battle._lines[501].line.makes_way())
+
+
+class Count extends RefCounted:
+	static var on = true
+	static var rate = 200000
+	static var _book = {}
+
+
+class Field extends RefCounted:
+	var there := true
+	func missing(_a, _b, _c) -> Array: return [] if there else ["x"]
+	func script(_path: String): return Count
+
+
+func test_what_the_game_counts() -> void:
+	var s: GDScript = load(HOME + "game/wire.gd")
+	var made := GDScript.new()
+	made.source_code = s.source_code + "\nvar open_ := true\n"
+	made.source_code = made.source_code.replace("func is_open() -> bool:\n", "func is_open() -> bool:\n\tif open_: return true\n")
+	made.reload()
+	var w = made.new()
+	w.field = Field.new()
+	var now := Time.get_ticks_msec()
+	Count._book = {5: [100000, now, 0, false], 6: [100000, now - 400, 0, false], 7: [1000, now - 9000, 0], 8: "x", 9: [], 10: ["a", {}], 11: [1, null]}
+	var all := range(4, 12).map(func(n): return w.waits(n))
+	_check("half a second, less with the time, never below nothing: %s" % [all], all[1] > 0.3 and all[1] <= 0.5 and all[2] <= 0.1 and all[2] >= 0.0 and all[3] == 0.0)
+	_check("and whatever isn't as expected can't be told", [all[0], all[4], all[5], all[6], all[7]].all(func(x): return x < 0.0))
+	for bad_ in [["on", false], ["on", null], ["on", "x"], ["rate", 0], ["rate", "x"], ["_book", 5]]:
+		var was = Count[bad_[0]]
+		Count[bad_[0]] = bad_[1]
+		_check("%s" % [bad_], w.waits(5) < 0.0)
+		Count[bad_[0]] = was
+	var older = made.new()
+	older.field = Field.new()
+	older.field.there = false
+	_check("an older game", older.waits(5) < 0.0)
 
 
 func test_a_number_and_its_person() -> void:
@@ -871,6 +999,230 @@ func test_people_take_turns() -> void:
 	_check("a few in each frame (%d), and the other one doesn't wait for all: %s" % [before, did.find(2) - before], before in range(1, 14) and did.find(2) >= before and did.find(2) - before <= 6)
 	_go(3.0)
 	_check("all are done", did.size() == 41)
+
+
+# The window beside a battle in a second program. All connections there come without a Steam number, id 0.
+func _second_program(friends := false):
+	var w = _far(501, 0)
+	windows.clear()
+	battle.end()
+	people = {}
+	if friends: people[77] = {"seat": "god", "side": "red", "name": "Friend"}
+	battle.beside = {"seal": w.seal(), "who": func(): return {"seat": "lead", "side": "blue", "name": "", "leader": true}}
+	battle.begin()
+	windows.append(w)
+	return w
+
+
+# Somebody who builds the first word themselves.
+func _knock(peer: int, token: String, secret: PackedByteArray) -> void:
+	var hello: PackedByteArray = S.line.head(S.line.HELLO, 4000 + peer, S.line.HEAD + 1)
+	hello[S.line.HEAD] = S.battle.SPEAKS
+	net[peer].send(1, hello + token.hex_decode() + secret, true)
+
+
+func test_only_the_window_beside() -> void:
+	var w = _second_program()
+	var seal: String = battle.beside.seal
+	var secret: PackedByteArray = w._secret
+	_check("the seal is no secret: %s" % seal, seal.length() == 64 and not secret.hex_encode() in seal and not seal in secret.hex_encode())
+	# Strangers are there first.
+	var plain = _far(502, 0)
+	people.clear()
+	_wire(503, 0).open(func(_p, _b): pass)
+	w.end(); w.begin()                   # this one has the secret, but wasn't told to show it
+	for i in 40:
+		_knock(503, "0011223344556677", [S.line.new_secret(), seal.hex_decode(), PackedByteArray(), secret.slice(1), secret + secret][i % 5])
+		_go(0.1)
+	_check("strangers get nowhere: %s" % [notes], battle.windows().is_empty() and battle._known.is_empty() and notes.filter(func(t): return "knocked" in t).size() == 1)
+	w.begin(null, true)
+	_go(1.5)
+	var me: Dictionary = battle.windows().values()[0] if battle.windows().size() == 1 else {}
+	_check("the player's own window gets in and leads: %s" % [me], me.get("leader") == true and me.get("seat") == "lead" and me.get("own") == false and me.who == 1)
+	_check("and can do something", _ask(w, "eye.act", {"name": "z"}).is_empty())
+	_go(0.5)
+	_check("done", did.size() == 1 and did[0][0].leader)
+	var got := _ask(plain, "eye.act", {"name": "stranger"})
+	_go(6.0)
+	_check("a stranger's request is never done: %s" % [got], did.size() == 1 and got.size() == 1 and got[0].code == "lost")
+	# Even with the secret: another one while it is there, and after it broke off.
+	for token in ["0011223344556677", w._token.hex_encode()]:
+		_knock(503, token, secret)
+		_go(1.5)
+		_check("a second window is refused", battle._lines.keys() == [501])
+	net[501].cut()
+	_go(0.5)
+	_knock(503, "0011223344556677", secret)
+	_go(1.5)
+	_check("also after the first has gone", battle._lines.is_empty())
+	# The same window comes back, over a new connection.
+	net.erase(501)
+	w.wire = _wire(504, 0)
+	var after := _ask(w, "eye.act", {"name": "back"})
+	_go(2.0)
+	_check("the same window comes back as the same: %s" % [after], battle._lines.keys() == [504] and battle.windows().has(1) and after.size() == 1 and after[0].ok and did.size() == 2)
+	# The next battle has another secret.
+	battle.end(); w.end()
+	battle.beside = {"seal": w.seal(), "who": battle.beside.who}
+	battle.begin()
+	_knock(503, "0011223344556677", secret)
+	_go(1.5)
+	_check("an old secret is worth nothing", battle._lines.is_empty() and w._secret != secret)
+	w.begin(null, true)
+	_go(1.5)
+	_check("the new one is", battle.windows().size() == 1)
+	for none in [{}, {"seal": "", "who": battle.beside.who}, {"seal": null, "who": battle.beside.who}]:
+		battle.end()
+		battle.beside = none
+		battle.begin()
+		w.end(); w.begin(null, true)
+		_knock(503, "0011223344556677", PackedByteArray())
+		_go(1.5)
+		_check("without a seal nobody is it", battle._lines.is_empty())
+
+
+func test_friends_beside_a_second_program() -> void:
+	var w = _second_program(true)
+	w.begin(null, true)
+	var friend = _far(502, 77)
+	_go(2.0)
+	var all: Dictionary = battle.windows()
+	_check("a friend comes in as always, and only the own window leads: %s" % [all], all.size() == 2 and all.values().filter(func(x): return x.leader).size() == 1 and all.values().any(func(x): return x.name == "Player 77" and not x.leader))
+	friend.end()
+	friend.wire = _wire(505, 77)
+	friend._secret = S.line.new_secret()
+	friend.begin(null, true)
+	_go(2.0)
+	_check("a friend who claims to be it doesn't get in by that", battle.windows().size() == 1)
+	var b: Array = _ask(w, "eye.act", {"name": "q"})
+	_go(0.5)
+	_check("the own window notices nothing", b.size() == 1 and b[0].ok)
+
+
+func test_a_friend_shows_who_they_are() -> void:
+	# In one program nobody is asked.
+	var marks := {}
+	var w = _far(501, 76)
+	w.show_seal = func(seal: String): marks[76] = seal
+	_go(1.5)
+	_check("in one program nothing changes", marks.is_empty() and battle.windows().has(1) and not w._beside)
+	# In a second one the list comes from the host's window, and each friend has a seal in it. Here it takes two seconds.
+	_anew()
+	people[76] = {"seat": "god", "side": "red", "name": "Friend", "seal": ""}
+	var they = people[76]
+	var false_one = _far(503, 76); people[76] = they      # says that it is the friend, before they are there
+	var calls := [0]
+	false_one.show_seal = func(_seal): calls[0] += 1       # it has no way to set the friend's mark
+	false_one.want("eye")
+	var got := _ask(false_one, "eye.act", {"name": "x"})
+	_go(8.0)
+	_check("whoever only says so is asked, and nothing else: %s" % [got], battle.windows().is_empty() and battle._known.is_empty() and calls[0] > 2 and not false_one.has_board("eye") and got.size() == 1 and got[0].code == "lost" and did.is_empty())
+	w = _far(501, 76); people[76] = they
+	w.show_seal = func(seal: String): marks[76] = seal
+	var mine := _ask(w, "eye.act", {"name": "y"})
+	_go(2.0)
+	_check("the friend waits for the list", marks.has(76) and battle.windows().is_empty())
+	they.seal = marks[76]
+	_go(2.0)
+	_check("then they are in, alone: %s" % [mine], battle._lines.keys() == [501] and battle.windows().size() == 1 and mine.size() == 1 and mine[0].ok and did.size() == 1)
+	_check("the seal is no secret", not w._secret.hex_encode() in str(marks) and marks[76].length() == 64)
+	# With the seal, which everybody in the lobby can read, and with secrets of their own.
+	for secret in [marks[76].hex_decode(), S.line.new_secret(), PackedByteArray(), w._secret.slice(1)]:
+		_knock(503, "0011223344556677", secret)
+		_go(1.5)
+	_check("knowing the seal is no help", battle._lines.keys() == [501])
+	var before := did.size()
+	net[501].cut()
+	_go(1.0)
+	net.erase(501)
+	w.wire = _wire(504, 76)
+	mine = _ask(w, "eye.act", {"name": "z"})
+	_go(3.0)
+	_check("the friend comes back by themselves: %s" % [mine], battle._lines.keys() == [504] and battle.windows().has(1) and mine[0].ok and did.size() == before + 1)
+	# The next battle, and the mark of the last one is still there.
+	var old: String = marks[76]
+	battle.end(); battle.begin()
+	w.end(); w.begin()
+	_go(3.0)
+	_check("another secret for another battle", marks[76] != old and battle.windows().is_empty())
+	they.seal = marks[76]
+	_go(2.0)
+	_check("and in", battle.windows().size() == 1)
+	# Taken off the list: out, like everybody.
+	people.erase(76)
+	_go(0.5)
+	_check("out", battle._lines.is_empty())
+	# A window that can't set a mark isn't let in, and nothing waits for ever.
+	_anew()
+	w = _far(501, 76)
+	people[76]["seal"] = ""
+	mine = _ask(w, "eye.act")
+	_go(8.0)
+	_check("without a mark there is no line, and requests end: %s" % [mine], mine.size() == 1 and mine[0].code == "lost" and battle._lines.is_empty())
+	_check("it takes a while, so no note yet", notes.is_empty())
+	_go(30.0)
+	_check("then both ends say so, once: %s" % [notes], notes.size() == 2 and notes.any(func(t): return "can't show" in t) and notes.any(func(t): return "still doesn't know" in t))
+	w.show_seal = func(seal: String): people[76].seal = seal
+	_go(3.0)
+	_check("and it still works later", battle.windows().size() == 1)
+	# Out and in again: a new window, or the same one, with another secret.
+	var first: String = people[76].seal
+	w.end(); _go(1.0)
+	_check("out by themselves", battle.windows().is_empty())
+	w.begin(); _go(4.0)
+	_check("in again with a new secret", battle.windows().has(1) and people[76].seal != first)
+	net[501].cut(); net.erase(501); _go(1.0)
+	var they_: Dictionary = people[76]
+	w = _far(505, 76); people[76] = they_
+	first = they_.seal
+	w.show_seal = func(seal: String): they_.seal = seal
+	_go(4.0)
+	_check("the game was started anew: in with a new secret and the old number", battle.windows().has(1) and they_.seal != first)
+
+
+func test_friend_and_own_window_in_a_second_program() -> void:
+	var w = _second_program(true)
+	people[77]["seal"] = ""
+	w.begin(null, true)
+	var friend = _far(502, 77)
+	people[77] = {"seat": "god", "side": "red", "name": "Friend", "seal": ""}
+	friend.show_seal = func(seal: String): people[77].seal = seal
+	_go(4.0)
+	var all: Dictionary = battle.windows()
+	_check("both are in, one leads: %s" % [all], all.size() == 2 and all.values().filter(func(x): return x.leader).size() == 1)
+	_knock(502, friend._token.hex_encode(), w._secret)      # the friend's connection with the host's secret: still only the friend, and not proven
+	_go(1.0)
+	_check("the leader stays one", battle.windows().values().filter(func(x): return x.leader).size() == 1)
+	_check("nobody was taken for a stranger: %s" % [notes], not notes.any(func(t): return "refused" in t or "knocked" in t))
+
+
+func test_out_of_the_list_for_a_moment() -> void:
+	# The list of people came late once, and an idle friend's window then waited for ever.
+	var w = _far(501, 76)
+	w.want("eye")
+	_go(1.5)
+	var they = people[76]
+	people.erase(76)
+	_go(0.5)
+	_check("out", battle._lines.is_empty())
+	people[76] = they
+	_go(4.0)
+	things["new"] = {"men": 3}
+	_go(1.0)
+	_check("in again by itself, with the number of before", battle.windows().has(1) and w.board("eye").has("new"))
+	# The same for the window beside a second program.
+	_anew()
+	w = _second_program()
+	var there := [true]
+	battle.beside.who = func(): return {"seat": "lead", "side": "blue", "name": "", "leader": true} if there[0] else {}
+	w.begin(null, true)
+	_go(1.5)
+	there[0] = false
+	_go(0.5)
+	_check("out", battle._lines.is_empty())
+	there[0] = true
+	_go(4.0)
+	_check("and in", battle.windows().has(1))
 
 
 func test_nonsense() -> void:

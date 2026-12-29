@@ -3675,6 +3675,8 @@
   "eye.waits.broken": "Keine Verbindung zum Gefecht. Neuer Versuch läuft ...",
   "eye.waits.behind": "Holt noch auf ...",
   "eye.watch.line": "Du siehst nur zu. {key} bringt dich wieder hinauf.",
+  "eye.list": "Wer sie hat",
+  "eye.list.tip": "Wer Gods Eye View in diesem Gefecht hat. Du kannst sie jemandem geben oder zurücknehmen",
   "eye.tidy.no": "Behalten",
   "eye.card": "Die Spieler lesen: {text}",
   "eye.first.title": "Neu hier? Vier Dinge",

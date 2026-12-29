@@ -20,6 +20,7 @@ class Way extends RefCounted:
 	signal board_changed(board: String, keys: Array)
 	signal opened()
 	signal closed(why: String)
+	signal news(what: String, with: Dictionary)
 	var delay := 0.1
 	var battle: Fake
 	var is_open := true
@@ -97,6 +98,7 @@ class Fake extends RefCounted:
 	var on := true
 	var last := 0
 	var busy := 0
+	var side := "west"
 	var busy_in := 0
 	var steps := []
 	var picture := {}
@@ -116,7 +118,7 @@ class Fake extends RefCounted:
 			"eye.idle": return {"ok": true, "who": ["bravo", "nobody"], "men": 0, "vehicles": 1}
 			"eye.undo":
 				if steps.is_empty(): return {"ok": false, "code": "no", "why": "There is nothing to take back."}
-				if changed and with.get("anyway") != true: return {"ok": false, "code": "no", "since": "Anna", "why": "Anna has given it an order since. Press again to take it back all the same."}
+				if changed and with.get("anyway") != true: return {"ok": false, "code": "no", "since": [{"who": "Anna", "thing": "groups.eye_group_1", "what": "order"}], "why": "Anna has given it an order since. Press again to take it back all the same."}
 				var step: Array = steps.pop_back()
 				picture.groups.erase(step[1])
 				return {"ok": true, "text": "Taken back"}
@@ -134,10 +136,10 @@ class Fake extends RefCounted:
 					return {"ok": true, "text": "Placed: Rifle squad", "made": [n]}
 				return {"ok": true, "text": "Done"}
 		return {"ok": false, "code": "no_door"}
-	func rights() -> Dictionary: return {"on": on, "why": "" if on else "Anna has the mode now.", "may": may, "alone": false}
+	func rights() -> Dictionary: return {"on": on, "why": "" if on else "Anna has the mode now.", "may": may, "alone": false, "side": side}
 	func board(b: String) -> Dictionary:
 		if not on: return {"rights": rights()} if b == "eye.mine" else {}
-		if b == "eye.mine": return {"rights": rights(), "undo": {"text": steps[-1][0], "step": steps.size()} if not steps.is_empty() else {}, "redo": {}}
+		if b == "eye.mine": return {"rights": rights(), "steps": {"undo": steps[-1][0], "undo_step": steps.size(), "redo": "", "redo_step": 0} if not steps.is_empty() else {}}
 		return _pieces.cut(picture, {"ids": ids, "needed": ["bravo"], "number_of": func(n): return 4 if n == "#912" else 0})
 
 
@@ -364,17 +366,15 @@ func _a_match() -> void:
 	go(0.3)
 	check("who could go", idle.size() == 1 and idle[0].who == ["bravo"] and idle[0].vehicles == 1)
 
-	# The battle has no time
+	# The battle has no time. The way has asked twice by then
 	said.clear()
 	battle.busy = 1
 	asks = way.asked.size()
-	far.hear({"m": "act", "n": 94, "action": {"a": "heal", "who": ["alpha"]}})
-	go(1.8)
-	check("busy: it tries once more by itself", way.asked.size() == asks + 2 and said.filter(func(m): return m.m == "did").size() == 1 and last("did").ok and last("did").n == 94)
-	battle.busy = 2
 	far.hear({"m": "act", "n": 95, "action": {"a": "heal", "who": ["alpha"]}})
-	go(3.0)
-	check("and then says so", way.asked.size() == asks + 4 and last("did").why == "Try it again in a moment.")
+	go(1.8)
+	check("busy: it says so and doesn't ask again", way.asked.size() == asks + 1 and last("did").why == "Try it again in a moment.")
+	way.news.emit("eye.note", {"who": ["alpha", "nobody", 4], "text": "\"Alpha\" is losing people"})
+	check("news of a group", last("note").who == ["alpha"] and last("note").text.begins_with("\"Alpha"))
 
 	# Undo
 	battle.changed = true
@@ -443,7 +443,7 @@ func _a_match() -> void:
 	check("the battle ends", last("closed").why == "The battle is over.")
 
 	# Somebody without soldiers: it opens by itself
-	far.own_side = func() -> String: return ""
+	battle.side = ""
 	far.begin(here)
 	said.clear()
 	far.view._went = {"who": null, "when": 0}
@@ -461,6 +461,10 @@ func _a_match() -> void:
 	far.view._went = {"who": null, "when": 0}
 	go(0.6)
 	check("the key brings it back, where it was", far.is_inside() and far.view._went.who == null)
+	way.news.emit("eye.closed", {"why": "Anna took it back."})
+	check("news that it is over", last("closed").why == "Anna took it back." and not far.is_open())
+	far.toggle()
+	go(0.6)
 	far.end("The battle is over.")
 	check("the end isn't watching", not last("closed").watch)
 	far.begin(here)

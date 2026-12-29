@@ -19,7 +19,6 @@ const SOON := 0.4                         # a request that takes longer is shown
 const SLOW := 5.0
 const SEEN_WITHIN := 3.0                  # an answer waits that long for the picture that shows what it says
 const WHY_WITHIN := 1.0
-const BUSY_AGAIN := 1.0
 const BEHIND := 1.5                       # seconds after which somebody who is on the board and not in this window's game is missed
 const FITS_EVERY := 0.25
 const FITS_NEAR := 2.0                    # metres for which an answer about room still holds
@@ -37,7 +36,7 @@ var words_list := {}
 var settings: RefCounted
 var home := ""
 var key := func() -> String: return ""
-var own_side := func() -> String: return ""        # the side of whoever sits here, "" without a team
+var own_side := func() -> String: return _mine.get("side", "")      # the side of whoever sits here, "" without a team
 var number_of := func(_unit) -> int: return 0      # `number_of` and `unit` in game/wire.gd
 var unit := func(_number: int): return null
 var words := func(text) -> String: return str(text)     # `words` of the reader of this scenario
@@ -95,6 +94,7 @@ func setup(way_, field_: RefCounted, land, load_part_: Callable, words_list_: Di
 	way.board_changed.connect(_board_changed)
 	way.opened.connect(_line_is_back)
 	way.closed.connect(_line_is_gone)
+	way.news.connect(_hear_news)
 	if with_view:
 		view = load_part.call("game/live_view.gd").new()
 		add_child(view)
@@ -397,10 +397,6 @@ func _answered(mark: Dictionary, answer: Dictionary) -> void:
 		mark["answer"] = answer
 		mark["until"] = _clock + SEEN_WITHIN
 		return
-	# The battle had no time and did nothing. Once more by itself, then the player hears of it.
-	if answer.get("code") == "busy" and not mark.has("again"):
-		mark["again"] = _clock + BUSY_AGAIN
-		return
 	_asked.erase(mark.number)
 	if answer.has("since") and mark.step is int and mark.step > 0:
 		_again = {"what": mark.m, "step": mark.step, "until": _clock + AGAIN_WITHIN}
@@ -410,11 +406,6 @@ func _answered(mark: Dictionary, answer: Dictionary) -> void:
 func _look_what_is_done() -> void:
 	for number in _asked.keys():
 		var mark: Dictionary = _asked.get(number, {})
-		if mark.get("again", 0.0) > 0.0 and _clock >= mark.again:
-			mark.again = 0.0
-			_asked.erase(number)
-			_send(mark)
-			continue
 		if mark.has("answer") and (way.has_in("eye", number) or _clock > mark.until):
 			_asked.erase(number)
 			_find_everybody()
@@ -506,15 +497,31 @@ func _hear_mine(now: Dictionary) -> void:
 		for r in rights.may if rights.get("may") is Array else []:
 			if r is String and r in HERE_NOW:
 				may.append(r)
-		_mine.merge({"on": rights.get("on") == true, "why": _text(rights.get("why")), "may": may, "alone": rights.get("alone") == true}, true)
+		_mine.merge({"on": rights.get("on") == true, "why": _text(rights.get("why")), "may": may, "alone": rights.get("alone") == true, "leader": rights.get("leader") == true}, true)
+		if rights.get("side") is String:
+			_mine["side"] = rights.side if _scenario.get("sides", {}).has(rights.side) else ""
 		if not _mine.on:
 			_opens = ""
 			return close(_mine.why if _mine.why != "" else "Gods Eye View was taken back.")
+	var steps: Dictionary = now.steps if now.get("steps") is Dictionary else {}
 	for which in ["undo", "redo"]:
-		var step = now.get(which)
-		var number = step.get("step") if step is Dictionary else null
-		_mine[which] = {"text": _text(step.get("text")), "step": int(number)} if number is int or number is float and is_finite(number) else {}
+		var number = steps.get(which + "_step")
+		_mine[which] = {"text": _text(steps.get(which)), "step": int(number)} if (number is int or number is float and is_finite(number)) and number > 0 else {}
 	_next_picture = minf(_next_picture, 0.05)
+
+
+# What the battle says without having been asked.
+func _hear_news(what: String, with: Dictionary) -> void:
+	if not _open and _opens == "":
+		return
+	match what:
+		"eye.closed":
+			var why := _text(with.get("why"))
+			_opens = ""
+			close(why if why != "" else "Gods Eye View was taken back.")
+		"eye.note":
+			var who: Array = with.who.filter(func(n) -> bool: return n is String and _parts.get("groups", {}).has(n)) if with.get("who") is Array else []
+			told.emit({"m": "note", "who": who, "text": _text(with.get("text"))})
 
 
 # `why`: "" while the way tries again by itself. What stood on the boards stays until then.
@@ -566,7 +573,7 @@ func _tell_picture(anew: bool) -> void:
 	_anew = false
 	_picture = _pieces.join(_parts, units.where)
 	_picture.merge({"own_side": own_side.call(), "chosen": _chosen, "undo": _mine.undo.get("text", ""), "redo": _mine.redo.get("text", ""), "alone": _mine.alone, "inside": _inside, "window": _window, "meanwhile": meanwhile,
-		"rights": {"on": _mine.on, "why": _mine.why, "may": _mine.may, "alone": _mine.alone}, "kinds": units.cards()}, true)
+		"rights": {"on": _mine.on, "why": _mine.why, "may": _mine.may, "alone": _mine.alone, "leader": _mine.get("leader", false)}, "kinds": units.cards()}, true)
 	_picture.off.merge(off)
 	var message := {"m": "picture", "picture": _picture, "anew": anew}
 	told.emit(message)

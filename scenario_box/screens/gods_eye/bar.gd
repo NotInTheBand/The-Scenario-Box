@@ -23,6 +23,7 @@ var _undo: Button
 var _redo: Button
 var _mean: Container
 var _hide: Button
+var _list: Button                      # who has Gods Eye View, for whoever decides about it
 var _tidy: Button                      # only while the battle gets heavy
 var _window: Button
 var _out: Button
@@ -75,6 +76,9 @@ func _ready() -> void:
 	_hide = _button(look.say("eye.hide"), "eye.hide.tip", func() -> void: hide_panels.emit(), "hide")
 	var keys: Button = _button(look.say("eye.keys"), "eye.keys.tip", func() -> void: help.emit(), "keys")
 	_window = _button("", "eye.window.tip", func() -> void: said.emit({"m": "window", "on": not flat and not kit.picture.get("window", false)}), "window")
+	_list = _button(look.say("eye.list"), "eye.list.tip", func() -> void: said.emit({"m": "eye_list"}), "list")
+	_list.hide()
+	row.add_child(_list)
 	for b in [_undo, _redo, _hide, _window, keys]:
 		row.add_child(b)
 	var out: Button = look.button(look.say("eye.back"), true)
@@ -200,6 +204,10 @@ func fill(picture: Dictionary) -> void:
 	var look: RefCounted = kit.look
 	_clock.text = look.clock(floorf(float(picture.get("time", 0.0))))
 	var inside: bool = picture.get("inside", true)
+	var listed: bool = picture.get("rights", {}).get("leader", false) and not picture.get("alone", false) and not flat
+	if listed != _list.visible:
+		_list.visible = listed
+		_fit_top.call_deferred()
 	_window.visible = _window.visible and (flat or picture.has("window"))
 	_window.text = look.say("eye.window.close" if flat or picture.get("window", false) else "eye.window")
 	var way := "eye.back" if inside else "eye.inside"

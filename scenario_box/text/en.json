@@ -4057,6 +4057,8 @@
   "eye.waits.broken": "No connection to the battle. It is trying again ...",
   "eye.waits.behind": "Still catching up ...",
   "eye.watch.line": "You're just watching. {key} brings you back up.",
+  "eye.list": "Who has it",
+  "eye.list.tip": "Who has Gods Eye View in this battle. You can give it to somebody or take it back",
   "eye.tidy.no": "Keep them",
   "eye.card": "The players read: {text}",
   "eye.first.title": "New here? Four things to try",

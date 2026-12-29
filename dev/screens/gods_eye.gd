@@ -5,6 +5,7 @@ extends Node
 
 const BOX := "../../scenario_box"
 
+var _asks_for_list := 0
 var options := {}
 var box := ""
 var words := {}
@@ -498,6 +499,19 @@ func _tidy_up() -> void:
 
 ## In a window that doesn't hold the battle.
 func _waits() -> void:
+	_check("the list is only for whoever decides", _button("list") == null)
+	var had: Dictionary = stage.picture.get("rights", {})
+	var alone: bool = stage.picture.get("alone", false)
+	stage.picture.merge({"rights": had.merged({"leader": true}, true), "alone": false}, true)
+	stage.tell()
+	await _wait(0.1)
+	_asks_for_list = 0
+	panel.wants_list.connect(func() -> void: _asks_for_list += 1, CONNECT_ONE_SHOT)
+	await _press("list")
+	_check("who has it", _asks_for_list == 1)
+	await _shot("10f-leader")
+	stage.picture.merge({"rights": had, "alone": alone}, true)
+	stage.tell()
 	for one in [["eye.waits", {"count": 1}], ["eye.waits.slow", {"count": 3, "slow": true}], ["eye.waits.broken", {"open": false}], ["eye.waits.behind", {"behind": true}]]:
 		stage.told.emit({"m": "waits", "count": 0, "slow": false, "open": true, "behind": false, "of": []}.merged(one[1], true))
 		await _wait(0.1)

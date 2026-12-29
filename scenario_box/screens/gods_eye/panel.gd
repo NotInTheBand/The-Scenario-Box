@@ -8,6 +8,7 @@ extends CanvasLayer
 
 signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
 signal covers_top(down_to: float)      # how far down something of ours stands at the top of the middle, or 0
+signal wants_list()                    # the leader wants to see who has Gods Eye View
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
 const FILES := ["kit", "hand", "desk", "second", "bring", "here", "chosen", "tell", "bar", "help", "ground", "calls", "commander"]
@@ -254,6 +255,8 @@ func say_on(message: Dictionary, by: Control = null) -> void:
 	if by != null:
 		_by = by
 	match message.m:
+		"eye_list":
+			wants_list.emit()
 		"tool":
 			hand.take(message.action)
 		"spots":

@@ -133,6 +133,7 @@ func _battle_ticked(time: float) -> void:
 		if units != null and not off.has("units"):
 			units.tick()
 	if passed > 0.0:
+		desk.tick(passed)
 		_look_for_a_no(passed)
 	_look_at_triggers(time)
 

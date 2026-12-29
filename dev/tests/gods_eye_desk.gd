@@ -4,7 +4,7 @@ extends SceneTree
 #   godot --headless --no-header --path . --script dev/tests/gods_eye_desk.gd
 
 const HOME := "res://scenario_box/"
-const REAL := ["gods_eye/actions.gd", "gods_eye/battle_desk.gd", "gods_eye/history.gd", "gods_eye/keep.gd"]
+const REAL := ["gods_eye/actions.gd", "gods_eye/battle_desk.gd", "gods_eye/history.gd", "gods_eye/keep.gd", "gods_eye/gate.gd", "send/parcel.gd"]
 const EVERYTHING := ["units", "control", "triggers", "effects", "messages"]
 
 var bad := 0
@@ -16,6 +16,7 @@ var units: Units
 var control: Leads
 var heard := []                        # what the window at the battle hears
 var told := []                         # [who, message]
+var poor := false                      # purses are never empty, unless a test wants that
 
 
 class Field extends RefCounted:
@@ -154,6 +155,7 @@ func begin() -> void:
 
 
 func ask(who: int, what: String, with := {}) -> Dictionary:
+	if not poor: d.gate.begin()
 	var got: Dictionary = d.hear(who, what, JSON.parse_string(JSON.stringify(with)))
 	var plain = JSON.parse_string(JSON.stringify(got))
 	check(plain != null and got.has("ok") and (got.ok or got.why != "" and got.code != ""), "an answer to %s" % what) if plain == null or not got.has("ok") or not got.ok and (got.why == "" or not got.has("code")) else null
@@ -276,7 +278,7 @@ func test_what_nobody_may_send() -> void:
 			{"a": "keep", "how": "start"}, {"a": "time", "paused": true}, {"a": "many", "actions": [SQUAD, SQUAD.merged({"name": "alpha"})]}, {"a": "many", "actions": [SQUAD, {"a": "time", "paused": true}]},
 			{"a": "trigger", "name": "mine", "event": {}}, {"a": "goal", "name": "mine", "goal": {}}, {"a": "do", "steps": [{"card": "x"}], "with": {"places": {"mill": {}}}}]:
 		var got := ask(1, "act", {"action": x})
-		check(not got.ok and got.code == "wrong", "refused: %s" % str(x).left(80))
+		check(not got.ok and got.code in ["wrong", "not_yours"], "refused: %s" % str(x).left(80))
 	check(ask(1, "act").code == "wrong" and ask(1, "commander").code == "no_door" and ask(1, "").code == "no_door", "nor without an action, nor anything else")
 	check(str(battle.s) == before and d.steps_of(1).undo == "", "and nothing has changed")
 	check(ask(1, "fits", {"units": ["rifles"], "side": "west", "at": [1, 1]}).fits.ok and ask(1, "fits", {"units": 3, "side": [], "at": "x"}).code == "wrong" and ask(1, "fits", {"units": ["rifles"], "side": "north", "at": [1, 1]}).code == "wrong", "whether it fits")
@@ -311,6 +313,22 @@ func test_the_picture() -> void:
 	check(hers.own_side == "east" and his.own_side == "", "and sees their own side")
 	check(hers.groups == his.groups and hers.log == m.picture().log and hers.log.size() == 2, "the rest is the same for all")
 	check(not hers.has("commander") and hers.others == {} and JSON.parse_string(JSON.stringify(hers)) != null, "what is the host's stays there")
+
+
+# Whoever asks for too much waits, and the others don't.
+func test_the_purse() -> void:
+	poor = true
+	d.gate.took({"who": 1}, 5.0)
+	check(act(1, SQUAD).code == "busy" and ask(1, "undo").code == "busy" and act(2, SQUAD).ok and m.act(SQUAD).ok, "only for her")
+	check(ask(1, "out").ok and ask(1, "in").ok, "in and out always")
+	for i in 30: battle.go_on(1.0)
+	check(act(1, SQUAD).ok, "it fills again with the time of the battle")
+	poor = false
+
+
+func test_the_end() -> void:
+	var end := {"a": "do", "steps": [{"end": "won"}]}
+	check(act(1, end).code == "not_yours", "somebody who plays can't end the battle")
 
 
 # As the way between windows and battle calls it.

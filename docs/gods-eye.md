@@ -290,7 +290,7 @@ For joined players to have the mode themselves, the lobby's part is built and sw
 - **Rights** are `rights.now(who)`, asked when something is done. Whoever loses them is out at once, and what they led goes back after three looks (`lost(who)`: at once). What they placed stays, and so do their steps, in case they come back.
 - **Everybody takes back their own steps.** If somebody else has changed the same thing since, the first answer says who (`since`), and nothing is done without `anyway` or a second press. It is never forbidden. `take_back` is for the leader of the battle: any step, from the list.
 - **No locks.** The later order counts, and a note about a group goes to whoever told it something last (`_by` in `control.gd`).
-- **From another window** come no fields that only undo uses, no `keep` and no `time` (`not_from_outside` in `actions.gd`). A new field of that kind belongs into `INSIDE` there. What takes a step back never leaves the battle.
+- **From another window** every request goes through `gate.gd` first ([gods-eye-requests.md](gods-eye-requests.md)): no fields that only undo uses, no `keep`, no `time`, and no more of the battle's time than one's purse has. What takes a step back never leaves the battle.
 - `mode.act(action, "AI commander")` stays as it was: a helper of the host, with steps of its own.
 - `mode.picture(true, who)` is the picture for one person. Only rights, side, undo and redo differ.
 

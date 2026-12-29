@@ -3,3 +3,5 @@ extends RefCounted
 ## the battle. The only switch for this. Tests set it, players can't.
 
 static var ON := false
+## Whether the story of a match goes over the way, too, and not through the lobby's notes. Only counts with `ON`.
+static var STORY := false

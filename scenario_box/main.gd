@@ -1816,6 +1816,7 @@ func _connect_online() -> void:
 	online.joined.connect(_joined)
 	online.show.connect(func(message: Dictionary) -> void: screens.show(message.merged(_earned(message)) if message.get("m") == "achievement" else message))
 	online.clock.connect(screens.tick)
+	online.said_before.connect(screens.was_said)
 	online.aside.connect(func(text: String) -> void: screens.tell_briefly(screens.look.again(text), 8.0))
 	online.silent.connect(func(on: bool) -> void: screens.tell_briefly(screens.look.say("together.trouble.silent" if on else "together.trouble.back", {"host": online.host_name()}), 10.0 if on else 4.0))
 	online.to_engine.connect(battle.hear)

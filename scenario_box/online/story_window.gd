@@ -1,6 +1,6 @@
 extends RefCounted
 ## The story of a battle in a window, wherever the battle is (docs/networked-story.md). The other half is story_battle.gd.
-## Not switched on yet: matches go through story.gd and the lobby's notes.
+## Not switched on yet: matches go through story.gd and the lobby's notes, unless `STORY` in way_switch.gd is on (story_road.gd).
 ##
 ## Turns the board "story" and the news back into the messages that the screens know, in an order that makes sense, and brings
 ## a screen up to date that was cut off for a while. What comes in was written by another computer, so it goes through the

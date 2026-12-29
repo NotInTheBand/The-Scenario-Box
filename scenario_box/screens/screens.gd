@@ -866,6 +866,24 @@ func _note_said(message: Dictionary, name: String, text: String, colour: Color) 
 			_said_so_far.pop_front()
 
 
+## What was said while this window wasn't there: {t, say, and either who (name, side, with) or by and asked}. It takes the place of
+## what was heard here since the first of them.
+func was_said(lines: Array) -> void:
+	if lines.is_empty() or _play.is_empty():
+		return
+	_said_so_far = _said_so_far.filter(func(x: Dictionary) -> bool: return x.time < float(lines[0].t) - 0.01)
+	var open := _asked
+	for one in lines:
+		if one.has("by"):
+			_asked = {"ask": -1, "choices": [one.say], "text": one.get("asked", "")}
+			_note_answer({"ask": -1, "choice": 1, "by": one.by, "t": one.t})
+		else:
+			var line := _line(one)
+			_note_said(one, line.name, line.text, line.colour)
+	_asked = open
+	_goes_on = true                      # the line that is on the screen comes once more
+
+
 func _note_answer(message: Dictionary) -> void:
 	var choices: Array = _asked.get("choices") if _asked.get("choices") is Array else []
 	var choice := int(message.get("choice", 0))

@@ -9,6 +9,7 @@ Defilade can have a battle worked out in a second program, so that the window on
 | `game/second.gd` | The only file that knows the game's own starter for a second program |
 | `online/second_window.gd` | In the window: a guest of the battle (`game/joined.gd`) with the way to it (`docs/way.md`) |
 | `online/second_battle.gd` | In the second program: `battle.gd` without a window |
+| `online/second_match.gd` | On both sides, only in a match with others: who is in it, and what of the story goes on to whom |
 | `online/joining.gd` | On both sides: begins the way between them, and everything that uses it (`docs/way.md`) |
 | `game/battle.gd` | On both sides. In the window it is `APART` while the battle runs over there, and hands on what it is told |
 
@@ -35,13 +36,29 @@ If the second program breaks down in the middle, the window goes back to the mai
 ## What stays in one program for now
 
 - Tries from the editor, because what is open there may not be in a file yet
-- Matches with others
 - Scenarios with mods that play along. `who_needs_one_program` in `companions.gd` names the one that needs it, and our notes say so. One that can do without a window stays in one program, too, until the way over there is handed to it
 - From Gods Eye View: an AI commander, and keeping what was built as a scenario of one's own
 
 ## Gods Eye View
 
 It works like the one of a player who joined a match: the window asks (`gods_eye/far.gd`), the battle does it (`gods_eye/at_battle.gd`). `_add_second_eye` in `main.gd` puts it beside the battle, without the parts that only a window needs. The battle has a single window there, so whoever asks has the rights of the host (`one_window` in `rights.gd`).
+
+## With others
+
+The host's battle can run in a second program beside the host's window (`match_begins`, `missing_match` and `begin_match`). The others see no difference: they join the battle's program by the game's own way and use the same way as always.
+
+- Only the host's window is in the lobby. So it says who is in the match, with which role and whose Gods Eye View it is (`battle.people`), whenever something changes and once a second. If that list is older than 5 seconds, only the host's own window counts.
+- What the battle says goes to the host's window alone, and that passes on to each of them what is for them, as with one program.
+- The groups are placed once everybody is in, or the game stops waiting for them.
+- No second program waits while a lobby is open, so loading takes longest here.
+- If the second program breaks down, the match is over for everybody, and the host reads why.
+
+Tried with made-up ends only (`dev/tests/second_match.gd`), not with the game's own scripts and not in the real game (December 2026).
+
+## Who gets in, and when it ends
+
+- The second program listens on this PC only while somebody plays alone. For each battle the window makes a word by chance and hands it over. Whoever begins without it isn't the player's window, and nothing begins before that one is there. The word lies in the player's own folder meanwhile, so it keeps out programs that come by, not one that reads the player's files.
+- Every wait ends: the window gives up after 60 seconds without a word and after 330 without getting on. A battle that waits on the page ends when the page is left, a lobby opens or the game closes. One without its window ends by itself after four minutes at most, or four and a half if something else is linked to it.
 
 ## Good to know
 

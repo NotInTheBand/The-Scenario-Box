@@ -214,7 +214,7 @@ func _stranger() -> void:
 	p.here.word = ""
 	p.here.start()
 	_run(p, 5.0)
-	_is(p.told.is_empty() and p.there.way.windows().is_empty(), "without the word nobody is let in: %s" % [p.told])
+	_is(p.told.is_empty() and p.there.way.windows().is_empty() and p.battle.begun == 0, "without the word nobody is let in, and nothing begins: %s" % [p.told])
 	p.here.word = "ffffffffffffffff"
 	p.here.start()
 	_run(p, 5.0)
@@ -223,6 +223,13 @@ func _stranger() -> void:
 	p.here.start()
 	_run(p, 5.0)
 	_is(_kinds(p) == ["loading", "ready"], "the player's own window is, and hears everything: %s" % [_kinds(p)])
+	var alone := []
+	p.there.left_alone.connect(func(): alone.append(1))
+	p.here.leave()
+	_run(p, 200.0)
+	_is(alone.is_empty(), "without its window the battle waits a while")
+	_run(p, 100.0)
+	_is(alone.size() == 1, "then its program ends: %s" % [alone])
 	_drop(p)
 	p = _pair()
 	p.there.prepare({"start": {"seat": "boss"}})             # handed over without one

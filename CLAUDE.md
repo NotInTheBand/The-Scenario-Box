@@ -344,7 +344,8 @@ What to know before changing them:
 - In the window `battle.gd` is `APART` then, and there is no engine and no group in it. So a new question that `main.gd` or a screen asks `battle.gd` needs an answer for `APART`, and a new message from a screen its line in `_hear_apart` and in `FROM_WINDOW` in `online/second_battle.gd`.
 - `main.gd` in the second program loads only what a battle needs (`_run_second`). Nothing there may write the player's settings, notes or progress: the window does that.
 - Whoever needs the way there adds a part to `joining.gd`, in both programs. `_is_far` in `main.gd` says that the battle is elsewhere, also for a match at a friend's.
-- After a change run `dev/tests/second.gd`, and ask for the whole missions in two programs, which run outside the repository. Not tried in the real game yet (December 2026).
+- `online/second_match.gd` has both halves of a match with others. What `battle.gd` says over there goes to the host's window alone, never to everyone.
+- After a change run `dev/tests/second.gd` and `dev/tests/second_match.gd`, and ask for the whole missions in two programs, which run outside the repository. Not tried in the real game yet (December 2026).
 
 ## Playing together
 

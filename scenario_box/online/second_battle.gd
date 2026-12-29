@@ -4,7 +4,10 @@ extends Node
 ## There is one window that may do everything, because it is the player's own. In a match the others' windows are there, too, and only
 ## that one is told what battle.gd says: it passes on to each of them what is for them (second_match.gd).
 
+signal left_alone()                 # the window doesn't come back: this program has nobody left
+
 const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace", "music_ran", "seat"]     # what battle.gd may hear from there
+const ALONE := 270.0                 # seconds without the player's window, then this program ends. The game does it after four minutes, if nobody at all is linked
 const CLOCK := 0.1                   # seconds between two words about the time
 
 var battle                           # battle.gd
@@ -18,6 +21,7 @@ var was_helped := Callable()         # whether something was changed from above
 
 var _start := {}
 var _good := false                   # the scenario could be read
+var _without := 0.0
 var _here := false                   # the window is there, and the battle has begun to be set up
 var _begun := false                  # and everybody else is in, or isn't waited for any longer
 var _kept := []                      # what was said before the window was there
@@ -82,6 +86,13 @@ func _process(seconds: float) -> void:
 			signs.begin(battle.scenario())
 		joining.begin_battle(battle.scenario(), _who_is, false)
 	if not _here:
+		return
+	# Nothing begins before the player's window has shown itself, and nothing goes on for ever without it.
+	_without = _without + minf(seconds, 1.0) if _window() == 0 else 0.0
+	if _without > ALONE:
+		_without = 0.0
+		left_alone.emit()
+	if not _begun and _window() == 0:
 		return
 	if match_ != null:
 		if not _begun and not battle.second.others_are_in():

@@ -8,7 +8,7 @@ extends RefCounted
 ## others, who had agreed to somebody who only leads from above. So nobody has ever agreed to something they haven't read.
 ## Fewer people than were asked about need no new yes, so the host can take it from somebody at any time.
 
-const MOST := 900                    # letters of a mark that are read
+const MOST := 1200                   # letters of a mark that are read
 const MOST_PEOPLE := 10              # who can have it
 const LONG := 100                    # letters of a question that are kept as they are among the old ones
 const AGAIN := 120.0                 # seconds until the host may ask once more in the same battle
@@ -29,7 +29,7 @@ var _of := ""                        # the scenario
 var _next_of := ""                   # the scenario since then, while an old yes goes on for it
 var _on_the_way := false             # between two maps: nothing is asked before everybody has their role again
 var _plays := ""                     # the side the host plays for, if there is somebody else's
-var _people = null                   # who should have it: id -> {"side", "role": what their role has by itself, [] if it says nothing}. null: only the host
+var _people = null                   # who should have it: id -> {"side", "role": what their role has by itself, [] if it says nothing, "limits": a mark of the limits that count for them (`told` in rights.gd)}. null: only the host
 var _taken := {}                     # those of the question from whom the host took it. Only on the host
 var _in_roles := []                  # what roles of this scenario have by themselves, all together
 var _by_itself := false              # switched on only because of such a role
@@ -148,7 +148,7 @@ func _list() -> Dictionary:
 		if id != host:
 			parts.erase(COMMANDER)       # that is a program on the host's computer
 		if not parts.is_empty() and out.size() < MOST_PEOPLE:
-			out[id] = {"side": _plays if id == host else from[id].side, "parts": parts}
+			out[id] = {"side": _plays if id == host else from[id].side, "parts": parts, "limits": from[id].get("limits", "")}
 	return out
 
 
@@ -167,8 +167,10 @@ func _in_words(list: Dictionary) -> String:
 	for id in list:
 		var same: Array = all if id == host else all.filter(func(p): return p != COMMANDER)
 		var parts: String = "" if list[id].parts == same else "+".join(list[id].parts)
-		if id != host or parts != "":
-			names.append("%d:%s:%s" % [id, "" if id == host else list[id].side, parts])
+		var limits: String = list[id].limits
+		# Other limits are another question, or a yes to a little would count for a lot.
+		if id != host or parts != "" or limits != "":
+			names.append("%d:%s:%s" % [id, "" if id == host else list[id].side, "+".join(list[id].parts) if limits != "" else parts] + (":" + limits if limits != "" else ""))
 	return ";".join([_of, ",".join(all), list[host].side if list.has(host) else ""] + ([",".join(names)] if not names.is_empty() else []))
 
 
@@ -214,7 +216,7 @@ func read(mark: String) -> Array:
 	return _of_these(known, Array(parts))
 
 
-## Who would have it by this question: id -> {"side" they play for against others, "parts"}, the host too if they are among them.
+## Who would have it by this question: id -> {"side" they play for against others, "parts", "limits": "" for none}, the host too if they are among them.
 func who(mark: String) -> Dictionary:
 	var all := read(mark)
 	var bits := mark.left(MOST).split(";")
@@ -222,20 +224,21 @@ func who(mark: String) -> Dictionary:
 		return {}
 	var host: int = lobby.host()
 	var others := all.filter(func(p): return p != COMMANDER)
-	var out := {host: {"side": bits[2] if bits.size() > 2 else "", "parts": all}}
+	var out := {host: {"side": bits[2] if bits.size() > 2 else "", "parts": all, "limits": ""}}
 	for one in (bits[3].split(",", false) if bits.size() > 3 else PackedStringArray()).slice(0, MOST_PEOPLE + 1):
 		if one == "-":
 			out.erase(host)
 			continue
 		var about := one.split(":")
 		var id := about[0].to_int()
-		if about.size() != 3 or id <= 0:
+		if not about.size() in [3, 4] or id <= 0:
 			continue
 		var parts := _of_these(known, Array(about[2].split("+", false))).filter(func(p): return id == host or p != COMMANDER)
+		var limits: String = about[3].left(20) if about.size() == 4 else ""
 		if id == host:
-			out[id] = {"side": bits[2], "parts": parts}
+			out[id] = {"side": bits[2], "parts": parts, "limits": limits}
 		else:
-			out[id] = {"side": about[1], "parts": parts if about[2] != "" else others}
+			out[id] = {"side": about[1], "parts": parts if about[2] != "" else others, "limits": limits}
 	return out
 
 

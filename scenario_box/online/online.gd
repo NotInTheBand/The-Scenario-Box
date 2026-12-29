@@ -54,7 +54,7 @@ var _plays := {}                     # the scenario of somebody else's battle, u
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
 	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/gods_eye.gd", "online/notes.gd", "online/carrier.gd", "game/wire.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
-			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "online/way_switch.gd", "format/check_job.gd", "manager/link.gd"]:
+			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "gods_eye/limits.gd", "online/way_switch.gd", "format/check_job.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
 			return false
@@ -115,6 +115,8 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	room.eye.known = parts["gods_eye/rights.gd"].PARTS
 	room.eye_of = parts["gods_eye/rights.gd"].allowed
 	room.eye_role = parts["gods_eye/rights.gd"].of_role
+	parts["gods_eye/rights.gd"].limits = parts["gods_eye/limits.gd"]
+	room.eye_limits = parts["gods_eye/rights.gd"].told
 	room.others_too = parts["online/way_switch.gd"].ON
 	room.manager = parts["manager/link.gd"]
 	room.page_of = func(id: String) -> int: return page_of.call(id)

@@ -358,9 +358,12 @@ func hint() -> String:
 		var g: Dictionary = kit.picture.groups[who[0]]
 		about = " · ".join(PackedStringArray([kit.group_name(who[0]), kit.side_name(str(g.get("side", ""))), kit.strength(g), kit.doing(g)]))
 	if hand.chosen.is_empty():
-		return about if about != "" else look.say("eye.hint.none")
+		var next: String = kit.next_step.call(false) if kit.next_step.is_valid() else ""
+		return about if about != "" else next if next != "" else look.say("eye.hint.none")
 	if kit.why_not("control") != "":
 		return about if about != "" else look.say("eye.hint.chosen_only")
 	var order: Dictionary = hand.order_at(on)
+	if about == "" and kit.next_step.is_valid() and kit.next_step.call(true) != "":
+		return kit.next_step.call(true)
 	var would: String = look.say("eye.hint.right", {"what": kit.order_name(order)}) if not order.is_empty() else look.say("eye.hint.chosen")
 	return about + "   |   " + would if about != "" else would

@@ -598,6 +598,8 @@ func _screen_for(mode: Node) -> Node:
 	out.covers_right.connect(screens.right_is_taken)
 	out.story_reaches = screens.reaches_from_above
 	out.keys_elsewhere = screens.answers_with_keys
+	out.calls_for = screens.call_for
+	out.mission = screens.for_above
 	return out
 
 

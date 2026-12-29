@@ -885,6 +885,16 @@ func answers_with_keys() -> bool:
 	return _talk != null and _talk.has_keys()
 
 
+## The numbers and calls of this player, for Gods Eye View, which lies over ours (talk.gd).
+func for_above() -> Dictionary:
+	return _talk.for_above() if _talk != null else {}
+
+
+func call_for(name: String) -> void:
+	if _talk != null:
+		_talk.call_for(name)
+
+
 ## One line for the player over the battle, for a few seconds.
 func tell_briefly(text: String, seconds := 4.0) -> void:
 	if _talk != null:

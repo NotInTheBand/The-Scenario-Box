@@ -28,9 +28,7 @@ var _field
 var _maps                        # maps.gd
 var _war
 var _teams_of: Callable
-var _eye_script: GDScript
-var _troops_script: GDScript     # null where there is no game to show anybody, as in the World Editor program
-var _ghosts_script: GDScript
+var _load_part: Callable
 var _troops: Node3D
 var _eye: Camera3D
 var _run := 0
@@ -61,18 +59,14 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	_maps = maps
 	map_data = map_data_
 	_teams_of = teams_of
-	_eye_script = load_part.call("game/eye.gd")
 	var aside_script = load_part.call("game/aside.gd")
-	if _field.has_method("hull_number"):
-		_troops_script = load_part.call("game/troops.gd")
-		_ghosts_script = load_part.call("game/ghosts.gd")
 	var above_script = load_part.call("game/above.gd")
 	var photo_script = load_part.call("game/photo.gd")
 	var war_script = load_part.call("game/war.gd")
 	var land_script = load_part.call("game/land.gd")
 	var houses_script = load_part.call("game/houses.gd")
 	var props_script = load_part.call("game/props.gd")
-	if not (_eye_script is GDScript and aside_script is GDScript and above_script is GDScript and photo_script is GDScript and war_script is GDScript and land_script is GDScript and houses_script is GDScript and props_script is GDScript):
+	if not (aside_script is GDScript and above_script is GDScript and photo_script is GDScript and war_script is GDScript and land_script is GDScript and houses_script is GDScript and props_script is GDScript):
 		return false
 	_war = war_script.new()          # a copy of its own: the one of the last battle can still be put back
 	_above = above_script.new()
@@ -80,9 +74,17 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	_aside = aside_script.new()
 	land = land_script.new()
 	land.setup(_field, map_data, houses_script.new(), props_script.new())
-	var surface_script = load_part.call("game/surface.gd")
-	var country_script = load_part.call("game/country.gd")
-	if "surface" in land and surface_script is GDScript and country_script is GDScript:          # the World Editor's land has none
+	_load_part = load_part
+	return true
+
+
+## Only this view needs it, so it isn't loaded before the main menu.
+func _add_surface() -> void:
+	if not "surface" in land or land.surface != null:          # the World Editor's land has none
+		return
+	var surface_script = _load_part.call("game/surface.gd")
+	var country_script = _load_part.call("game/country.gd")
+	if surface_script is GDScript and country_script is GDScript:
 		land.surface = surface_script.new()
 		land.surface.field = _field
 		land.surface.map_data = map_data
@@ -90,7 +92,6 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 		land.surface.fields = _maps.fields
 		land.surface.country = country_script.new()
 		land.surface.country.setup(_field.script)
-	return true
 
 
 func _ready() -> void:
@@ -178,6 +179,7 @@ func start(message: Dictionary) -> void:
 	var why := _why_not(message)
 	if why != "":
 		return _problem(why)
+	_add_surface()
 	is_ = Is.LOADING
 	_survey = message.get("survey", {}) if message.get("survey") is Dictionary else {}
 	_hills_wait = false
@@ -262,19 +264,22 @@ static func _sides(scenario: Dictionary) -> Dictionary:
 func _open_eyes(message: Dictionary) -> void:
 	var g: Node = _field.game()
 	_theirs = g.camera.global_rotation
-	_eye = _eye_script.new()
+	_eye = _load_part.call("game/eye.gd").new()      # loaded only now, like what `_add_surface` needs
 	_eye.half = g.arena.half
 	_eye.ground = land.ground_at
 	if land.has_method("floor_at"):          # the World Editor has no trenches to climb into
 		_eye.floor_ = land.floor_at
 	add_child(_eye)
-	if _troops_script != null and _ghosts_script != null:
-		_troops = _troops_script.new()
+	# There is no game to show anybody in the World Editor program.
+	var troops_script: GDScript = _load_part.call("game/troops.gd") if _field.has_method("hull_number") else null
+	var ghosts_script: GDScript = _load_part.call("game/ghosts.gd") if troops_script != null else null
+	if ghosts_script != null:
+		_troops = troops_script.new()
 		_troops.camera = _eye
 		_troops.field = _field
 		_troops.map_data = map_data
 		_troops.ground = land.ground_at
-		_troops.ghosts_script = _ghosts_script
+		_troops.ghosts_script = ghosts_script
 		_troops.teams = _teams
 		add_child(_troops)
 	_eye.cull_mask = g.camera.cull_mask

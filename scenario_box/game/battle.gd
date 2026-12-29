@@ -1533,6 +1533,9 @@ func _take_over(story: Dictionary) -> String:
 		if _people.has(p) and u.get_meta(&"scenario_group", "") in _groups:
 			_people[p] = u
 	types.come_back(units)
+	for n in _groups:
+		if _groups[n].owner == "frozen":
+			field.hold_captive(_units(n), _is_prisoner(n))
 	for n in _orders:
 		if _orders[n]["do"] == "search":
 			noticing.look_for(n)
@@ -2120,6 +2123,7 @@ func _send(n: String, id: int, aim := []) -> void:
 func _set_owner(n: String, who: String, at := Vector3.INF) -> void:
 	var g: Dictionary = _groups[n]
 	if g.owner == "frozen" and who != "frozen":
+		field.hold_captive(_units(n), false)
 		field.hold_still(_units(n), false)
 	if who != "ai":
 		_take_from_ai(n)
@@ -2135,6 +2139,7 @@ func _set_owner(n: String, who: String, at := Vector3.INF) -> void:
 			_drop_order(n, "replaced")
 			field.stay(_units(n))
 			field.hold_still(_units(n), true)
+			field.hold_captive(_units(n), _is_prisoner(n))
 		_:
 			if had != who:
 				_drop_order(n, "replaced")
@@ -2142,6 +2147,11 @@ func _set_owner(n: String, who: String, at := Vector3.INF) -> void:
 					field.keep_from_general(_units(n), true)
 				if had in ["ai", "frozen"]:
 					field.stay(_units(n))
+
+
+# Hands up for as long as nobody leads them.
+func _is_prisoner(n: String) -> bool:
+	return _s.groups[n].get("prisoner", false) == true
 
 
 func _give_to_ai(n: String, at: Vector3) -> void:

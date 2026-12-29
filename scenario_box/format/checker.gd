@@ -15,7 +15,7 @@ const PARTS := {
 	"sides": ["led_by", "name", "shares"],
 	"seats": ["side", "name", "if_empty", "kind", "about", "person", "picture", "troops", "wins", "strong", "weak", "choices", "join_late"],
 	"places": ["at", "radius", "path", "name", "around", "seen_by"],
-	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with", "players"],
+	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with", "players", "prisoner"],
 	"values": ["type", "start", "least", "most", "of"],
 	"goals": ["do", "text", "optional", "after", "waits", "once_open", "heard_by", "side", "place", "group", "person", "for", "share", "count", "unless_failed"],
 	"talks": ["kind", "heard_by", "lines", "then_ask", "name"],
@@ -1035,6 +1035,12 @@ func _groups() -> void:
 			_yes_no(at + ".players", g.players)
 			if not _is(_entry(_part("sides"), g.get("side")).get("led_by"), "players"):
 				_say("warning", at + ".players", "Nobody plays on this side, so this changes nothing.")
+		if g.has("prisoner"):
+			_yes_no(at + ".prisoner", g.prisoner)
+			if _is(g.prisoner, true) and not _is(g.get("owner"), "frozen"):
+				_say("warning", at + ".prisoner", "This changes nothing: only a group with \"owner\": \"frozen\" can stand there as prisoners.")
+			elif _is(g.prisoner, true) and (g.has("rides") or _has_vehicle(g)):
+				_say("warning", at + ".prisoner", "Prisoners stand on the ground. A vehicle, and whoever sits in one, only stands still.")
 		if g.has("order"):
 			_order(at + ".order", _entry(g, "order", at + ".order"), ["do"], n)
 		if g.has("waits"):

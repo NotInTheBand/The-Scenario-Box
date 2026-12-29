@@ -727,7 +727,7 @@ func _make_rescue() -> void:
 	var who: String = mission.title("people." + values.person)
 	var near: String = mission.name_of(mission.add("places", {"name": say("rescue.near", {"who": who}), "around": values.person, "radius": REACH}, say("rescue.near", {"who": who})))
 	mission.change("people." + values.person, {"soldier": true, "side": side, "protected": "full"})
-	mission.change("groups." + group, {"side": side, "owner": "frozen", "seat": null, "order": null})
+	mission.change("groups." + group, {"side": side, "owner": "frozen", "prisoner": true, "seat": null, "order": null})
 	_is_there(group)
 	var free: String = mission.name_of(mission.add("goals", {"do": "story", "side": side, "text": say("rescue.free", {"who": who})}, "free " + who))
 	var bring: String = mission.name_of(mission.add("goals", {"do": "reach", "side": side, "group": group, "place": values.place, "share": "all", "waits": true, "text": look.say("map.goal.as.bring", {"who": who, "what": mission.title("places." + values.place)})}, "bring " + who))

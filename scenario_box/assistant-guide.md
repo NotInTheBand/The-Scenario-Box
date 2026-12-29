@@ -690,14 +690,14 @@ A group is one or more units that you name and order together. Every group has o
 | `player` | The player of its `seat`. The default for a group with a seat |
 | `story` | Does what your orders say, and defends itself |
 | `ai` | The game's AI leads it towards the `place` you name |
-| `frozen` | Stands in the open, notices nobody and doesn't shoot back |
+| `frozen` | Stands in the open, notices nobody and doesn't shoot back. With `"prisoner": true` hands up, nobody shoots |
 
 - **One seat may have several groups.** A group with a seat may start with another owner and come to the player later: `"seat": "leader", "owner": "story"`, then `{ "owner": "stranded", "to": "player" }`. That is how people are rescued.
 - **`"players": true`** lets all players of the side give the group orders, whoever leads it; their first one takes it over. `false`: nobody can. The step `may_lead` changes it.
-- **An ambush of `frozen` men hides nobody.** They are shot at from afar, and `notices` never comes true for them. Lay it with `"owner": "story"` and the order `{ "do": "hold", "place": "wood", "quiet": true }`, in a place with leafy trees, firs, walls or a trench: each man gets a hide of his own there, and a bare winter tree is none. Hand it over when `enters` says that the enemy is close, or when `shot_at` says that it was found.
-- **Whoever only drives past is gone in seconds.** Give the player time: let the column stop for a while with the order `stop`, and go on with `resume`.
-- **A `truck` is armed.** It has a gun on its roof and shoots at whoever it sees. A `frozen` one doesn't.
-- **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight and at least 250 metres away.
+- **An ambush of `frozen` men hides nobody.** They are shot from afar, and `notices` never comes true for them. Lay it with `"owner": "story"` and the order `{ "do": "hold", "place": "wood", "quiet": true }`, in a place with leafy trees, firs, walls or a trench: each man gets a hide of his own there, and a bare winter tree is none. Hand it over when `enters` says that the enemy is close, or when `shot_at` says that it was found.
+- **Whoever only drives past is gone in seconds.** Give the player time: let the column stop with `stop` and go on with `resume`.
+- **A `truck` is armed:** the gun on its roof shoots at whoever it sees. A `frozen` one doesn't.
+- **Reinforcements** have `"waits": true`, and an event sends them. Place them out of sight, 250 metres away.
 - **Ask about a whole side** with its name instead of a group: `{ "men": "east", "at_most": 10 }`, or the goal `{ "do": "destroy", "group": "east", "count": true }`. It counts those who have come so far.
 - **Endless waves, a countdown on the screen, a button to call for something:** see [the recipes](#recipes) of that name. `pick` and `pick_place` make each battle different.
 - **More players, more enemies:** ask with `players("west")` before you send something, and with `played` whether somebody has a role.

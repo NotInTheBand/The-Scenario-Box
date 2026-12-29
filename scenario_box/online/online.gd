@@ -184,10 +184,32 @@ func _add_way(load_part: Callable, wire: GDScript) -> bool:
 		return false
 	made.log_line = log_line.emit
 	joining = made
+	var mods = load_part.call("game/mod_way.gd")
+	if mods is GDScript:                 # other mods use the way through their door
+		var their_way = mods.new()
+		their_way.object_of = battle.companions.taking_part
+		their_way.why_not = battle.saves.why_not_plain
+		their_way.log_line = log_line.emit
+		battle.companions.way = their_way
+		made.add(their_way)
+	battle.alone_begins = _begin_alone
+	battle.alone_ends = _end_alone
 	carrier.spent = made.battle.spent    # one limit for all that is ours, mods included
 	person_of = func(who: int) -> int: return joining.person(who) if joining != null else 0
 	number_in_battle = func(id: int) -> int: return joining.battle.number_of(id) if joining != null else -1
 	return true
+
+
+# A battle that nobody else is in gets the way, too, so that whatever uses it has only one way to ask. Its only window is the one here.
+func _begin_alone(scenario: Dictionary) -> void:
+	joining.begin_battle(scenario, func(_id: int, own: bool) -> Dictionary:
+		var seat: String = battle.own_seat()
+		return {"seat": seat, "side": str(battle.scenario().get("seats", {}).get(seat, {}).get("side", "")), "name": "", "leader": true} if own else {})
+
+
+func _end_alone() -> void:
+	if joining != null:
+		joining.end()
 
 
 # Who somebody in our match is, for the way. {} for those who aren't in the battle (yet).

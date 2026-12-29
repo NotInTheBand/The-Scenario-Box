@@ -102,6 +102,7 @@ func _mod_init(the_api) -> void:
 	radio.unheard.connect(_tell_unheard, CONNECT_DEFERRED)
 	_connect_online()
 	battle.companions.wants_save.connect(func(): _save(false))
+	battle.companions.wants_to_go.connect(_travel)
 	battle.companions.open(api)
 	battle.told.connect(_told)
 	battle.ticked.connect(screens.tick)
@@ -1589,6 +1590,22 @@ func _unit_names() -> Dictionary:
 	return out
 
 
+# A mod that plays along leads on to another map: like "Next", without a closing screen.
+func _travel(to: Dictionary) -> void:
+	var along := {"carry": to.carry, "windows": to.windows}
+	_next = {"pack": _playing.pack, "scenario": to.scenario, "title": _reader.words(_reader.scenarios[to.scenario].get("title", to.scenario))}
+	if _playing.has("others"):
+		_next["along"] = along
+	else:
+		_next.merge(along)
+		if _reader.scenarios[to.scenario].get("seats", {}).has(_playing.get("seat", "")):
+			_next["seat"] = _playing.seat
+		var level: String = str(_playing.get("chosen", {}).get("difficulty", ""))
+		if level in _reader.levels(_reader.scenarios[to.scenario]):
+			_next["chosen"] = {"difficulty": level}
+	battle.hear({"m": "leave", "then": "next"})
+
+
 func _left(message: Dictionary) -> void:
 	screens.end_scenario()
 	heard.forget()
@@ -1613,7 +1630,10 @@ func _left(message: Dictionary) -> void:
 			_open_together()
 			# Everybody stays in the lobby, and the host has the next one chosen there.
 			if message.then == "next" and not _next.is_empty():
-				online.room.choose(_next.pack, _next.scenario)
+				if _next.has("along"):
+					online.room.travel(_next.pack, _next.scenario, _next.along)
+				else:
+					online.room.choose(_next.pack, _next.scenario)
 				online.show_again()
 			var why: String = online.last_words()
 			if why != "":
@@ -1707,7 +1727,7 @@ func _start_together(message: Dictionary) -> void:
 			if not online.is_playing():
 				library.skip(message.pack)
 				return online.battle_over()
-	_start({"m": "start", "pack": message.pack, "scenario": message.scenario, "seat": message.seat, "others": message.seats, "chosen": message.chosen, "slot": message.slot})
+	_start({"m": "start", "pack": message.pack, "scenario": message.scenario, "seat": message.seat, "others": message.seats, "chosen": message.chosen, "slot": message.slot}.merged(message.get("along", {})))
 	if battle.is_ == battle.Is.IDLE:
 		return online.battle_over()
 	online.begin_host(_reader.for_play(message.scenario), message.seats)

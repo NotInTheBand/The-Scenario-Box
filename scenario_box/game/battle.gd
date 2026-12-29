@@ -85,6 +85,8 @@ var companions                   # companions.gd: other mods that play along
 var pack_of := Callable()        # for a save that the player loads on the game's own page: story -> {pack, reader, id} or {text}
 var music_began := Callable()    # (name) -> seconds: how long a piece of music has gone on from the briefing
 var said_so_far := Callable()    # what the pause shows of the talks, to be saved along
+var alone_begins := Callable()   # (scenario) and, on every way out, `alone_ends`: a battle that nobody else is in, before other mods hear of it
+var alone_ends := Callable()
 var above := Callable()          # what Gods Eye View has to remember of this battle, to be saved along. {} if it wasn't used
 var is_ := Is.IDLE
 var brings := Callable()         # side -> whether the host of Gods Eye View took its people away and can still bring others
@@ -126,6 +128,7 @@ var _loads := false              # because we asked for it
 var _held = null                 # while the player's own loading goes on: why the story can't, told once it is over
 var _saving := false
 var _noted := {}                 # the save in notes from which this battle goes on
+var _windows := {}                # what the windows of other mods had kept for the last save (`window_parts` in companions.gd)
 var _note_in := 0.0              # real seconds until the story is noted anew, because the host changed something in a pause. 0: it's up to date
 var _keys                        # aside.gd: the game's own keys rest while the briefing is read
 var _run := 0                    # rises with every start and every leave, so that a late step of an old one stops
@@ -326,6 +329,8 @@ func _take_notes(message: Dictionary) -> bool:
 		_problem(why)
 		return false
 	_noted = story
+	if story.start.has("carry"):     # the note on the page doesn't have it
+		_start["carry"] = story.start.carry
 	return true
 
 
@@ -525,7 +530,9 @@ func _set_up(run: int) -> void:
 	if not _noted.is_empty() and not _engine.is_whole(from.engine):
 		await _give_up("The story in this save is damaged.")
 		return
-	var why: String = await companions.ready(_s, _about(), _noted.get("states", {}))
+	_windows = saves.windows_of(_start if _noted.is_empty() else _noted, _s.get("seats", {}))
+	_way_alone()
+	var why: String = await companions.ready(_s, _about(), _noted.get("states", {}), _windows)
 	if run != _run:
 		return
 	if why != "":
@@ -542,9 +549,24 @@ func _set_up(run: int) -> void:
 
 
 # What a companion hears about the battle, besides its own data and state.
+# In a match online.gd does it, because it knows when the others are in.
+func _way_alone() -> void:
+	if alone_begins.is_valid() and not _start.has("others"):
+		alone_begins.call(_s)
+
+
 func _about() -> Dictionary:
 	return {"scenario": str(_start.get("scenario", "")), "seat": own_seat(), "seats": [own_seat()] + others_there(), "difficulty": str(_picked().get("difficulty", "normal")), "clock": _clock,
-		"players": 1 + (_start.others.size() if _start.get("others") is Array else 0), "test": _start.get("test") == true}
+		"players": 1 + (_start.others.size() if _start.get("others") is Array else 0), "test": _start.get("test") == true, "carried": _start.get("carry", {})}
+
+
+## Why the battle can't go over to this scenario of the same pack, or "".
+func why_not_to(scenario_: String) -> String:
+	if is_ != Is.RUNNING or _adopted:
+		return "No battle of a scenario is running."
+	if _start.get("test") == true:
+		return "A try from the editor stays in its own scenario."
+	return "" if _reader.scenarios.has(scenario_) else "This pack has no scenario \"%s\"." % scenario_.left(60)
 
 
 # --- From a later moment -----------------------------------------------------------------------
@@ -1249,7 +1271,12 @@ func save(place: String) -> void:
 		for i in 2:                  # so that everybody hears that the battle stands still
 			await get_tree().process_frame
 	var why := "The battle is over."
+	var windows: Dictionary = await companions.window_parts() if run == _run else {}
 	if run == _run and is_ == Is.RUNNING:
+		if companions.has_way():
+			_windows = saves.windows_of({"windows": windows}, _s.get("seats", {}))
+			if _windows.size() < windows.size():
+				log_line.emit("What some windows wanted to keep was too much for the save.")
 		var handed: Dictionary = companions.states(_s)
 		if handed.why != "":
 			why = handed.why
@@ -1276,7 +1303,7 @@ func save(place: String) -> void:
 func _write_notes(place: String, states: Dictionary) -> String:
 	var engine: Dictionary = _engine.save()
 	return saves.write_notes({"id": str(_start.get("id", "")), "title": _reader.words(_s.get("title", _s.name)), "print": saves.print_of(_written), "start": _start_to_save(),
-		"clock": _clock, "from": _moment(engine), "states": states, "above": above.call() if above.is_valid() else {}, "seats": engine.seats.keys().filter(func(n): return engine.seats[n] == "player")}, place)
+		"clock": _clock, "from": _moment(engine), "states": states, "windows": _windows, "above": above.call() if above.is_valid() else {}, "seats": engine.seats.keys().filter(func(n): return engine.seats[n] == "player")}, place)
 
 
 # This moment in the shape that `moment` in story/dry_run.gd gives.
@@ -1324,6 +1351,8 @@ func _note_story(handed := {}) -> Dictionary:
 			story["lacks"] = handed.why
 		elif not handed.states.is_empty():
 			story["states"] = handed.states
+		if not _windows.is_empty():
+			story["windows"] = _windows
 		for p in _people:
 			if is_instance_valid(_people[p]):
 				_people[p].set_meta(&"scenario_person", p)
@@ -1560,7 +1589,9 @@ func _take_over(story: Dictionary) -> String:
 	if story.has("lacks"):
 		return str(story.lacks).left(400)
 	var run := _run
-	why = await companions.ready(_s, _about(), story.get("states", {}))
+	_windows = saves.windows_of(story, _s.get("seats", {}))
+	_way_alone()
+	why = await companions.ready(_s, _about(), story.get("states", {}), _windows)
 	if run != _run:
 		return ""                    # the player has left meanwhile
 	if why != "":
@@ -2816,6 +2847,8 @@ func _let_go_of_engine() -> void:
 	_keys.end()
 	shades.let_go()
 	companions.left()
+	if alone_ends.is_valid() and not _start.has("others"):
+		alone_ends.call()
 	if _engine != null:
 		report = _engine.report()
 		report["log"] = _engine.what_happened()

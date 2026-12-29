@@ -125,7 +125,7 @@ func _process(seconds: float) -> void:
 		if signs != null:
 			signs.begin(battle.scenario())
 		if carrier != null:
-			carrier.begin(battle.companions.wanted(battle.scenario()).keys(), false)
+			carrier.begin(battle.companions.wanted(battle.scenario()).keys(), false, true)
 		joining.begin_battle(battle.scenario(), _who_is, false, {"seal": _seal, "who": _own_window})
 	if not _here:
 		return

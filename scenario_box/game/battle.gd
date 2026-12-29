@@ -472,7 +472,7 @@ func _mods_beside() -> void:
 	if ids.is_empty():
 		return
 	if companions.carrier != null:
-		companions.carrier.begin(ids, true)
+		companions.carrier.begin(ids, true, true)
 	var about := _about()
 	for other in ["carried", "clock"]:       # those are for the battle over there
 		about.erase(other)

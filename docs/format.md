@@ -182,6 +182,7 @@ For missions in which leading from above is the game itself: only so many men, o
 - **Orders** (`"do": "order"`) go only to those who were brought in for this role, to whoever it has given an order before, and to the player's own men.
 - **Limits in a role are that role's own,** also what it has used up. Limits in the scenario are one pool for everybody who has Gods Eye View without a role for it.
 - **A role with limits doesn't take the free Gods Eye View from the host.** Write `"gods_eye": "no"` in the scenario if nobody else should have it.
+- **When nobody is left:** men who could still be sent don't keep the battle going. Without `"wiped_out": "goes_on"` it is lost 10 seconds after the players have nobody left to lead. With it, let an event say when it is lost.
 - **Taking back** gives back what was paid.
 - **A help of your own** needs no word here: a `called` event for this role, with a condition such as `=supplies >= 20`, and `add` with -20 as its first step.
 - **Harder or easier:** `set` the number at the start, by the value `difficulty`.

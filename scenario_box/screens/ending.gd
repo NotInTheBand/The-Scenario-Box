@@ -4,6 +4,7 @@ extends CanvasLayer
 ## `ending`: result ("won" or "lost"), title, why, scenario (its title), seconds,
 ##   goals: [{text, state, optional}], losses: {ours: {men, vehicles}, theirs: {...}} or missing,
 ##   record: {best, before, new_best, endings: [{title, seen, new}]} or missing (`record` in library.gd),
+##   achievements: [{title, about, earned (true), new}], what this player earned in this battle, or missing,
 ##   decided: [{asked, name, text}], the questions of the story and what was answered, or missing,
 ##   played: [{side, side_name, role, who, me}], who had which role, and results: {side: "won" or "lost"} if they were against each other, or missing,
 ##   scores ([{counter, text, have, need}], the counters as they stood) or missing, over ({campaign, found, all, unseen}, `campaign_over` in library.gd) or missing,
@@ -130,6 +131,7 @@ func _ready() -> void:
 		if losses.has(side) and int(losses[side].get("vehicles", 0)) > 0:
 			_number(numbers, look.say("end.vehicles_" + side), str(int(losses[side].vehicles)))
 
+	_add_achievements(inside, ending.get("achievements", []))
 	_add_played(inside, ending.get("played", []))
 	_add_decided(inside, ending.get("decided", []))
 	_add_record(inside, ending.get("record", {}))
@@ -273,6 +275,23 @@ func _add_over(into: VBoxContainer, over: Dictionary) -> void:
 		into.add_child(look.gap(4))
 		into.add_child(look.paragraph(" ".join(left), 3, 15, look.SOFT))
 	into.add_child(look.gap(26))
+
+
+# Two beside each other, the new ones first.
+func _add_achievements(into: VBoxContainer, earned: Array) -> void:
+	if earned.is_empty():
+		return
+	into.add_child(look.gap(26))
+	into.add_child(look.heading(look.say("achievement.title")))
+	into.add_child(look.gap(10))
+	var grid := GridContainer.new()
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.columns = 2 if look.big < 1.3 and earned.size() > 1 else 1
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	into.add_child(grid)
+	for a in earned.filter(func(x: Dictionary) -> bool: return x.get("new", false)) + earned.filter(func(x: Dictionary) -> bool: return not x.get("new", false)):
+		grid.add_child(look.achievement(a))
 
 
 # Who had which role. Against each other, side by side, with who won.

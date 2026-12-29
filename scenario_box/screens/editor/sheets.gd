@@ -112,6 +112,7 @@ func _fill_now() -> void:
 		match row:
 			"posts": _simple(id, _holder_words(id), _post_words(id))
 			"endings": _simple(id, sheet.mission.read(sheet.mission.entry(id).text) if sheet.mission.entry(id).get("text") is String else say("ending.no_text"), sheet.mission.readable(sheet.mission.about(id)) + ("" if sheet.mission.name_of(id) in ["won", "lost"] else ". " + _used_words(id)))
+			"achievements": _simple(id, sheet.mission.read(sheet.mission.entry(id).about) if sheet.mission.entry(id).get("about") is String else say("achievement.no_about"), _earned_words(id))
 			"values": _simple(id, _value_words(id), _turned_and_asked(id))
 	if some.size() > 100:
 		_more(some.size())
@@ -282,6 +283,31 @@ func _post_words(id: String) -> String:
 		out.append(sheet.mission.title("sides." + e.side))
 	if e.get("leads") is Array and not e.leads.is_empty():
 		out.append(say("post.leads_words", {"what": sheet.tell.value_text("groups", e.leads)}))
+	return ", ".join(out)
+
+
+# How players earn an achievement, in one line.
+func _earned_words(id: String) -> String:
+	var mission: RefCounted = sheet.mission
+	var e: Dictionary = mission.entry(id)
+	var out := []
+	if mission._yes(e.get("secret")):
+		out.append(say("achievement.is_secret"))
+	if e.get("goal") is String:
+		out.append(say("achievement.by_goal", {"goal": mission.title("goals." + e.goal)}))
+	if e.get("ending") is String:
+		out.append(say("achievement.by_ending", {"ending": mission.shown("ending", e.ending)}))
+	var by := {}
+	for one in mission.used_by(id):
+		by[mission.title(one.id)] = true
+	if not by.is_empty():
+		out.append(say("achievement.by_trigger", {"by": ", ".join(by.keys().slice(0, 4)) + (" …" if by.size() > 4 else "")}))
+	if e.has("within"):
+		out.append(say("achievement.in_time", {"time": sheet.tell.value_text("time", e.within)}))
+	if e.get("level") in ["normal", "hard"]:
+		out.append(say("achievement.on_level", {"level": mission.level_name(e.level)}))
+	if e.has("lost_at_most"):
+		out.append(say("achievement.lost_none") if sheet.parts.same(e.lost_at_most, 0) else say("achievement.lost", {"count": sheet.tell.value_text("number", e.lost_at_most)}))
 	return ", ".join(out)
 
 

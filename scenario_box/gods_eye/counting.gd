@@ -18,7 +18,7 @@ var _mode
 var _limits: GDScript
 var _uses := {}                 # role -> {entry: how often}
 var _ready_at := {}             # role -> {entry: battle time}
-var _part := {}                 # role -> {resource: what has come back of the next one}
+var _part := {}                 # resource -> what has come back of the next one
 var _ours := {}                 # group -> the role that may give it orders, because it brought it in or led it before
 var _numbers = null             # "#412" -> its group, asked once for each action
 var _paid := {}                 # step of history.gd -> {"price", "groups", "marks", "until"}: what was brought in with it
@@ -42,27 +42,20 @@ func of(who) -> Dictionary:
 	return _limits.of(_mode.battle.scenario(), _mode.desk.seat_of(who)) if _limits != null else {}
 
 
-## What comes back each minute, by battle time.
+## What comes back each minute, by battle time. A resource comes back once, however many roles name it.
 func tick(seconds: float) -> void:
 	if _limits == null:
 		return
 	var s: Dictionary = _mode.battle.scenario()
-	for role in [""] + s.get("seats", {}).keys():
-		var own = s.get("gods_eye") if role == "" else s.seats[role].get("gods_eye")
-		if not own is Dictionary:
-			continue
-		for resource in own.get("resources", {}):
-			var by: float = float(own.resources[resource].get("each_minute", 0)) * seconds / 60.0
-			if by <= 0.0:
-				continue
-			var parts: Dictionary = _part.get_or_add(role, {})
-			parts[resource] = parts.get(resource, 0.0) + by
-			if _has(resource) >= float(s.get("values", {}).get(resource, {}).get("most", INF)):
-				parts[resource] = 0.0                  # nothing is saved up while it is full
-			elif parts[resource] >= 1.0:
-				var whole := floori(parts[resource])
-				parts[resource] -= whole
-				_add({resource: whole})
+	var back: Dictionary = _limits.each_minute(s)
+	for resource in back:
+		_part[resource] = _part.get(resource, 0.0) + back[resource] * seconds / 60.0
+		if _has(resource) >= float(s.get("values", {}).get(resource, {}).get("most", INF)):
+			_part[resource] = 0.0                  # nothing is saved up while it is full
+		elif _part[resource] >= 1.0:
+			var whole := floori(_part[resource])
+			_part[resource] -= whole
+			_add({resource: whole})
 
 
 # --- Before and after --------------------------------------------------------------------------

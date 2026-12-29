@@ -90,17 +90,22 @@ func end(why := "") -> void:
 func let_go() -> void:
 	end()
 	_parts = []
-	battle.who_is = Callable()
+	battle = null                    # both know us, and otherwise none of the three would ever go
+	window = null
 
 
 ## In every frame, also while the battle is paused.
 func tick(seconds: float) -> void:
-	battle.tick(seconds)
-	window.tick(seconds)
+	if battle != null:
+		battle.tick(seconds)
+	if window != null:               # one of the parts may have ended all of it just now
+		window.tick(seconds)
 
 
 ## How somebody is known outside of the way (their id in `who_is`), by their number in the battle. 0 for nobody.
 func person(who: int, ids: Array) -> int:
+	if battle == null:
+		return 0
 	if battle.has_method("person"):
 		return battle.person(who)
 	var there: Dictionary = battle.windows().get(who, {})           # until way_battle.gd can say it itself. Two without a role look the same

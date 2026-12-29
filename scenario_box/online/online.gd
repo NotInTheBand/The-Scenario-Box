@@ -182,7 +182,7 @@ func _add_way(load_part: Callable, wire: GDScript) -> bool:
 		return false
 	made.log_line = log_line.emit
 	joining = made
-	person_of = func(who: int) -> int: return joining.person(who, story.present().keys())
+	person_of = func(who: int) -> int: return joining.person(who, story.present().keys()) if joining != null else 0
 	return true
 
 
@@ -430,6 +430,7 @@ func let_go() -> void:
 	_no_mods()
 	if joining != null:
 		joining.let_go()
+		joining = null
 	lobby.end_match()
 	lobby.leave()
 	room.leave()

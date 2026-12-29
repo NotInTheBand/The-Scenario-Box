@@ -498,6 +498,8 @@ func begin_second() -> void:
 		return
 	if not built or not field.take_ground(_faction(0), _faction(1), range(2, _teams.size()).map(_faction)):
 		return _problem("The land of this map couldn't be built.")
+	if _start.get("others") is Array and not field.only_we_place():
+		log_line.emit("This version of the game is different where units are placed, so the story couldn't keep that to itself.")
 	await _set_up(run)
 
 

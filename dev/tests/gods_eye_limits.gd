@@ -104,6 +104,7 @@ func begin() -> void:
 	await super()
 	engine = Engine_.new()
 	battle.e = engine
+	m._ticked = battle.now
 	battle.field = Field2.new()
 	men = Men.new()
 	men.setup(m)

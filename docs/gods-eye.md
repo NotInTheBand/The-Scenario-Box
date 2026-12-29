@@ -17,6 +17,8 @@ The host presses a key and goes from leading their team to changing the running 
 | --- | --- |
 | `gods_eye/mode.gd` | In and out, the picture for the screen, and `act` for the window at the battle |
 | `gods_eye/battle_desk.gd` | The one door itself: rights, doing, taking back, the log. See "Several people" |
+| `gods_eye/limits.gd` | Where a scenario limits the mode: what an action costs, and whether it is allowed. For battle, screen and dry run |
+| `gods_eye/counting.gd` | What is left of those limits in this battle. See "Limits" |
 | `gods_eye/history.gd` | Who did what, what takes it back, and who has changed the same thing since |
 | `gods_eye/actions.gd` | The list of actions, their shape, and which right each needs. A trigger needs the rights of its steps, too, or shells would come through one where only triggers are allowed. Taking back brings one back without that |
 | `gods_eye/units.gd` | Placing, moving, healing, removing |
@@ -266,6 +268,18 @@ Nothing that a guest sends leads to `act`. They can say `here`, answer a questio
 
 `dev/tests/gods_eye.gd` tries the door with a made-up battle, `dev/tests/online.gd -- eye` the way to the others with a made-up Steam. Never tried between two real computers (December 2026).
 
+## Limits
+
+**Not switched on yet.** A scenario can say what may be done from above, what it costs, how often and where. Without that, nothing here counts, and `dev/tests/gods_eye_limits.gd` compares both.
+
+- `battle_desk.gd` asks `counting.look` right before it does something, after the rights, and says `did` right after it. A resource is an ordinary value of the mission, paid through the story engine. What fails costs nothing.
+- **Uses and waits belong to the role,** and to `""` for everybody who has the mode from the scenario, all together. Leaving, coming back or a new person in the role changes nothing, and a save keeps them.
+- **`many` is done as a whole or not at all.** What nothing takes back (effects, messages, healing, filling up, taking away) therefore can't be in it.
+- **Taking back** gives the whole price back, but no use and no wait, and only while all who came are as healthy and have as many rounds as when they came. Whether a vehicle has fired can't be told, so it can go for 20 seconds. Nobody does it again for nothing, and what was set down, healed, filled up or taken away stays so.
+- **Orders** go only to those whom the role brought in for itself or told something before, and to the player's own men.
+- Whose a squad is, `led_by` decides, never the window. For somebody who leads no soldiers, "me" means that the story holds them until an order comes from above.
+- Tried in a made-up battle and in our stand-in for the game, not in the real one (December 2026).
+
 ## Several people
 
 **Not switched on. Nothing leads here from another window yet, so "host only" above is still true.** Tried in a made-up battle only (December 2026).
@@ -279,7 +293,7 @@ Nothing that a guest sends leads to `act`. They can say `here`, answer a questio
 - `mode.act(action, "AI commander")` stays as it was: a helper of the host, with steps of its own.
 - `mode.picture(true, who)` is the picture for one person. Only rights, side, undo and redo differ.
 
-After a change run `dev/tests/gods_eye_desk.gd` and `dev/tests/gods_eye_history.gd` beside the others.
+After a change run `dev/tests/gods_eye_desk.gd`, `dev/tests/gods_eye_limits.gd` and `dev/tests/gods_eye_history.gd` beside the others.
 
 ## In a window without the battle
 

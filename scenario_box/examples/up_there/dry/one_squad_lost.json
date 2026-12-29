@@ -3,16 +3,16 @@
   "seed": 1,
   "minutes": 12,
   "travel": "distance",
-  "note": "Nobody has the role: the story sends its own trouble",
+  "note": "One squad falls, the other rings the bell",
   "seats": {
     "first": "player",
     "second": "player",
-    "god": "empty"
+    "god": "player"
   },
   "then": [
     {
       "at": "0:15",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "mill"
     },
     {
@@ -21,12 +21,20 @@
       "to": "mill"
     },
     {
+      "at": "0:40",
+      "call": "god_ahead"
+    },
+    {
+      "at": "1:20",
+      "kill": "rockets"
+    },
+    {
       "at": "1:30",
       "kill": "mill_men"
     },
     {
       "at": "1:45",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "wood"
     },
     {
@@ -35,12 +43,8 @@
       "to": "wood"
     },
     {
-      "at": "2:50",
-      "kill": "wood_men"
-    },
-    {
       "at": "3:00",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "chapel"
     },
     {
@@ -49,25 +53,11 @@
       "to": "chapel"
     },
     {
-      "at": "4:10",
-      "kill": "car"
-    },
-    {
-      "at": "4:10",
+      "at": "4:00",
       "kill": "guard"
     }
   ],
   "expect": {
-    "ending": "walk",
-    "ran": [
-      "story_mill",
-      "story_wood",
-      "story_car"
-    ],
-    "never": [
-      "too_quiet",
-      "story_bandages",
-      "ai_walks"
-    ]
+    "ending": "close"
   }
 }

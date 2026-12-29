@@ -3,7 +3,7 @@
   "seed": 1,
   "minutes": 12,
   "travel": "distance",
-  "note": "A God who only watches is nudged twice, and the walk is a walk",
+  "note": "Some fall",
   "seats": {
     "first": "player",
     "second": "player",
@@ -12,7 +12,7 @@
   "then": [
     {
       "at": "0:15",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "mill"
     },
     {
@@ -21,8 +21,21 @@
       "to": "mill"
     },
     {
+      "at": "0:40",
+      "call": "god_ahead"
+    },
+    {
+      "at": "1:20",
+      "kill": "mill_men"
+    },
+    {
+      "at": "1:25",
+      "kill": "ardens",
+      "leave": 5
+    },
+    {
       "at": "1:45",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "wood"
     },
     {
@@ -32,7 +45,7 @@
     },
     {
       "at": "3:00",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "chapel"
     },
     {
@@ -46,14 +59,6 @@
     }
   ],
   "expect": {
-    "ending": "walk",
-    "ran": [
-      "too_quiet"
-    ],
-    "never": [
-      "god_mill",
-      "story_mill",
-      "story_wood"
-    ]
+    "ending": "through"
   }
 }

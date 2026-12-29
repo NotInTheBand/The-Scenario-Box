@@ -9,14 +9,14 @@
     "somebody_up_there"
   ],
   "people": {
-    "holt": {
-      "name": "Sgt. Holt",
+    "arden": {
+      "name": "Sgt. Arden",
       "side": "west",
       "soldier": true,
       "if_dead": "reyes"
     },
-    "wick": {
-      "name": "Old Wick",
+    "corrin": {
+      "name": "Old Corrin",
       "side": "west"
     },
     "reyes": {

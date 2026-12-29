@@ -2,7 +2,7 @@
 
 [Defilade Mod Management](https://github.com/NotInTheBand/Defilade-Mod-Manager) is our mod manager. The Scenario Box needs nothing from it: without it, no button is missing and nothing is worse. With it, some things take fewer steps. This page is for people who change either side.
 
-**Tried only outside the game (December 2026).**
+**Tried only outside the game (December 2026).** Except for Edit: on 29 December 2026 the manager opened missions in the World Editor and in the real game (0.1.277) on a Windows PC, one of the player's own and somebody else's, and both were saved. Not tried there: Edit while the game is closed.
 
 ## What goes between them
 

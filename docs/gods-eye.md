@@ -251,7 +251,7 @@ Only the host's computer runs the mode. As far as we know from reading, the game
 - **What the others' files don't have.** They hold the scenario as it was before the battle. So messages about a place that was added or moved carry the point itself, and those about a person who was added carry name and side. Names of goals and people that the host adds begin with `eye_`. A guest's screen takes at most 40 of each, because each of them stays there.
 - **The closing screen** says for everyone that the host changed the battle.
 
-Nothing that a guest sends leads to `act`. They can say `here`, answer a question and call the host. A guest who presses the key in a match without the mode reads that only the host can use it.
+For joined players to have the mode themselves, the lobby's part is built and switched off ([together.md](together.md#in-anybodys-hands-not-switched-on-yet)). Until it is switched on, this holds: nothing that a guest sends leads to `act`. They can say `here`, answer a question and call the host. A guest who presses the key in a match without the mode reads that only the host can use it.
 
 **Somebody calls the host.** A joined player who agreed presses the key twice, or once and then the button. The host reads who it is, with what they were looking at, and `Go there` moves the view. While the host leads their team, one line says so, and for 30 seconds the key leads straight there. The player reads that the host is having a look.
 

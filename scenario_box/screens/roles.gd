@@ -459,7 +459,7 @@ func _picture(file: String) -> Texture2D:
 
 
 func _kind_and_side(s: Dictionary) -> String:
-	return s.side_name if s.kind == "" else "%s  ·  %s" % [s.kind, s.side_name]
+	return "  ·  ".join([s.kind, s.side_name].filter(func(t): return t != ""))
 
 
 func _two(first: String, big: int, colour: Color, second: String, colour2: Color, wide := 0.0) -> Control:

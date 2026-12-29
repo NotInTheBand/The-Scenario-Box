@@ -241,7 +241,7 @@ func _come_in() -> void:
 	showed.emit(true)
 	told.emit({"m": "opened", "inside": _inside, "window": _window})
 	_tell_picture(true)
-	if _inside and not _was_in and own_side.call() == "":
+	if _inside and not _was_in and leads_nobody():
 		_go_to_the_players()
 	_was_in = true
 
@@ -272,10 +272,15 @@ func _go_in() -> void:
 	_tell_picture(true)
 
 
+## Whether whoever sits here has no men of their own to go back to, also with a role on a side.
+func leads_nobody() -> bool:
+	return own_side.call() == "" or load_part.call("online/cast.gd").only_from_above(_scenario, str(own_seat.call()))
+
+
 ## Back to leading the team. With the map in its own window the mode stays on, unless `all`.
 func leave(all := false) -> void:
 	if all or not _window or not _inside:
-		_watches = own_side.call() == ""
+		_watches = leads_nobody()
 		close()
 		_watches = false
 		return
@@ -618,7 +623,7 @@ func _tell_picture(anew: bool) -> void:
 	_next_picture = PICTURE_EVERY
 	_anew = false
 	_picture = _pieces.join(_parts, units.where)
-	_picture.merge({"own_side": own_side.call(), "chosen": _chosen, "undo": _mine.undo.get("text", ""), "redo": _mine.redo.get("text", ""), "alone": _mine.alone or _is_alone(), "paused": _paused, "inside": _inside, "window": _window, "meanwhile": meanwhile,
+	_picture.merge({"own_side": own_side.call(), "only_above": leads_nobody(), "chosen": _chosen, "undo": _mine.undo.get("text", ""), "redo": _mine.redo.get("text", ""), "alone": _mine.alone or _is_alone(), "paused": _paused, "inside": _inside, "window": _window, "meanwhile": meanwhile,
 		"rights": {"on": _mine.on, "why": _mine.why, "may": _mine.may, "alone": _mine.alone, "leader": _mine.get("leader", false)}, "kinds": units.cards()}, true)
 	_picture.off.merge(off)
 	var limits: Dictionary = _limits.of(_scenario, own_seat.call())

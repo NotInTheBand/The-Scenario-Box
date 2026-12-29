@@ -34,6 +34,7 @@ var key := func() -> String: return ""   # the key that leads here
 var commander                             # an AI program that leads a side for the host, through a folder on this PC
 var keep                                  # writes down what the host built, and says what they did
 var own_side := func() -> String: return ""   # the side the host leads
+var only_above := func(_who) -> bool: return false      # whether somebody's role has a side, but nobody there to lead (`only_from_above` in online/cast.gd)
 var settings: RefCounted
 var home := ""                            # the folder of the mod
 var view
@@ -322,7 +323,7 @@ func close(why := "", by_hand := false) -> void:
 	_attended = false
 	_chosen = []
 	showed.emit(desk.anyone())
-	told.emit({"m": "closed", "why": why}.merged({"watch": true} if by_hand and own_side.call() == "" else {}))
+	told.emit({"m": "closed", "why": why}.merged({"watch": true} if by_hand and _leads_nobody(desk.OWN) else {}))
 
 
 ## The key was pressed. With Shift it opens the map in its own window, or closes it.
@@ -674,6 +675,11 @@ func _tell_picture(anew := true) -> void:
 
 # --- What there is -----------------------------------------------------------------------------
 
+# Whether they have no men of their own to go back to, also with a role on a side.
+func _leads_nobody(who) -> bool:
+	return (own_side.call() if who is int and who == desk.OWN else desk.side_of(who)) == "" or only_above.call(who)
+
+
 ## Everything the screen shows, as plain data. Without `anew`, groups are as they were within the last quarter of a second.
 ## `who`: for whom, by their number (battle_desk.gd). Only what is one's own differs: rights, side, and what can be taken back.
 func picture(anew := true, who := 0) -> Dictionary:
@@ -683,7 +689,7 @@ func picture(anew := true, who := 0) -> Dictionary:
 	var steps: Dictionary = desk.steps_of(who)
 	if anew:
 		_looked_at = {}
-	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call() if own else desk.side_of(who), "kinds": [], "seats": {}, "limits": {},
+	var out := {"groups": {}, "events": {}, "places": s.get("places", {}).duplicate(true), "goals": {}, "sides": {}, "own_side": own_side.call() if own else desk.side_of(who), "only_above": _leads_nobody(who), "kinds": [], "seats": {}, "limits": {},
 		"chosen": _chosen if own else [], "undo": steps.undo, "redo": steps.redo, "undo_step": steps.undo_step, "redo_step": steps.redo_step,
 		"paused": _paused, "alone": may.get("alone", false), "skirmish": battle.is_adopted(), "inside": _inside if own else true, "window": _window if own else false, "meanwhile": meanwhile if own else "go_on", "rights": may, "off": off, "time": battle.time(), "log": desk.log.slice(-20)}
 	if own and desk.counting != null:              # another window works it out from "eye.mine" (far.gd)

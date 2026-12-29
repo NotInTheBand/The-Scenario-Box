@@ -172,6 +172,7 @@ func _add_second_eye(joining: RefCounted, there: Node) -> void:
 	eye.home = api.mod_dir
 	eye.api = api
 	eye.own_side = there._side
+	eye.only_above = _only_above
 	add_child(eye)
 	var part: RefCounted = here.new()
 	if not eye.setup(_part, battle, words_list) or eye.rights == null or not part.setup(eye, _part):
@@ -568,6 +569,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 # --- Gods Eye View -----------------------------------------------------------------------------
 
+# Whether somebody's role has a side, but nobody there to lead.
+func _only_above(who) -> bool:
+	return _part("online/cast.gd").only_from_above(battle.scenario(), eye.desk.seat_of(who))
+
+
 # Without it everything else works as before.
 func _add_eye() -> void:
 	var script := _part("gods_eye/mode.gd")
@@ -576,6 +582,7 @@ func _add_eye() -> void:
 	eye = script.new()
 	eye.alone = func() -> bool: return not _playing.has("others") and not _playing.has("guest") and not _online() and (eye.skirmish == null or eye.skirmish.is_alone())
 	eye.own_side = func() -> String: return battle.scenario().get("seats", {}).get("host" if battle.is_adopted() else str(_playing.get("seat", "")), {}).get("side", "")
+	eye.only_above = _only_above
 	eye.settings = settings
 	eye.home = api.mod_dir
 	eye.api = api

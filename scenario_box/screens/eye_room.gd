@@ -175,7 +175,11 @@ static func limits(look_: RefCounted, box: Control, named: Array) -> void:
 		box.add_child(look_.gap(6))
 		box.add_child(look_.paragraph(look_.say("together.eye.limits.who" if not w.limits.is_empty() else "together.eye.limits.unread", {"name": called(look_, w), "parts": ", ".join(w.parts.map(func(p): return look_.say("together.eye.part." + p)))}), 6, 15, look_.INK))
 		for d in w.limits.get("do", []):
-			var text: String = look_.say("together.eye.limits.do." + d.do) if d.name == "" else look_.say("together.eye.limits.named", {"name": look_.plain(d.name, 40), "what": look_.say("together.eye.limits.do." + d.do)})
+			var text: String = look_.say("together.eye.limits.do." + d.do)
+			if d.name == "" and d.do == "bring":
+				text = look_.say("together.eye.limits.do.bring.some")
+			elif d.name != "" and d.name != text:              # "Smoke: Smoke" says nothing more
+				text = look_.say("together.eye.limits.named", {"name": look_.plain(d.name, 40), "what": text})
 			for more in (["once"] if d.most == 1 else ["times"] if d.most >= 0 else []) + (["places"] if d.places else []):
 				text = look_.say("together.eye.limits." + more, {"what": text, "n": d.most})
 			_line(look_, box, text)

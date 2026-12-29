@@ -212,6 +212,7 @@ func limits_where() -> void:
 	var mine: String = act(2, squad()).made[0]
 	var theirs: String = act(2, squad([200, 0])).made[0]
 	check(battle.s.groups[mine].owner == "story" and battle.s.groups[theirs].owner == "player" and battle.s.groups[theirs].seat == "boss", "whose they are goes by the place")
+	check(battle.s.groups[theirs].get("players", true) != false, "and whoever has that role can give them orders")
 	check(act(2, squad([200, 0]).merged({"owner": "ai"})).ok and battle.s.groups.values()[-1].owner == "player", "and not by what the window says")
 	check(left() == [0, 50], "three paid")
 	battle.s.seats.god.gods_eye.can.well["places"] = ["farm"]

@@ -111,6 +111,10 @@ static func fits(text: String, wanted: String) -> bool:
 
 ## Whether whoever sits here also leads soldiers. Not with a role that has none, or without a role at all.
 func has_team() -> bool:
+	return _has_side() and picture.get("only_above") != true
+
+
+func _has_side() -> bool:
 	return str(picture.get("own_side", "?")) != ""
 
 
@@ -118,7 +122,7 @@ func has_team() -> bool:
 ## placed next begin with the players' side for them, too.
 func own_side() -> String:
 	var sides: Dictionary = picture.get("sides", {})
-	if picture.has("own_side") and has_team():
+	if picture.has("own_side") and _has_side():
 		return str(picture.own_side)
 	for s in picture.get("seats", {}).values():
 		if s.get("here", true) and sides.has(s.get("side", "")):

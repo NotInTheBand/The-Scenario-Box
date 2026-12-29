@@ -43,7 +43,10 @@ const MOST_SEED := 60466175
 const AUTUMN_V2 := 3                    # a fourth season for us, in Defilade 0.1.275 and later. For the game it's a kind of autumn
 
 var field                       # field.gd
-var maker                       # country.gd
+var maker:                      # country.gd
+	get:
+		_make()
+		return maker
 var map_data                    # map_data.gd, for how much a map may have
 var _own_land                   # edit/own_land.gd, see `own_land`
 var _load := Callable()
@@ -54,10 +57,17 @@ var _answering := false
 var _no_hills := Callable()
 var _no_fords := Callable()
 var _no_fields := Callable()
-var fields                       # fields.gd, null if there can't be any
+var fields:                      # fields.gd, null if there can't be any
+	get:
+		_make()
+		return fields
 var only_look := false           # the walk view takes trees off a field in its own way, so that they can come back
 var _to_lay := {}                # the fields of the map that is on its way
-var _fords                      # fords.gd, null if there can't be any
+var _fords:                     # fords.gd, null if there can't be any
+	get:
+		_make()
+		return _fords
+var _is_made := false            # see `_make`
 var _drawn := {}                # what is to be drawn while a battle is loaded
 var _half := 0.0                 # of the map that is on its way, if it has a size of its own
 var _on_way := false             # the map is loaded now, and ours didn't take its place yet
@@ -66,15 +76,24 @@ var _left_out := []             # what of a drawn map is too much or too far awa
 
 
 func setup(load_part: Callable, field_, map_data_ = null) -> bool:
-	var script = load_part.call("game/country.gd")
-	if not script is GDScript:
-		return false
 	field = field_
 	map_data = map_data_
+	_load = load_part
+	return true
+
+
+# What draws and builds land, made when somebody first asks for it: nobody needs it before the main menu.
+func _make() -> void:
+	if _is_made or not _load.is_valid():
+		return
+	_is_made = true
+	var script = _load.call("game/country.gd")
+	if not script is GDScript:
+		return
 	maker = script.new()
 	maker.setup(field.script)
-	var hills = load_part.call("game/hills.gd")
-	var relief = load_part.call("format/relief.gd")
+	var hills = _load.call("game/hills.gd")
+	var relief = _load.call("format/relief.gd")
 	if hills is GDScript and relief is GDScript:
 		_no_hills = _lost.bind(hills.NEEDS, hills.PARTS)
 	if hills is GDScript and relief is GDScript and missing_hills().is_empty():
@@ -82,21 +101,19 @@ func setup(load_part: Callable, field_, map_data_ = null) -> bool:
 		var woods: bool = _lost(hills.WOODS_NEED, {}).is_empty()
 		maker.hills.setup(field.script, field.game, woods)
 		maker.relief = relief
-	var fords = load_part.call("game/fords.gd")
-	var shape = load_part.call("format/fords.gd")
+	var fords = _load.call("game/fords.gd")
+	var shape = _load.call("format/fords.gd")
 	if fords is GDScript and shape is GDScript:
 		_no_fords = _lost.bind(fords.NEEDS, fords.PARTS)
 		if missing_fords().is_empty():
 			_fords = fords.new()
 			_fords.setup(field.script, shape, field.game if _lost(fords.RIDE_NEEDS, {}).is_empty() else Callable())
 			maker.ford_maker = shape
-	var fields_script = load_part.call("game/fields.gd")
+	var fields_script = _load.call("game/fields.gd")
 	if fields_script is GDScript:
 		_no_fields = _lost.bind(fields_script.NEEDS, fields_script.PARTS)
 		if missing_fields().is_empty():
 			fields = fields_script.new()
-	_load = load_part
-	return true
 
 
 func _ready() -> void:
@@ -111,16 +128,19 @@ func missing(to_build := false) -> Array:
 
 ## The same for hills. Without them the rest of a drawn map is built all the same.
 func missing_hills() -> Array:
+	_make()
 	return _no_hills.call() if _no_hills.is_valid() else []
 
 
 ## The same for fords. They also need what hills need, because the land goes down to the water.
 func missing_fords() -> Array:
+	_make()
 	return _no_fords.call() if _no_fords.is_valid() else []
 
 
 ## The same for fields.
 func missing_fields() -> Array:
+	_make()
 	return _no_fields.call() if _no_fields.is_valid() else []
 
 
@@ -597,7 +617,7 @@ func _lay_fields(arena, lay: Dictionary) -> void:
 
 
 func _let_go() -> void:
-	if _fords != null:
+	if _is_made and _fords != null:
 		_fords.let_go()
 	if field != null and field.tree.process_frame.is_connected(_look):
 		field.tree.process_frame.disconnect(_look)

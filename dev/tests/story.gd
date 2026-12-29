@@ -2936,6 +2936,9 @@ func test_losses() -> void:
 	p.f.men("us", 7)
 	p.f.men("more", 1)
 	same(p.run(3).shown("end")[0].losses, {"west": {"men": 3, "vehicles": 0}, "east": {"men": 0, "vehicles": 0}}, "removed groups don't count")
+	p = play({"losses": false, "events": {"e": {"when": {"after": "0:02"}, "do": [{"end": "won"}]}}})
+	p.f.men("us", 7)
+	same(p.run(3).shown("end")[0].losses, {}, "a scenario may keep them off the closing screen")
 
 
 # --- Saving, looking, robustness

@@ -3736,7 +3736,7 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 	if why == "" and shared:
 		why = about.get("text", "")
 	var message := {"m": "end", "to": "everyone", "result": result, "results": results, "ending": ending, "why": why, "seconds": snappedf(_m.t, 0.1),
-		"goals": goals, "people": people, "remember": _m.remember.duplicate(true), "losses": _losses()}
+		"goals": goals, "people": people, "remember": _m.remember.duplicate(true), "losses": {} if is_same(s.get("losses"), false) else _losses()}
 	if about.has("title") and shared:
 		message["title"] = about.title
 	if nobody_left != "":

@@ -527,6 +527,22 @@ class Mark extends Control:
 				if kind == "star":
 					draw_colored_polygon(points.slice(0, 10), colour)
 				draw_polyline(points, colour, 1.4, true)
+			"folder", "folder_open":
+				var tab := [Vector2(0.04, 0.84), Vector2(0.04, 0.18), Vector2(0.38, 0.18), Vector2(0.48, 0.3), Vector2(0.88, 0.3)]
+				if kind == "folder":
+					var whole := PackedVector2Array(tab + [Vector2(0.96, 0.3), Vector2(0.96, 0.84)])
+					draw_colored_polygon(Transform2D.IDENTITY.scaled(Vector2(s, s)) * whole, Color(colour, 0.3))
+					whole.append(whole[0])
+					draw_polyline(Transform2D.IDENTITY.scaled(Vector2(s, s)) * whole, colour, 1.6, true)
+				else:
+					var front := PackedVector2Array([Vector2(0.04, 0.84), Vector2(0.2, 0.44), Vector2(1.0, 0.44), Vector2(0.86, 0.84)])
+					draw_colored_polygon(Transform2D.IDENTITY.scaled(Vector2(s, s)) * front, Color(colour, 0.3))
+					front.append(front[0])
+					draw_polyline(Transform2D.IDENTITY.scaled(Vector2(s, s)) * front, colour, 1.6, true)
+					draw_polyline(Transform2D.IDENTITY.scaled(Vector2(s, s)) * PackedVector2Array(tab + [Vector2(0.88, 0.44)]), colour, 1.6, true)
+			"more", "less":                      # closed: points to the right, open: down
+				var way := [Vector2(-0.18, -0.36), Vector2(0.2, 0), Vector2(-0.18, 0.36)]
+				draw_polyline(PackedVector2Array(way.map(func(p: Vector2) -> Vector2: return c + (Vector2(-p.y, p.x) if kind == "less" else p) * s)), colour, 2.0, true)
 			"radio":
 				draw_circle(Vector2(s * 0.12, s * 0.5), s * 0.11, colour, true, -1, true)
 				for r in [0.38, 0.68]:
@@ -731,6 +747,26 @@ func list_row(high := 62.0) -> Button:
 	ring.border_color = ACCENT
 	made.add_theme_stylebox_override("focus", ring)
 	choose_row(made, false)
+	return made
+
+
+## A folder in a list, open or closed. What lies in it are rows below, which others add.
+func folder_row(title: String, under: String, open: bool) -> Button:
+	var made := list_row(58.0)
+	for x in [["normal", 0.09], ["hover", 0.14], ["pressed", 0.18]]:
+		made.add_theme_stylebox_override(x[0], box(Color(1, 1, 1, x[1])))
+	var inside := row(14)
+	inside.set_anchors_preset(Control.PRESET_FULL_RECT)
+	inside.offset_left = 14
+	inside.offset_right = -14
+	made.add_child(inside)
+	for sign_ in ["folder_open" if open else "folder", "", "less" if open else "more"]:
+		if sign_ == "":
+			inside.add_child(two_lines(title, under))
+			continue
+		var drawn := mark(sign_, ACCENT if sign_.begins_with("folder") else SOFT, 24.0 if sign_.begins_with("folder") else 14.0)
+		drawn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		inside.add_child(drawn)
 	return made
 
 

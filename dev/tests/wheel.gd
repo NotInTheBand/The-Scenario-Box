@@ -66,5 +66,27 @@ func _init() -> void:
 	old._scripts = {"ui/build_ring.gd": left, "ui/hud_look.gd": look, "ui/dossier.gd": words}
 	old.colour_wheel()
 	ok("without the game's part nothing happens", left.get("_look_cols").values().all(func(c): return c == Color.BLACK))
+
+	# Where it is open, so that the goals can make way.
+	var ring_script := made("extends Control\nvar open := false\nvar _centre := Vector2(900, 300)\nvar _r_out := 180.0\n")
+	var command := made("extends Node\nvar _build_ring\n")
+	var game: Node = made("extends Node\nvar command\n").new()
+	f.get_game = func(): return game
+	ok("no wheel before the battle has one", f.wheel_place() == Vector3.ZERO)
+	game.command = command.new()
+	ok("nor without one", f.wheel_place() == Vector3.ZERO)
+	var ring: Control = ring_script.new()
+	root.add_child(ring)
+	game.command._build_ring = ring
+	ok("nor while it is shut", f.wheel_place() == Vector3.ZERO)
+	ring.open = true
+	ok("open, it says where", f.wheel_place() == Vector3(900, 300, 180))
+	f.knows = false
+	ok("without the game's part there is none", f.wheel_place() == Vector3.ZERO)
+	f.knows = true
+	ring.free()
+	ok("one that was deleted does no harm", f.wheel_place() == Vector3.ZERO)
+	game.command.free()
+	game.free()
 	print("%d failed" % failed if failed > 0 else "all good")
 	quit(1 if failed else 0)

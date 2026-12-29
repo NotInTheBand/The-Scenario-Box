@@ -101,6 +101,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `stages` | Chapters. The first is where it begins. An event with a `stage` only listens during it |
 | `briefing` | Before the battle: lines and drawings in order. A line with `look` gets a number, which also stands at that place on the map. The goals known from the start and what the player leads are added by themselves. The map shows only where their groups start, where these goals are, and what the briefing names. Shown to somebody who plays alone (not tried in the real game yet, December 2026) |
 | `endings`, `ends_by`, `wiped_out` | See below |
+| `losses` | `false`: the closing screen leaves out how many men and vehicles each side lost. For a mission whose enemies aren't soldiers of the game, but come from a mod that plays along: the Box can't count those. Say your own numbers in the text of the ending |
 | `achievements` | Extras for players to collect, see [Achievements](#achievements) |
 | `music` | What plays in the background, see [Sound and pictures](#sound-and-pictures) |
 | `radio` | What the mission wishes of the player's radio, see [The player's radio](#the-players-radio) |

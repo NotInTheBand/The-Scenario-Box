@@ -73,7 +73,7 @@ func row(v: Dictionary, s: Dictionary, who: Dictionary) -> Control:
 	if s.free:
 		line.add_child(_two(look.say("together.free"), 17, look.FAINT, look.say("together.empty." + ("host" if s.get("for_host", false) else s.empty)), look.FAINT))
 		if can_have(v, s):
-			var get_: Button = look.button(look.say("together.sit" if v.may_pick else "together.wish"))
+			var get_: Button = look.button(look.say("together.sit_later" if v.get("begun", false) else "together.sit" if v.may_pick else "together.wish"))
 			win._name(get_, "sit_" + s.seat)
 			get_.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			get_.pressed.connect(func() -> void: take(s))
@@ -344,7 +344,7 @@ func page_foot(box: Control, v: Dictionary, s: Dictionary) -> void:
 	if s.mine:
 		box.add_child(_middle(look.label(look.say("together.is_yours"), 16, look.ACCENT)))
 	elif can_have(v, s):
-		_take_button(box, s, "together.take_role" if v.may_pick else "together.wish", true)
+		_take_button(box, s, "together.take_later" if v.get("begun", false) else "together.take_role" if v.may_pick else "together.wish", true)
 	elif s.free:
 		box.add_child(_middle(look.label(look.say("together.full"), 16, look.FAINT)))
 	else:

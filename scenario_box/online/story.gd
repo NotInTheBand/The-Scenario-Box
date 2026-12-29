@@ -22,7 +22,7 @@ const KINDS := {
 	"goal": {"goal": "text", "state": "text", "text": "text", "optional": "yes", "have": "number", "need": "number", "unit": "text", "spot": "spot"},
 	"call": {"call": "text", "state": "text", "text": "text", "until": "number", "left": "number"},
 	"counter": {"counter": "text", "state": "text", "text": "text", "have": "number", "need": "number", "unit": "text"},
-	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text", "spot": "spot"},
+	"mark": {"mark": "number", "text": "text", "place": "text", "at": "point", "radius": "number", "ink": "text", "spot": "spot", "t": "number", "known": "yes"},
 	"look": {"place": "text", "at": "point", "radius": "number", "text": "text", "spot": "spot"},
 	"music": {"music": "text", "fade": "number", "seed": "number", "turn": "number", "after": "yes", "back": "yes", "gone": "number"},
 	"next_track": {"fade": "number", "gone": "number"}, "music_loudness": {"loudness": "number", "fade": "number", "gone": "number"},
@@ -31,7 +31,7 @@ const KINDS := {
 	"sound_moves": {"n": "number", "spot": "spot"},
 	"sound_end": {"sound": "text", "n": "number", "fade": "number", "place": "text", "at": "point"},
 	"sign": {"who": "text", "name": "text", "side": "text", "on": "yes", "soldier": "number"},
-	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "above": "texts", "helped": "yes", "nobody_left": "text"},
+	"end": {"result": "text", "results": "names", "ending": "text", "title": "text", "why": "text", "seconds": "number", "goals": "names", "people": "names", "losses": "losses", "above": "texts", "helped": "yes", "helped_by": "texts", "nobody_left": "text"},
 	"eye": {"on": "yes", "used": "yes", "names": "texts"}, "reins": {"men": "units", "vehicles": "units"}, "eye_heard": {"name": "text"}, "eye_led": {"quiet": "yes"},
 	"ruins": {"fell": "units"},
 }
@@ -181,6 +181,8 @@ func _whole(id: int) -> void:
 	for message in picture.call() + _signs.values() + more.call(id):
 		if is_for(message, g.seat):
 			var show := clean(dress.call(message))
+			if show.get("m") == "mark":          # on the map already, so nobody has to be told
+				show["known"] = true
 			_note(stays, show)
 			now.append({"m": "story", "show": show})
 	g.queue = []

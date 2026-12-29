@@ -125,7 +125,7 @@ func play(name: String, s: Dictionary, words_of: Callable) -> void:
 		var raw: Dictionary = over_there(message)
 		if message.m != "trouble":
 			for key in raw:
-				if not key in NOT_SENT[""] and not key in NOT_SENT.get(message.m, []) and not key in LINE_LOST:
+				if not key in NOT_SENT[""] and not key in NOT_SENT.get(message.m, []) and (message.m == "mark" or not key in LINE_LOST):
 					check(clean.has(key) and clean[key] == raw[key], "%s: \"%s\" loses %s on the way" % [name, message.m, key])
 			for seat in seats:
 				if notes.is_for(message, seat):
@@ -442,6 +442,23 @@ func test_out_of_order() -> void:
 	line.asked[3].call({"ok": true, "n": 8, "now": [], "said": []})
 	check(seen == ["line", "line", "line_end", "line"], "and goes on from there: %s" % [seen])
 	w.end()
+
+
+# The same by the lobby's notes: words that are on the map already come with a mark that says so.
+func test_old_names_by_notes() -> void:
+	var notes = part("online/story.gd").new()
+	var got := []
+	notes.begin(small())
+	notes.seat_of = func(_id: int) -> String: return "first"
+	notes.post = func(_id: int, message: Dictionary) -> bool:
+		got.append(over_there(message).show)
+		return true
+	notes.picture = func() -> Array: return [{"m": "mark", "t": 2.0, "to": "west", "mark": 1, "text": "The well", "spot": [1, 2, 3]}]
+	notes.hear(1, {"m": "answer", "do": "here"})
+	notes.tick_host(0.1, 60.0, [1])
+	notes.pass_on({"m": "mark", "t": 60.0, "to": "west", "mark": 2, "text": "The gate", "spot": [1, 2, 9]})
+	notes.tick_host(0.1, 60.0, [1])
+	check(got.size() == 2 and got[0].get("known") == true and got[1].get("t") == 60.0 and not got[1].has("known"), "old names are known, new ones aren't: %s" % [got])
 
 
 # In a second process: one player, whose campaign goes on from what the battle says.

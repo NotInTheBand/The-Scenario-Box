@@ -3,7 +3,7 @@
   "seed": 1,
   "minutes": 12,
   "travel": "distance",
-  "note": "Some fall",
+  "note": "Too much of it, and nobody is left",
   "seats": {
     "first": "player",
     "second": "player",
@@ -12,7 +12,7 @@
   "then": [
     {
       "at": "0:15",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "mill"
     },
     {
@@ -21,21 +21,12 @@
       "to": "mill"
     },
     {
-      "at": "0:40",
-      "call": "god_mill"
-    },
-    {
-      "at": "1:20",
-      "kill": "mill_men"
-    },
-    {
-      "at": "1:25",
-      "kill": "holts",
-      "leave": 5
+      "at": "0:30",
+      "call": "god_ahead"
     },
     {
       "at": "1:45",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "wood"
     },
     {
@@ -44,21 +35,39 @@
       "to": "wood"
     },
     {
+      "at": "1:55",
+      "call": "god_ahead"
+    },
+    {
+      "at": "1:56",
+      "call": "god_car"
+    },
+    {
+      "at": "2:20",
+      "kill": "ardens"
+    },
+    {
+      "at": "2:30",
+      "kill": "rockets"
+    },
+    {
       "at": "3:00",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "chapel"
     },
     {
       "at": "3:05",
       "walk": "rockets",
       "to": "chapel"
-    },
-    {
-      "at": "4:00",
-      "kill": "guard"
     }
   ],
   "expect": {
-    "ending": "through"
+    "ending": "nobody",
+    "failed": [
+      "ring"
+    ],
+    "never": [
+      "at_the_door"
+    ]
   }
 }

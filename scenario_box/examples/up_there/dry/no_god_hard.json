@@ -12,7 +12,7 @@
   "then": [
     {
       "at": "0:15",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "mill"
     },
     {
@@ -22,7 +22,7 @@
     },
     {
       "at": "1:20",
-      "kill": "holts",
+      "kill": "ardens",
       "leave": 3
     },
     {
@@ -36,7 +36,7 @@
     },
     {
       "at": "1:45",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "wood"
     },
     {
@@ -50,7 +50,7 @@
     },
     {
       "at": "3:00",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "chapel"
     },
     {

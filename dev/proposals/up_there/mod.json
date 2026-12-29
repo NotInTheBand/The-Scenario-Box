@@ -1,8 +1,0 @@
-{
-  "id": "up_there",
-  "name": "Somebody Up There",
-  "version": "0.1.0",
-  "author": "The Scenario Box",
-  "description": "A proposal for a Demo Mission: one or two squads walk to a chapel, and one more player decides from above how hard it gets.",
-  "depends": ["scenario_box"]
-}

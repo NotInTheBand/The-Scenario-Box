@@ -5239,5 +5239,12 @@
   "map.lesson.two_banks.look4": "Both players vote on this question. Each answer sets a switch, and a trigger of its own goes on from there.",
   "map.lesson.two_banks.try1": "Too slow with the second wire? So far more men come. Let the bridge blow up instead, or nothing at all.",
   "map.lesson.two_banks.try2": "The dice put each gun in one of two places. Draw a third area, then add it to the step in this trigger that picks one by chance.",
-  "page.demo.two_banks": "talks, marks and buttons for one player only, a clock one player starts for the other, a question both answer"
+  "page.demo.two_banks": "talks, marks and buttons for one player only, a clock one player starts for the other, a question both answer",
+  "map.lesson.somebody_up_there.look1": "A role without a side that leads from above. Nobody else has Gods Eye View here, and its player leads no soldiers.",
+  "map.lesson.somebody_up_there.look2": "One button for three places. Each time it sends men to where the players come next, and Corrin warns them eight seconds before.",
+  "map.lesson.somebody_up_there.look3": "A shell that only frightens: it always falls into the open field, about 80 m from the road.",
+  "map.lesson.somebody_up_there.look4": "A God who only watches gets a nudge. So does a player in your own mission if they don't know what to do.",
+  "map.lesson.somebody_up_there.try1": "The armoured car can come from the mill on. Let it wait until the wood.",
+  "map.lesson.somebody_up_there.try2": "Give God more or fewer parts of Gods Eye View, or a second role from above that only sends messages.",
+  "page.demo.somebody_up_there": "a role that leads from above, buttons that change with the way, an ending that says how close it was"
 }

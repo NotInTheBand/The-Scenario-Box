@@ -5580,5 +5580,12 @@
   "map.lesson.two_banks.look4": "Über diese Frage stimmen beide ab. Jede Antwort stellt einen Schalter um, und ein eigener Auslöser macht dort weiter.",
   "map.lesson.two_banks.try1": "Zu langsam mit dem zweiten Draht? Bisher kommen dann mehr Gegner. Lass stattdessen die Brücke hochgehen, oder gar nichts geschehen.",
   "map.lesson.two_banks.try2": "Der Würfel stellt jedes Maschinengewehr an einen von zwei Orten. Zeichne einen dritten Bereich und nimm ihn in den Schritt auf, der hier zufällig einen auswählt.",
-  "page.demo.two_banks": "Gespräche, Markierungen und Knöpfe für nur einen Spieler, eine Uhr, die einer für den anderen startet, eine Frage an beide"
+  "page.demo.two_banks": "Gespräche, Markierungen und Knöpfe für nur einen Spieler, eine Uhr, die einer für den anderen startet, eine Frage an beide",
+  "map.lesson.somebody_up_there.look1": "Eine Rolle ohne Seite, die von oben führt. Niemand sonst hat hier Gods Eye View, und ihr Spieler führt keine Soldaten.",
+  "map.lesson.somebody_up_there.look2": "Ein Knopf für drei Orte. Er schickt Männer dorthin, wo die Spieler als Nächstes hinkommen, und Corrin warnt acht Sekunden vorher.",
+  "map.lesson.somebody_up_there.look3": "Eine Granate, die nur erschreckt: Sie fällt immer ins offene Feld, etwa 80 m neben der Straße.",
+  "map.lesson.somebody_up_there.look4": "Ein Gott, der nur zusieht, bekommt einen Hinweis. Das hilft auch Spielern in deiner eigenen Mission, die nicht weiterwissen.",
+  "map.lesson.somebody_up_there.try1": "Der Panzerwagen kann ab der Mühle kommen. Lass ihn bis zum Wald warten.",
+  "map.lesson.somebody_up_there.try2": "Gib Gott mehr oder weniger Teile von Gods Eye View, oder eine zweite Rolle von oben, die nur Nachrichten schickt.",
+  "page.demo.somebody_up_there": "eine Rolle, die von oben führt, Knöpfe, die mit dem Weg wechseln, ein Ende, das sagt, wie knapp es war"
 }

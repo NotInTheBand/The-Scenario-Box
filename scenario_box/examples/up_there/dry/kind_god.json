@@ -3,7 +3,7 @@
   "seed": 1,
   "minutes": 12,
   "travel": "distance",
-  "note": "Too much of it, and nobody is left",
+  "note": "A God who only watches is nudged twice, and the walk is a walk",
   "seats": {
     "first": "player",
     "second": "player",
@@ -12,7 +12,7 @@
   "then": [
     {
       "at": "0:15",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "mill"
     },
     {
@@ -21,20 +21,8 @@
       "to": "mill"
     },
     {
-      "at": "0:30",
-      "call": "god_mill"
-    },
-    {
-      "at": "0:32",
-      "call": "god_wood"
-    },
-    {
-      "at": "0:34",
-      "call": "god_car"
-    },
-    {
       "at": "1:45",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "wood"
     },
     {
@@ -43,31 +31,29 @@
       "to": "wood"
     },
     {
-      "at": "2:00",
-      "kill": "holts"
-    },
-    {
-      "at": "2:30",
-      "kill": "rockets"
-    },
-    {
       "at": "3:00",
-      "walk": "holts",
+      "walk": "ardens",
       "to": "chapel"
     },
     {
       "at": "3:05",
       "walk": "rockets",
       "to": "chapel"
+    },
+    {
+      "at": "4:00",
+      "kill": "guard"
     }
   ],
   "expect": {
-    "ending": "nobody",
-    "failed": [
-      "ring"
+    "ending": "walk",
+    "ran": [
+      "too_quiet"
     ],
     "never": [
-      "at_the_door"
+      "god_ahead",
+      "story_mill",
+      "story_wood"
     ]
   }
 }

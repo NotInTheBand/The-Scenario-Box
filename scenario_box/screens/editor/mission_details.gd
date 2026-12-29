@@ -1752,6 +1752,7 @@ func _seat(e: Dictionary) -> void:
 		if id != _id and parts.same(mission.entry(id).get("side"), side):
 			seats.append([mission.name_of(id), say("seat.empty_seat", {"who": mission.title(id)})])
 	var empty: OptionButton = parts.chooser(seats, e.get("if_empty", ""), func(now: String) -> void: _change({"if_empty": now if now != "" else null}))
+	empty.fit_to_longest_item = false      # its longest words are wider than the panel
 	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tall(say("seat.if_empty"), empty)
 	_all.add_child(look.paragraph(say("seat.limits"), 5, 13, look.FAINT))

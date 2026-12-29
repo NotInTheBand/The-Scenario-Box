@@ -247,7 +247,7 @@
   "options.eye_fewer": "Gods Eye View: fewer movements",
   "options.eye_fewer.about": "For big battles on a slower PC: men far away move their arms and legs less often, which you can see. Where they go and how they fight stays the same.",
   "options.two_programs": "Battle in a second program",
-  "options.two_programs.about": "For scenarios you play alone. The picture can be smoother, also with Gods Eye View. But loading and \"Play again\" take longer, and Defilade needs a few GB more memory.",
+  "options.two_programs.about": "For scenarios you play alone. The picture can be smoother, also with Gods Eye View. But loading takes longer, and Defilade needs a few GB more memory.",
   "options.together": "Playing together (experimental)",
   "options.together.about": "Off: The Scenario Box stays away from the game's lobbies. Everything alone works as before. If you are in a lobby, it counts once you leave it.",
   "options.subtitles": "Subtitles",
@@ -5465,5 +5465,11 @@
   "map.lesson.somebody_up_there.look4": "A God who only watches gets a nudge. So does a player in your own mission if they don't know what to do.",
   "map.lesson.somebody_up_there.try1": "The armoured car can come from the mill on. Let it wait until the wood.",
   "map.lesson.somebody_up_there.try2": "The last four men come out at the chapel. Make them more or fewer, and see how many of Arden's people still reach the bell.",
-  "page.demo.somebody_up_there": "a role that leads from above, buttons that change with the way, an ending that says how close it was"
+  "map.lesson.send_somebody.look1": "A role from above that may only do three things: send squads, send machine gun teams, and lay smoke. What each costs, and where it is allowed, stands in the role.",
+  "map.lesson.send_somebody.look2": "Too many men in one place draw mortars. So it doesn't help to send everybody to the same spot.",
+  "map.lesson.send_somebody.look3": "If nobody plays Arden, the story holds the wall. It tells the men there to stay every 20 seconds, because the game's AI would leave the wall to attack.",
+  "map.lesson.send_somebody.try1": "What God pays with. It starts at 16, and five more come each minute, up to 24. Let it start at 0 and see how the mission changes.",
+  "map.lesson.send_somebody.try2": "The third attack picks the wall or the farm by chance. Send it to the farm each time.",
+  "page.demo.somebody_up_there": "a role that leads from above, buttons that change with the way, an ending that says how close it was",
+  "page.demo.send_somebody": "limits in Gods Eye View: a role from above that pays for every man it sends, and may send them only to three places"
 }

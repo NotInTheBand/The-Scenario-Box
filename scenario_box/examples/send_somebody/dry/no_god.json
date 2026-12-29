@@ -1,0 +1,22 @@
+{
+  "scenario": "send_somebody",
+  "seed": 1,
+  "minutes": 9,
+  "travel": "distance",
+  "note": "Nobody is God. The story sends a squad to whoever has the fewest",
+  "seats": {
+    "arden": "player",
+    "reyes": "player"
+  },
+  "then": [
+    {
+      "at": "2:20",
+      "kill": "ardens"
+    }
+  ],
+  "expect": {
+    "ran": [
+      "story_help_1"
+    ]
+  }
+}

@@ -1,0 +1,3914 @@
+{
+  "format": 1,
+  "version": "0.1",
+  "title": "@send.title",
+  "about": "@send.about",
+  "minutes": 8,
+  "tried_with": [],
+  "needs": [],
+  "desk": {
+    "demo": "send_somebody"
+  },
+  "note": "Shows limits in Gods Eye View. Whoever is God pays for each squad with infantry, a few men come back each minute, and squads can be set down only at three places. Whoever holds such a place leads the men sent there. Without a God the story sends some by itself, and places without a player are held by the story. x grows to the east, z to the south.",
+  "gods_eye": "no",
+  "map": {
+    "code": "A1-0C2T-R0H0W1-F-BF",
+    "game": "0.1.261",
+    "buildings": {
+      "chapel": {
+        "kind": "church",
+        "at": [
+          66,
+          -156
+        ],
+        "size": [
+          16,
+          13
+        ],
+        "facing": 270
+      },
+      "farm_house": {
+        "kind": "house",
+        "at": [
+          213,
+          -245
+        ],
+        "size": [
+          11,
+          9
+        ],
+        "facing": 0
+      },
+      "farm_barn": {
+        "kind": "barn",
+        "at": [
+          195,
+          -223
+        ],
+        "size": [
+          13,
+          8
+        ],
+        "facing": 90
+      }
+    },
+    "country": {
+      "fields": {
+        "stubble": {
+          "kind": "stubble",
+          "outline": [
+            [
+              -53,
+              -360
+            ],
+            [
+              22,
+              -360
+            ],
+            [
+              22,
+              -460
+            ],
+            [
+              -53,
+              -460
+            ]
+          ]
+        }
+      },
+      "towns": {
+        "hamlet": {
+          "kind": "town",
+          "at": [
+            -290,
+            250
+          ],
+          "radius": 45,
+          "name": "Lower Karrow",
+          "seed": 12
+        }
+      },
+      "roads": {
+        "bell_road": {
+          "points": [
+            [
+              -40,
+              620
+            ],
+            [
+              -30,
+              340
+            ],
+            [
+              0,
+              150
+            ],
+            [
+              -10,
+              20
+            ],
+            [
+              20,
+              -90
+            ],
+            [
+              34,
+              -200
+            ],
+            [
+              36,
+              -330
+            ],
+            [
+              60,
+              -620
+            ]
+          ]
+        },
+        "mill_road": {
+          "points": [
+            [
+              -290,
+              250
+            ],
+            [
+              -140,
+              190
+            ],
+            [
+              0,
+              150
+            ]
+          ]
+        },
+        "east_road": {
+          "points": [
+            [
+              34,
+              -200
+            ],
+            [
+              180,
+              -180
+            ],
+            [
+              400,
+              -170
+            ],
+            [
+              620,
+              -180
+            ]
+          ]
+        },
+        "farm_lane": {
+          "points": [
+            [
+              180,
+              -180
+            ],
+            [
+              185,
+              -215
+            ],
+            [
+              185,
+              -243
+            ]
+          ]
+        }
+      },
+      "rivers": {},
+      "plateaus": {},
+      "woods": {
+        "long_wood": {
+          "outline": [
+            [
+              -150,
+              70
+            ],
+            [
+              -60,
+              60
+            ],
+            [
+              -40,
+              20
+            ],
+            [
+              -45,
+              -40
+            ],
+            [
+              -70,
+              -70
+            ],
+            [
+              -150,
+              -60
+            ],
+            [
+              -170,
+              0
+            ]
+          ],
+          "density": 65
+        },
+        "far_wood": {
+          "outline": [
+            [
+              90,
+              30
+            ],
+            [
+              160,
+              40
+            ],
+            [
+              200,
+              -10
+            ],
+            [
+              180,
+              -70
+            ],
+            [
+              110,
+              -80
+            ],
+            [
+              80,
+              -30
+            ]
+          ],
+          "density": 65
+        }
+      },
+      "starts": {
+        "west_start": {
+          "at": [
+            42,
+            -110
+          ],
+          "side": "west"
+        },
+        "east_start": {
+          "at": [
+            490,
+            -175
+          ],
+          "side": "east"
+        }
+      }
+    },
+    "props": {
+      "wall_1": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            8,
+            -343
+          ],
+          [
+            30,
+            -345
+          ]
+        ],
+        "tall": 1.1
+      },
+      "wall_2": {
+        "kind": "stone_wall",
+        "points": [
+          [
+            50,
+            -345
+          ],
+          [
+            74,
+            -342
+          ]
+        ],
+        "tall": 1.1
+      },
+      "hedge_1": {
+        "kind": "hedge",
+        "points": [
+          [
+            231,
+            -259
+          ],
+          [
+            233,
+            -219
+          ]
+        ],
+        "seed": 3
+      }
+    },
+    "works": {
+      "wall_trench": {
+        "kind": "trench",
+        "side": "west",
+        "points": [
+          [
+            12,
+            -334
+          ],
+          [
+            26,
+            -335
+          ]
+        ],
+        "facing": 0,
+        "shape": "bays"
+      },
+      "farm_trench": {
+        "kind": "trench",
+        "side": "west",
+        "points": [
+          [
+            223,
+            -253
+          ],
+          [
+            224,
+            -223
+          ]
+        ],
+        "facing": 90,
+        "shape": "bays"
+      }
+    }
+  },
+  "sides": {
+    "west": {
+      "led_by": "players",
+      "shares": true
+    },
+    "east": {
+      "led_by": "story"
+    }
+  },
+  "seats": {
+    "god": {
+      "side": "west",
+      "name": "@send.god",
+      "gods_eye": {
+        "resources": {
+          "infantry": {
+            "name": "@send.infantry",
+            "sign": "men",
+            "each_minute": 5
+          }
+        },
+        "can": {
+          "guns": {
+            "do": "bring",
+            "units": [
+              "mg"
+            ],
+            "costs": {
+              "infantry": 1
+            },
+            "for_each": "man",
+            "most": 4,
+            "places": [
+              "wall",
+              "farm",
+              "chapel"
+            ],
+            "enemy_at_least": 30,
+            "name": "@send.can.gun",
+            "led_by": {
+              "wall": "arden",
+              "farm": "reyes",
+              "chapel": "hanne"
+            }
+          },
+          "squads": {
+            "do": "bring",
+            "units": [
+              "rifles"
+            ],
+            "costs": {
+              "infantry": 1
+            },
+            "for_each": "man",
+            "places": [
+              "wall",
+              "farm",
+              "chapel"
+            ],
+            "enemy_at_least": 30,
+            "name": "@send.can.squad",
+            "led_by": {
+              "wall": "arden",
+              "farm": "reyes",
+              "chapel": "hanne"
+            }
+          },
+          "smoke": {
+            "do": "smoke",
+            "for": "0:25",
+            "most": 2,
+            "rest": "1:00",
+            "places": [
+              "wall",
+              "farm",
+              "chapel"
+            ],
+            "name": "@send.can.smoke"
+          }
+        }
+      },
+      "kind": "@send.kind.god",
+      "about": [
+        "@send.god.1",
+        "@send.god.2"
+      ],
+      "troops": "@send.god.troops",
+      "wins": "@send.wins"
+    },
+    "arden": {
+      "side": "west",
+      "name": "@send.arden",
+      "kind": "@send.kind.squad",
+      "person": "arden",
+      "about": "@send.arden.about",
+      "troops": "@send.arden.troops",
+      "wins": "@send.wins",
+      "if_empty": "ai"
+    },
+    "reyes": {
+      "side": "west",
+      "name": "@send.reyes",
+      "kind": "@send.kind.squad",
+      "person": "reyes",
+      "about": "@send.reyes.about",
+      "troops": "@send.reyes.troops",
+      "wins": "@send.wins",
+      "if_empty": "ai"
+    },
+    "hanne": {
+      "side": "west",
+      "name": "@send.hanne",
+      "kind": "@send.kind.squad",
+      "person": "hanne",
+      "about": "@send.hanne.about",
+      "troops": "@send.hanne.troops",
+      "wins": "@send.wins",
+      "if_empty": "ai"
+    }
+  },
+  "values": {
+    "infantry": {
+      "type": "number",
+      "start": 16,
+      "least": 0,
+      "most": 24
+    },
+    "heavy": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 1
+    },
+    "at_wall": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 200
+    },
+    "at_chapel": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 200
+    },
+    "at_farm": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 200
+    },
+    "column_in": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 480
+    },
+    "standing": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 400
+    },
+    "left_wall": {
+      "type": "switch",
+      "start": false
+    },
+    "left_farm": {
+      "type": "switch",
+      "start": false
+    },
+    "left_chapel": {
+      "type": "switch",
+      "start": false
+    },
+    "helped": {
+      "type": "number",
+      "start": 0,
+      "least": 0,
+      "most": 4
+    },
+    "lost_wall": {
+      "type": "switch",
+      "start": false
+    },
+    "lost_farm": {
+      "type": "switch",
+      "start": false
+    }
+  },
+  "places": {
+    "wall": {
+      "at": [
+        42,
+        -330
+      ],
+      "radius": 32
+    },
+    "farm": {
+      "at": [
+        207,
+        -235
+      ],
+      "radius": 32
+    },
+    "chapel": {
+      "at": [
+        42,
+        -140
+      ],
+      "radius": 32
+    },
+    "from_wall": {
+      "at": [
+        47,
+        -485
+      ],
+      "radius": 20
+    },
+    "from_farm": {
+      "at": [
+        362,
+        -255
+      ],
+      "radius": 20
+    },
+    "from_chapel": {
+      "at": [
+        -108,
+        -130
+      ],
+      "radius": 20
+    }
+  },
+  "groups": {
+    "ardens": {
+      "side": "west",
+      "units": [
+        "rifles",
+        "mg"
+      ],
+      "at": "wall",
+      "owner": "player",
+      "order": {
+        "do": "hold",
+        "place": "wall"
+      },
+      "seat": "arden",
+      "people": [
+        "arden"
+      ]
+    },
+    "reyes_men": {
+      "side": "west",
+      "units": [
+        "rifles",
+        "recon"
+      ],
+      "at": "farm",
+      "owner": "player",
+      "order": {
+        "do": "hold",
+        "place": "farm"
+      },
+      "seat": "reyes",
+      "people": [
+        "reyes"
+      ]
+    },
+    "hannes": {
+      "side": "west",
+      "units": [
+        "mg",
+        "medic"
+      ],
+      "at": "chapel",
+      "owner": "player",
+      "order": {
+        "do": "hold",
+        "place": "chapel"
+      },
+      "seat": "hanne",
+      "people": [
+        "hanne"
+      ]
+    },
+    "a_1": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "b_1": {
+      "side": "east",
+      "units": [
+        "rifles"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "bs_1": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "c_1": {
+      "side": "east",
+      "units": [
+        "rifles:7"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "c_2": {
+      "side": "east",
+      "units": [
+        "rifles:7"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "cs_1": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "d_1": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "d_2": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "d_3": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "ds_1": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "e_1": {
+      "side": "east",
+      "units": [
+        "rifles:7"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "e_2": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "e_3": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "f_1": {
+      "side": "east",
+      "units": [
+        "rifles:7"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "f_2": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "f_3": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "fs_1": {
+      "side": "east",
+      "units": [
+        "rifles:7"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "fs_2": {
+      "side": "east",
+      "units": [
+        "rifles:6"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "g_1": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "g_2": {
+      "side": "east",
+      "units": [
+        "rifles:5"
+      ],
+      "at": "from_wall",
+      "waits": true,
+      "order": {
+        "do": "attack",
+        "place": "wall"
+      }
+    },
+    "help_1": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "chapel",
+      "waits": true,
+      "owner": "story",
+      "order": {
+        "do": "hold",
+        "place": "chapel"
+      }
+    },
+    "help_2": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "chapel",
+      "waits": true,
+      "owner": "story",
+      "order": {
+        "do": "hold",
+        "place": "chapel"
+      }
+    },
+    "help_3": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "chapel",
+      "waits": true,
+      "owner": "story",
+      "order": {
+        "do": "hold",
+        "place": "chapel"
+      }
+    },
+    "help_4": {
+      "side": "west",
+      "units": [
+        "rifles"
+      ],
+      "at": "chapel",
+      "waits": true,
+      "owner": "story",
+      "order": {
+        "do": "hold",
+        "place": "chapel"
+      }
+    }
+  },
+  "goals": {
+    "hold": {
+      "do": "story",
+      "side": "west",
+      "text": "@send.goal",
+      "place": "chapel"
+    }
+  },
+  "ends_by": "events",
+  "endings": {
+    "all": {
+      "result": "won",
+      "title": "@send.all.title",
+      "text": "@send.all"
+    },
+    "chapel": {
+      "result": "won",
+      "title": "@send.chapel.title",
+      "text": "@send.chapel"
+    },
+    "silent": {
+      "result": "lost",
+      "title": "@send.silent.title",
+      "text": "@send.silent"
+    },
+    "nobody": {
+      "result": "lost",
+      "title": "@send.nobody.title",
+      "text": "@send.nobody"
+    }
+  },
+  "briefing": [
+    {
+      "say": "@send.brief.1",
+      "who": "corrin",
+      "look": "chapel"
+    },
+    {
+      "say": "@send.brief.2",
+      "who": "arden",
+      "look": "wall"
+    },
+    {
+      "say": "@send.brief.3",
+      "who": "hanne"
+    },
+    {
+      "say": "@send.brief.4",
+      "who": "corrin"
+    },
+    {
+      "draw": "arrow",
+      "from": "from_wall",
+      "to": "wall",
+      "ink": "red"
+    },
+    {
+      "draw": "arrow",
+      "from": "from_farm",
+      "to": "farm",
+      "ink": "red"
+    }
+  ],
+  "talks": {
+    "opening": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@send.opening.1",
+          "by": "radio"
+        },
+        {
+          "who": "arden",
+          "say": "@send.opening.2",
+          "by": "radio"
+        },
+        {
+          "who": "corrin",
+          "say": "@send.opening.3",
+          "by": "radio"
+        }
+      ]
+    },
+    "first": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "arden",
+          "say": "@send.first.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "farm_first": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "reyes",
+          "say": "@send.farm_first.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "quiet": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "hanne",
+          "say": "@send.quiet.1",
+          "by": "radio"
+        },
+        {
+          "who": "reyes",
+          "say": "@send.quiet.2",
+          "by": "radio"
+        },
+        {
+          "who": "arden",
+          "say": "@send.quiet.3",
+          "by": "radio"
+        }
+      ]
+    },
+    "last": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@send.last.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "low_wall": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "arden",
+          "say": "@send.low_wall.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "low_farm": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "reyes",
+          "say": "@send.low_farm.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "low_chapel": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "hanne",
+          "say": "@send.low_chapel.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "crowd": {
+      "kind": "chatter",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@send.crowd.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "back_wall": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "arden",
+          "say": "@send.back_wall.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "back_farm": {
+      "kind": "battle",
+      "lines": [
+        {
+          "who": "reyes",
+          "say": "@send.back_farm.1",
+          "by": "radio"
+        }
+      ]
+    },
+    "column": {
+      "kind": "story",
+      "lines": [
+        {
+          "who": "corrin",
+          "say": "@send.column.1",
+          "by": "radio"
+        }
+      ]
+    }
+  },
+  "events": {
+    "opening": {
+      "folder": "Start",
+      "when": {
+        "after": "0:02"
+      },
+      "do": [
+        {
+          "card": "@send.title",
+          "sub": "@send.time",
+          "to": "west"
+        },
+        {
+          "card": "@send.card.god",
+          "sub": "@send.card.god.sub",
+          "for": "0:10",
+          "to": "god"
+        },
+        {
+          "countdown": "column_in",
+          "for": "7:58"
+        },
+        {
+          "show": "column_in",
+          "text": "@send.column_in",
+          "like": "time"
+        },
+        {
+          "show": "standing",
+          "text": "@send.standing"
+        },
+        {
+          "talk": "opening"
+        }
+      ]
+    },
+    "name_wall": {
+      "folder": "Start",
+      "when": {
+        "after": "0:12"
+      },
+      "do": [
+        {
+          "mark": "@send.mark.wall",
+          "place": "wall"
+        }
+      ]
+    },
+    "name_farm": {
+      "folder": "Start",
+      "when": {
+        "after": "0:12"
+      },
+      "do": [
+        {
+          "mark": "@send.mark.farm",
+          "place": "farm"
+        }
+      ]
+    },
+    "name_chapel": {
+      "folder": "Start",
+      "when": {
+        "after": "0:12"
+      },
+      "do": [
+        {
+          "mark": "@send.mark.chapel",
+          "place": "chapel"
+        }
+      ]
+    },
+    "stay_wall": {
+      "folder": "Nobody plays them",
+      "note": "Whoever holds a place that nobody plays stays there, also those whom God sends",
+      "when": {
+        "all": [
+          {
+            "after": "0:01"
+          },
+          {
+            "not": {
+              "played": "arden"
+            }
+          },
+          {
+            "value": "left_wall",
+            "equals": false
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "played": "reyes"
+                },
+                {
+                  "enters": "wall",
+                  "who": "reyes_men"
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "played": "hanne"
+                },
+                {
+                  "enters": "wall",
+                  "who": "hannes"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:20"
+      },
+      "do": [
+        {
+          "each": {
+            "of": "west"
+          },
+          "as": "g",
+          "do": [
+            {
+              "if": {
+                "enters": "wall",
+                "who": "$g"
+              },
+              "then": [
+                {
+                  "owner": "$g",
+                  "to": "story"
+                },
+                {
+                  "order": "$g",
+                  "do": "hold",
+                  "place": "wall"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "low_wall": {
+      "folder": "They call",
+      "when": {
+        "all": [
+          {
+            "after": "0:30"
+          },
+          {
+            "is": "=at_wall <= 6"
+          },
+          {
+            "enters": "wall",
+            "who": "west"
+          },
+          {
+            "value": "left_wall",
+            "equals": false
+          }
+        ]
+      },
+      "stays_true": "0:04",
+      "repeat": {
+        "rest": "1:30",
+        "most": 3
+      },
+      "do": [
+        {
+          "talk": "low_wall",
+          "meanwhile": true
+        }
+      ]
+    },
+    "stay_farm": {
+      "folder": "Nobody plays them",
+      "note": "Whoever holds a place that nobody plays stays there, also those whom God sends",
+      "when": {
+        "all": [
+          {
+            "after": "0:01"
+          },
+          {
+            "not": {
+              "played": "reyes"
+            }
+          },
+          {
+            "value": "left_farm",
+            "equals": false
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "played": "arden"
+                },
+                {
+                  "enters": "farm",
+                  "who": "ardens"
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "played": "hanne"
+                },
+                {
+                  "enters": "farm",
+                  "who": "hannes"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:20"
+      },
+      "do": [
+        {
+          "each": {
+            "of": "west"
+          },
+          "as": "g",
+          "do": [
+            {
+              "if": {
+                "enters": "farm",
+                "who": "$g"
+              },
+              "then": [
+                {
+                  "owner": "$g",
+                  "to": "story"
+                },
+                {
+                  "order": "$g",
+                  "do": "hold",
+                  "place": "farm"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "low_farm": {
+      "folder": "They call",
+      "when": {
+        "all": [
+          {
+            "after": "0:30"
+          },
+          {
+            "is": "=at_farm <= 6"
+          },
+          {
+            "enters": "farm",
+            "who": "west"
+          },
+          {
+            "value": "left_farm",
+            "equals": false
+          }
+        ]
+      },
+      "stays_true": "0:04",
+      "repeat": {
+        "rest": "1:30",
+        "most": 3
+      },
+      "do": [
+        {
+          "talk": "low_farm",
+          "meanwhile": true
+        }
+      ]
+    },
+    "stay_chapel": {
+      "folder": "Nobody plays them",
+      "note": "Whoever holds a place that nobody plays stays there, also those whom God sends",
+      "when": {
+        "all": [
+          {
+            "after": "0:01"
+          },
+          {
+            "not": {
+              "played": "hanne"
+            }
+          },
+          {
+            "value": "left_chapel",
+            "equals": false
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "played": "arden"
+                },
+                {
+                  "enters": "chapel",
+                  "who": "ardens"
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "played": "reyes"
+                },
+                {
+                  "enters": "chapel",
+                  "who": "reyes_men"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:20"
+      },
+      "do": [
+        {
+          "each": {
+            "of": "west"
+          },
+          "as": "g",
+          "do": [
+            {
+              "if": {
+                "enters": "chapel",
+                "who": "$g"
+              },
+              "then": [
+                {
+                  "owner": "$g",
+                  "to": "story"
+                },
+                {
+                  "order": "$g",
+                  "do": "hold",
+                  "place": "chapel"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "low_chapel": {
+      "folder": "They call",
+      "when": {
+        "all": [
+          {
+            "after": "0:30"
+          },
+          {
+            "is": "=at_chapel <= 4"
+          },
+          {
+            "enters": "chapel",
+            "who": "west"
+          },
+          {
+            "value": "left_chapel",
+            "equals": false
+          }
+        ]
+      },
+      "stays_true": "0:04",
+      "repeat": {
+        "rest": "1:30",
+        "most": 3
+      },
+      "do": [
+        {
+          "talk": "low_chapel",
+          "meanwhile": true
+        }
+      ]
+    },
+    "back_wall": {
+      "folder": "God's buttons",
+      "note": "Giving up a place saves whoever is in it. Only where nobody plays: a player decides for themselves",
+      "when": {
+        "all": [
+          {
+            "called": "@send.call.back.wall",
+            "to": "god"
+          },
+          {
+            "after": "1:00"
+          },
+          {
+            "not": {
+              "played": "arden"
+            }
+          },
+          {
+            "enters": "wall",
+            "who": "west"
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "played": "reyes"
+                },
+                {
+                  "enters": "wall",
+                  "who": "reyes_men"
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "played": "hanne"
+                },
+                {
+                  "enters": "wall",
+                  "who": "hannes"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "left_wall",
+          "to": true
+        },
+        {
+          "talk": "back_wall",
+          "meanwhile": true
+        },
+        {
+          "each": {
+            "of": "west"
+          },
+          "as": "g",
+          "do": [
+            {
+              "if": {
+                "enters": "wall",
+                "who": "$g"
+              },
+              "then": [
+                {
+                  "owner": "$g",
+                  "to": "story"
+                },
+                {
+                  "order": "$g",
+                  "do": "withdraw",
+                  "place": "chapel"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "back_farm": {
+      "folder": "God's buttons",
+      "note": "Giving up a place saves whoever is in it. Only where nobody plays: a player decides for themselves",
+      "when": {
+        "all": [
+          {
+            "called": "@send.call.back.farm",
+            "to": "god"
+          },
+          {
+            "after": "1:00"
+          },
+          {
+            "not": {
+              "played": "reyes"
+            }
+          },
+          {
+            "enters": "farm",
+            "who": "west"
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "played": "arden"
+                },
+                {
+                  "enters": "farm",
+                  "who": "ardens"
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "played": "hanne"
+                },
+                {
+                  "enters": "farm",
+                  "who": "hannes"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "do": [
+        {
+          "set": "left_farm",
+          "to": true
+        },
+        {
+          "talk": "back_farm",
+          "meanwhile": true
+        },
+        {
+          "each": {
+            "of": "west"
+          },
+          "as": "g",
+          "do": [
+            {
+              "if": {
+                "enters": "farm",
+                "who": "$g"
+              },
+              "then": [
+                {
+                  "owner": "$g",
+                  "to": "story"
+                },
+                {
+                  "order": "$g",
+                  "do": "withdraw",
+                  "place": "chapel"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "first": {
+      "folder": "They call",
+      "when": {
+        "after": "0:46"
+      },
+      "do": [
+        {
+          "talk": "first"
+        }
+      ]
+    },
+    "farm_first": {
+      "folder": "They call",
+      "when": {
+        "after": "1:36"
+      },
+      "do": [
+        {
+          "talk": "farm_first"
+        }
+      ]
+    },
+    "quiet": {
+      "folder": "They call",
+      "when": {
+        "after": "5:50"
+      },
+      "do": [
+        {
+          "talk": "quiet"
+        }
+      ]
+    },
+    "last": {
+      "folder": "They call",
+      "when": {
+        "after": "6:30"
+      },
+      "do": [
+        {
+          "talk": "last"
+        }
+      ]
+    },
+    "horns": {
+      "folder": "They call",
+      "when": {
+        "after": "7:40"
+      },
+      "do": [
+        {
+          "talk": "column"
+        }
+      ]
+    },
+    "story_help_1": {
+      "folder": "Without a God",
+      "note": "The story sends a squad to whoever has the fewest left",
+      "when": {
+        "all": [
+          {
+            "after": "2:45"
+          },
+          {
+            "not": {
+              "played": "god"
+            }
+          },
+          {
+            "any": [
+              {
+                "is": "=at_wall <= 6"
+              },
+              {
+                "is": "=at_farm <= 6"
+              },
+              {
+                "is": "=at_chapel <= 4"
+              }
+            ]
+          },
+          {
+            "value": "infantry",
+            "at_least": 8
+          }
+        ]
+      },
+      "do": [
+        {
+          "add": "infantry",
+          "by": -8
+        },
+        {
+          "if": {
+            "is": "=at_chapel <= 3"
+          },
+          "then": [
+            {
+              "send": "help_1",
+              "at": "chapel"
+            },
+            {
+              "order": "help_1",
+              "do": "hold",
+              "place": "chapel"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=at_wall <= at_farm"
+              },
+              "then": [
+                {
+                  "send": "help_1",
+                  "at": "wall"
+                },
+                {
+                  "order": "help_1",
+                  "do": "hold",
+                  "place": "wall"
+                }
+              ],
+              "else": [
+                {
+                  "send": "help_1",
+                  "at": "farm"
+                },
+                {
+                  "order": "help_1",
+                  "do": "hold",
+                  "place": "farm"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "stays_true": "0:20"
+    },
+    "story_help_2": {
+      "folder": "Without a God",
+      "note": "The story sends a squad to whoever has the fewest left",
+      "when": {
+        "all": [
+          {
+            "after": "3:50"
+          },
+          {
+            "not": {
+              "played": "god"
+            }
+          },
+          {
+            "any": [
+              {
+                "is": "=at_wall <= 6"
+              },
+              {
+                "is": "=at_farm <= 6"
+              },
+              {
+                "is": "=at_chapel <= 4"
+              }
+            ]
+          },
+          {
+            "value": "infantry",
+            "at_least": 8
+          }
+        ]
+      },
+      "do": [
+        {
+          "add": "infantry",
+          "by": -8
+        },
+        {
+          "if": {
+            "is": "=at_chapel <= 3"
+          },
+          "then": [
+            {
+              "send": "help_2",
+              "at": "chapel"
+            },
+            {
+              "order": "help_2",
+              "do": "hold",
+              "place": "chapel"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=at_wall <= at_farm"
+              },
+              "then": [
+                {
+                  "send": "help_2",
+                  "at": "wall"
+                },
+                {
+                  "order": "help_2",
+                  "do": "hold",
+                  "place": "wall"
+                }
+              ],
+              "else": [
+                {
+                  "send": "help_2",
+                  "at": "farm"
+                },
+                {
+                  "order": "help_2",
+                  "do": "hold",
+                  "place": "farm"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "stays_true": "0:20"
+    },
+    "story_help_3": {
+      "folder": "Without a God",
+      "note": "The story sends a squad to whoever has the fewest left",
+      "when": {
+        "all": [
+          {
+            "after": "4:55"
+          },
+          {
+            "not": {
+              "played": "god"
+            }
+          },
+          {
+            "any": [
+              {
+                "is": "=at_wall <= 6"
+              },
+              {
+                "is": "=at_farm <= 6"
+              },
+              {
+                "is": "=at_chapel <= 4"
+              }
+            ]
+          },
+          {
+            "value": "infantry",
+            "at_least": 8
+          }
+        ]
+      },
+      "do": [
+        {
+          "add": "infantry",
+          "by": -8
+        },
+        {
+          "if": {
+            "is": "=at_chapel <= 3"
+          },
+          "then": [
+            {
+              "send": "help_3",
+              "at": "chapel"
+            },
+            {
+              "order": "help_3",
+              "do": "hold",
+              "place": "chapel"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=at_wall <= at_farm"
+              },
+              "then": [
+                {
+                  "send": "help_3",
+                  "at": "wall"
+                },
+                {
+                  "order": "help_3",
+                  "do": "hold",
+                  "place": "wall"
+                }
+              ],
+              "else": [
+                {
+                  "send": "help_3",
+                  "at": "farm"
+                },
+                {
+                  "order": "help_3",
+                  "do": "hold",
+                  "place": "farm"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "stays_true": "0:20"
+    },
+    "story_help_4": {
+      "folder": "Without a God",
+      "note": "The story sends a squad to whoever has the fewest left",
+      "when": {
+        "all": [
+          {
+            "after": "6:00"
+          },
+          {
+            "not": {
+              "played": "god"
+            }
+          },
+          {
+            "any": [
+              {
+                "is": "=at_wall <= 6"
+              },
+              {
+                "is": "=at_farm <= 6"
+              },
+              {
+                "is": "=at_chapel <= 4"
+              }
+            ]
+          },
+          {
+            "value": "infantry",
+            "at_least": 8
+          }
+        ]
+      },
+      "do": [
+        {
+          "add": "infantry",
+          "by": -8
+        },
+        {
+          "if": {
+            "is": "=at_chapel <= 3"
+          },
+          "then": [
+            {
+              "send": "help_4",
+              "at": "chapel"
+            },
+            {
+              "order": "help_4",
+              "do": "hold",
+              "place": "chapel"
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=at_wall <= at_farm"
+              },
+              "then": [
+                {
+                  "send": "help_4",
+                  "at": "wall"
+                },
+                {
+                  "order": "help_4",
+                  "do": "hold",
+                  "place": "wall"
+                }
+              ],
+              "else": [
+                {
+                  "send": "help_4",
+                  "at": "farm"
+                },
+                {
+                  "order": "help_4",
+                  "do": "hold",
+                  "place": "farm"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "stays_true": "0:20"
+    },
+    "comes_a": {
+      "folder": "The attack",
+      "when": {
+        "after": "0:40"
+      },
+      "do": [
+        {
+          "send": "a_1",
+          "at": "from_wall"
+        },
+        {
+          "order": "a_1",
+          "do": "attack",
+          "place": "wall"
+        }
+      ]
+    },
+    "comes_b": {
+      "folder": "The attack",
+      "when": {
+        "after": "1:30"
+      },
+      "do": [
+        {
+          "send": "b_1",
+          "at": "from_farm"
+        },
+        {
+          "order": "b_1",
+          "do": "attack",
+          "place": "farm"
+        },
+        {
+          "send": "bs_1",
+          "at": "from_wall"
+        },
+        {
+          "order": "bs_1",
+          "do": "attack",
+          "place": "wall"
+        }
+      ]
+    },
+    "comes_c": {
+      "folder": "The attack",
+      "when": {
+        "after": "2:30"
+      },
+      "do": [
+        {
+          "set": "heavy",
+          "to": "=math.random(0, 1)"
+        },
+        {
+          "wait": "0:10"
+        },
+        {
+          "if": {
+            "is": "=heavy == 1"
+          },
+          "then": [
+            {
+              "send": "c_1",
+              "at": "from_farm"
+            },
+            {
+              "order": "c_1",
+              "do": "attack",
+              "place": "farm"
+            },
+            {
+              "send": "c_2",
+              "at": "from_farm"
+            },
+            {
+              "order": "c_2",
+              "do": "attack",
+              "place": "farm"
+            },
+            {
+              "send": "cs_1",
+              "at": "from_wall"
+            },
+            {
+              "order": "cs_1",
+              "do": "attack",
+              "place": "wall"
+            }
+          ],
+          "else": [
+            {
+              "send": "c_1",
+              "at": "from_wall"
+            },
+            {
+              "order": "c_1",
+              "do": "attack",
+              "place": "wall"
+            },
+            {
+              "send": "c_2",
+              "at": "from_wall"
+            },
+            {
+              "order": "c_2",
+              "do": "attack",
+              "place": "wall"
+            },
+            {
+              "send": "cs_1",
+              "at": "from_farm"
+            },
+            {
+              "order": "cs_1",
+              "do": "attack",
+              "place": "farm"
+            }
+          ]
+        }
+      ]
+    },
+    "comes_d": {
+      "folder": "The attack",
+      "when": {
+        "after": "3:40"
+      },
+      "do": [
+        {
+          "set": "heavy",
+          "to": "=math.random(0, 1)"
+        },
+        {
+          "wait": "0:10"
+        },
+        {
+          "if": {
+            "is": "=heavy == 1"
+          },
+          "then": [
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "d_1",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "d_1",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "d_1",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "d_1",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "d_2",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "d_2",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "d_2",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "d_2",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "d_3",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "d_3",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "d_3",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "d_3",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "ds_1",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "ds_1",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "ds_1",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "ds_1",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "d_1",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "d_1",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "d_1",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "d_1",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "d_2",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "d_2",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "d_2",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "d_2",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "d_3",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "d_3",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "d_3",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "d_3",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "ds_1",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "ds_1",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "ds_1",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "ds_1",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "comes_e": {
+      "folder": "The attack",
+      "when": {
+        "after": "4:50"
+      },
+      "do": [
+        {
+          "if": {
+            "is": "=at_farm < at_wall"
+          },
+          "then": [
+            {
+              "set": "heavy",
+              "to": 1
+            }
+          ],
+          "else": [
+            {
+              "set": "heavy",
+              "to": 0
+            }
+          ]
+        },
+        {
+          "wait": "0:10"
+        },
+        {
+          "if": {
+            "is": "=heavy == 1"
+          },
+          "then": [
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "e_1",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "e_1",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "e_1",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "e_1",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "e_2",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "e_2",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "e_2",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "e_2",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "e_3",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "e_3",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "e_3",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "e_3",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "e_1",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "e_1",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "e_1",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "e_1",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "e_2",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "e_2",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "e_2",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "e_2",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "e_3",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "e_3",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "e_3",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "e_3",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "comes_f": {
+      "folder": "The attack",
+      "when": {
+        "after": "6:25"
+      },
+      "do": [
+        {
+          "set": "heavy",
+          "to": "=math.random(0, 1)"
+        },
+        {
+          "wait": "0:10"
+        },
+        {
+          "if": {
+            "is": "=heavy == 1"
+          },
+          "then": [
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "f_1",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "f_1",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "f_1",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "f_1",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "f_2",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "f_2",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "f_2",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "f_2",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "f_3",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "f_3",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "f_3",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "f_3",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "fs_1",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "fs_1",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "fs_1",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "fs_1",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "fs_2",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "fs_2",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "fs_2",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "fs_2",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "f_1",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "f_1",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "f_1",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "f_1",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "f_2",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "f_2",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "f_2",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "f_2",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_wall == 0"
+              },
+              "then": [
+                {
+                  "send": "f_3",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "f_3",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "f_3",
+                  "at": "from_wall"
+                },
+                {
+                  "order": "f_3",
+                  "do": "attack",
+                  "place": "wall"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "fs_1",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "fs_1",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "fs_1",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "fs_1",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            },
+            {
+              "if": {
+                "is": "=at_farm == 0"
+              },
+              "then": [
+                {
+                  "send": "fs_2",
+                  "at": "from_chapel"
+                },
+                {
+                  "order": "fs_2",
+                  "do": "attack",
+                  "place": "chapel"
+                }
+              ],
+              "else": [
+                {
+                  "send": "fs_2",
+                  "at": "from_farm"
+                },
+                {
+                  "order": "fs_2",
+                  "do": "attack",
+                  "place": "farm"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "comes_g": {
+      "folder": "The attack",
+      "when": {
+        "after": "6:40"
+      },
+      "do": [
+        {
+          "send": "g_1",
+          "at": "from_chapel"
+        },
+        {
+          "order": "g_1",
+          "do": "attack",
+          "place": "chapel"
+        },
+        {
+          "send": "g_2",
+          "at": "from_chapel"
+        },
+        {
+          "order": "g_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "count": {
+      "folder": "Counting",
+      "when": {
+        "after": "0:01"
+      },
+      "repeat": {
+        "rest": "0:02"
+      },
+      "do": [
+        {
+          "set": "at_wall",
+          "to": 0
+        },
+        {
+          "set": "at_farm",
+          "to": 0
+        },
+        {
+          "set": "at_chapel",
+          "to": 0
+        },
+        {
+          "each": {
+            "of": "west"
+          },
+          "as": "g",
+          "do": [
+            {
+              "if": {
+                "enters": "wall",
+                "who": "$g"
+              },
+              "then": [
+                {
+                  "add": "at_wall",
+                  "by": "=men(g)"
+                }
+              ]
+            },
+            {
+              "if": {
+                "enters": "farm",
+                "who": "$g"
+              },
+              "then": [
+                {
+                  "add": "at_farm",
+                  "by": "=men(g)"
+                }
+              ]
+            },
+            {
+              "if": {
+                "enters": "chapel",
+                "who": "$g"
+              },
+              "then": [
+                {
+                  "add": "at_chapel",
+                  "by": "=men(g)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "set": "standing",
+          "to": "=men(\"west\")"
+        }
+      ]
+    },
+    "shells_wall": {
+      "folder": "The attack",
+      "note": "A crowd draws their mortars",
+      "when": {
+        "all": [
+          {
+            "after": "1:30"
+          },
+          {
+            "is": "=at_wall >= 22"
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:35"
+      },
+      "do": [
+        {
+          "if": {
+            "not": {
+              "said": "crowd"
+            }
+          },
+          "then": [
+            {
+              "talk": "crowd",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "wait": "0:06"
+        },
+        {
+          "fire": "wall",
+          "for": "0:12"
+        }
+      ]
+    },
+    "shells_farm": {
+      "folder": "The attack",
+      "note": "A crowd draws their mortars",
+      "when": {
+        "all": [
+          {
+            "after": "1:30"
+          },
+          {
+            "is": "=at_farm >= 22"
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:35"
+      },
+      "do": [
+        {
+          "if": {
+            "not": {
+              "said": "crowd"
+            }
+          },
+          "then": [
+            {
+              "talk": "crowd",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "wait": "0:06"
+        },
+        {
+          "fire": "farm",
+          "for": "0:12"
+        }
+      ]
+    },
+    "shells_chapel": {
+      "folder": "The attack",
+      "note": "A crowd draws their mortars",
+      "when": {
+        "all": [
+          {
+            "after": "1:30"
+          },
+          {
+            "is": "=at_chapel >= 22"
+          }
+        ]
+      },
+      "repeat": {
+        "rest": "0:35"
+      },
+      "do": [
+        {
+          "if": {
+            "not": {
+              "said": "crowd"
+            }
+          },
+          "then": [
+            {
+              "talk": "crowd",
+              "meanwhile": true
+            }
+          ]
+        },
+        {
+          "wait": "0:06"
+        },
+        {
+          "fire": "chapel",
+          "for": "0:12"
+        }
+      ]
+    },
+    "on_a_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "a_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "a_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_a_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "a_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "a_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_b_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "b_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "b_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_b_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "b_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "b_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_bs_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "bs_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "bs_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_bs_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "bs_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "bs_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_c_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "c_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "c_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_c_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "c_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "c_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_c_2": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "c_2"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "c_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_c_2": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "c_2"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "c_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_cs_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "cs_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "cs_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_cs_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "cs_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "cs_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_d_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "d_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "d_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_d_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "d_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "d_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_d_2": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "d_2"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "d_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_d_2": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "d_2"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "d_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_d_3": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "d_3"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "d_3",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_d_3": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "d_3"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "d_3",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_ds_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "ds_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "ds_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_ds_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "ds_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "ds_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_e_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "e_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "e_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_e_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "e_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "e_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_e_2": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "e_2"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "e_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_e_2": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "e_2"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "e_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_e_3": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "e_3"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "e_3",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_e_3": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "e_3"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "e_3",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_f_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "f_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "f_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_f_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "f_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "f_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_f_2": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "f_2"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "f_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_f_2": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "f_2"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "f_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_f_3": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "f_3"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "f_3",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_f_3": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "f_3"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "f_3",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_fs_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "fs_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "fs_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_fs_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "fs_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "fs_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_fs_2": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "fs_2"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "fs_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_fs_2": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "fs_2"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "fs_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_g_1": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "g_1"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "g_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_g_1": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "g_1"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "g_1",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "on_g_2": {
+      "folder": "The attack",
+      "when": {
+        "arrived": "g_2"
+      },
+      "do": [
+        {
+          "wait": "0:12"
+        },
+        {
+          "order": "g_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "again_g_2": {
+      "folder": "The attack",
+      "when": {
+        "gave_up": "g_2"
+      },
+      "repeat": {
+        "rest": "0:10"
+      },
+      "do": [
+        {
+          "order": "g_2",
+          "do": "attack",
+          "place": "chapel"
+        }
+      ]
+    },
+    "fallen": {
+      "folder": "The end",
+      "when": {
+        "holds": "chapel",
+        "side": "east"
+      },
+      "stays_true": "0:15",
+      "do": [
+        {
+          "fail": "hold"
+        },
+        {
+          "end": "silent"
+        }
+      ]
+    },
+    "nobody": {
+      "folder": "The end",
+      "when": {
+        "all": [
+          {
+            "after": "0:05"
+          },
+          {
+            "is": "=men(\"west\") == 0"
+          }
+        ]
+      },
+      "do": [
+        {
+          "fail": "hold"
+        },
+        {
+          "end": "nobody"
+        }
+      ]
+    },
+    "column": {
+      "folder": "The end",
+      "when": {
+        "after": "8:00"
+      },
+      "do": [
+        {
+          "finish": "hold"
+        },
+        {
+          "if": {
+            "all": [
+              {
+                "holds": "wall",
+                "side": "west"
+              },
+              {
+                "holds": "farm",
+                "side": "west"
+              },
+              {
+                "value": "left_wall",
+                "equals": false
+              },
+              {
+                "value": "left_farm",
+                "equals": false
+              },
+              {
+                "value": "lost_wall",
+                "equals": false
+              },
+              {
+                "value": "lost_farm",
+                "equals": false
+              }
+            ]
+          },
+          "then": [
+            {
+              "end": "all"
+            }
+          ],
+          "else": [
+            {
+              "end": "chapel"
+            }
+          ]
+        }
+      ]
+    },
+    "lost_wall": {
+      "folder": "The end",
+      "when": {
+        "holds": "wall",
+        "side": "east"
+      },
+      "stays_true": "0:10",
+      "do": [
+        {
+          "set": "lost_wall",
+          "to": true
+        }
+      ]
+    },
+    "lost_farm": {
+      "folder": "The end",
+      "when": {
+        "holds": "farm",
+        "side": "east"
+      },
+      "stays_true": "0:10",
+      "do": [
+        {
+          "set": "lost_farm",
+          "to": true
+        }
+      ]
+    }
+  },
+  "wiped_out": "goes_on"
+}

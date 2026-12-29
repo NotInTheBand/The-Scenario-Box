@@ -71,7 +71,7 @@ Without the game: `box.gd -- pack <pack folder> <folder for the .zip>`.
 
 ## In the files
 
-`mod.json` has `id`, `name`, `author`, `version` and `depends`. In `pack.json`, all of it optional:
+`mod.json` has `id`, `name`, `author`, `version` and `depends`. The Scenarios page has a folder for each `author`, so whoever writes the same name in all their packs has them together. In `pack.json`, all of it optional:
 
 ```json
 "needs_box": "0.1.0",

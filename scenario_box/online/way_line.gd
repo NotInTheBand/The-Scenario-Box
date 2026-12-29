@@ -44,7 +44,6 @@ var broken := ""                     # why the line can't go on. Whoever has it 
 var cheats := false                  # the other end sent what ours never does
 var delay := 0.0                     # seconds until something has arrived over there and we know it
 var quiet := 0.0                     # seconds since the last sign of life
-var strict := false                  # for tests: also a line without a cable copies everything as if it had one
 
 var _near: WeakRef                   # the other end in the same process
 var _handed := []                    # what that one has put here
@@ -82,7 +81,7 @@ func put(lane: int, message: Dictionary) -> bool:
 	if _near != null:
 		var other = _near.get_ref()
 		if other != null:
-			other._handed.append(_copy(message) if lane == FIRST or strict else message)
+			other._handed.append(_copy(message))
 		return true
 	var bytes := pack(message)
 	if bytes.size() > most_out[lane]:

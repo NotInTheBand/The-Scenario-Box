@@ -533,7 +533,6 @@ func _show_room() -> void:
 	left.add_child(look.rule())
 	left.add_child(look.gap(10))
 	var lines: VBoxContainer = look.column(3)
-	lines.custom_minimum_size.y = (look.px(15) + 7) * LINES
 	lines.alignment = BoxContainer.ALIGNMENT_END
 	left.add_child(lines)
 	_box("lines", lines)
@@ -589,6 +588,8 @@ func _fill_room() -> void:
 			read.pressed.connect(func() -> void: said.emit({"m": "read_briefing", "seat": roles.shown(_view).get("seat", "")}))
 			box.add_child(read))
 	_put("lines", v.lines, func(box: Control) -> void:
+		# Only as high as what was said, so that a small window with large text has more room for the roles.
+		box.custom_minimum_size.y = (look.px(15) + 7) * mini(v.lines.size(), LINES)
 		for l in v.lines.slice(-LINES):
 			var line: Label = look.label("%s:  %s" % [l[0], l[1]], 15, look.SOFT)
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

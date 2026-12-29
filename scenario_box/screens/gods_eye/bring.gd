@@ -323,7 +323,7 @@ func _mark() -> void:
 
 # Those of which every unit may come here.
 func _sets() -> Array:
-	return kit.sets() if kit.is_free() else kit.sets().filter(func(one: Dictionary) -> bool: return kit.allowance.may_bring(one.units, side))
+	return kit.sets() if kit.is_free() else kit.sets().filter(func(one: Dictionary) -> bool: return kit.allowance.may_bring(one.units, side) and not kit.allowance.is_too_many(one.units, side))
 
 
 func _one(units: Array) -> Dictionary:

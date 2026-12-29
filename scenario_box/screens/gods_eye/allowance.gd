@@ -78,6 +78,12 @@ func may_bring(units: Array, side: String) -> bool:
 	return units.all(func(u) -> bool: return rules.entry_for_unit(limits(), str(u), side, _own_side()) != "")
 
 
+## A mission that gives one tank never gives three at once.
+func is_too_many(units: Array, side: String) -> bool:
+	var bill: Dictionary = rules.bill(limits(), {"a": "place", "units": units, "side": side}, _own_side(), _count, _about)
+	return bill.times.keys().any(func(e: String) -> bool: return bill.times[e] > float(_can()[e].get("most", INF)) or bill.times[e] > 1 and _can()[e].has("rest"))
+
+
 # --- What something comes to ---
 
 ## {"why": "" or why not, in words, "short": the same for a button, "price": {resource: number}, "left": times or -1,

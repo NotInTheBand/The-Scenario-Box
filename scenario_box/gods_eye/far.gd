@@ -44,7 +44,7 @@ var unit := func(_number: int): return null
 var words := func(text) -> String: return str(text)     # `words` of the reader of this scenario
 var survey := func() -> Dictionary: return {}      # `survey_now` in game/maps.gd
 var view = null                           # game/live_view.gd
-var off := {}
+var off := {"keep": "Only whoever holds the battle can keep it as a scenario."}
 var meanwhile := "go_on"
 
 var _pieces: GDScript

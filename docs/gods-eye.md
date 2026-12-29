@@ -32,6 +32,7 @@ The host presses a key and goes from leading their team to changing the running 
 | `screens/gods_eye/panel.gd` | The screen |
 | `screens/gods_eye/triggers.gd` | Its Triggers tab |
 | `screens/gods_eye/mission.gd` | Its Mission tab: what the maker of the mission has for this player |
+| `screens/gods_eye/allowance.gd` | What a mission lets this player spend, in words: prices, what is left, why not now. See "Limits on the screen" |
 | `online/gods_eye.gd` | What the others in a match have to hear of it |
 
 A part that is missing, or misses something in the game (`missing()`), switches off only its own actions. `off` in the picture says why.
@@ -71,6 +72,19 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - What can be changed about the chosen ones (skill, name, ammunition, protection) is folded away under "More ...".
 - In a low window, or with large text, messages stand under the top bar instead of above the orders.
 - Favourites (`eye_favourites`) and the first steps (`eye_first_steps`) are kept in the player's settings, nothing else.
+
+### Limits on the screen
+
+A scenario can limit what somebody in the mode may do and spend (`gods_eye/limits.gd` has the rules). Without limits nothing on the screen is different.
+
+- The screens read `allowance` in the picture: `limits` with names in the player's words, `resources` (what is left) and `can` (for each entry the times left, -1 for any number, and `ready_at` in battle time). `allowance` in `pieces.gd` makes it, for the window at the battle and for any other.
+- `allowance.gd` in the screens is the only one that turns this into words. It asks `bill` and `lacks` of `limits.gd`, so a price on the screen is the price that the battle takes. **The battle decides,** and the screen only saves the player the way there.
+- What the mission doesn't have isn't shown: a unit, an effect, a tab, or a formation of more tanks than it ever gives. What it has but can't be paid now stays there, pale, and says why and when it can.
+- Below the tabs stands what is left. While something is in the hand, the ground shows where it may go.
+- With nothing left, the screen says so and what still works. Looking around always does.
+- Colour is never the only sign: a price that is too high also says what is missing.
+
+After a change run `gods_eye.tscn` in `dev/screens` with `--try`, and `dev/tests/gods_eye_far.gd`. Tried outside the game only (December 2026).
 
 ### The small map
 

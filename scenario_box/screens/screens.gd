@@ -1169,7 +1169,10 @@ func _new_briefing(shown: Dictionary) -> CanvasLayer:
 func _briefing_of_play(heard := true) -> Dictionary:
 	var data := _table(_play.data)
 	var plan: Dictionary = _table(_play.get("plan")).duplicate()
-	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), facts = "", plan = plan}
+	var shown := {scenario = _words(data.get("title", "")), lines = [], goals = [], troops = _troops(), wins = "", facts = "", plan = plan}
+	if on_no_side():                       # they have no goals of their own, so what they are there for stands here
+		var role := _table(_table(data.get("seats")).get(_play.get("seat", "")))
+		shown.wins = _words(role.wins) if role.has("wins") else look.say("together.above.wins")
 	if int(data.get("minutes", 0)) > 0:
 		shown.facts = look.say("page.minutes", {count = int(data.minutes)})
 	plan.drawings = []
@@ -1675,7 +1678,12 @@ func _name_of_side(side: String) -> String:
 func _colour(side: Variant) -> Color:
 	if side == null or str(side) == "":
 		return look.SOFT
-	return look.side_colour(str(side), _side(), _table(_table(_play.get("data")).get("sides")).keys())
+	var sides := _table(_table(_play.get("data")).get("sides"))
+	var own := _side()
+	if own == "" and on_no_side():         # from above, those who are led by people look like one's own, as in Gods Eye View
+		var led := sides.keys().filter(func(n: Variant) -> bool: return _table(sides[n]).get("led_by") == "players")
+		own = str(led[0]) if not led.is_empty() else ""
+	return look.side_colour(str(side), own, sides.keys())
 
 
 ## `values` came with the message: what stands between { and } in its texts.

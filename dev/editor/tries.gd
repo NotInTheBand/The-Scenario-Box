@@ -5451,9 +5451,13 @@ func _how_they_talk() -> void:
 	await t._wait(0.1)
 	var usual: Dictionary = talking.voice_of("riker")
 	await t.push(say("talking.by_itself", {"how": mission.shown("noise", usual.kind)}))
+	var spoke := [false]                 # noted when it begins: on a busy computer the few words are over before we look
+	var listens := func(_n: Node) -> void: spoke[0] = true
+	w.sound.child_entered_tree.connect(listens)
 	await _take(say("talking.noise_robot"))
 	await t._wait(0.1)
-	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and w.sound.is_noise())
+	w.sound.child_entered_tree.disconnect(listens)
+	ok("a person gets noises of their own, and says something at once", mission.entry("people.riker").get("noise") == "robot" and spoke[0])
 	await t.shot("69b-a-person-and-their-noises")
 	mission.change("people.bird", {"noise": "robot"})
 	await t._wait(0.1)

@@ -84,7 +84,7 @@ func _mission(e: Dictionary) -> void:
 	_backdrop("battle")
 	var reader = _lib.reader_for(e.pack)
 	var data: Dictionary = reader.for_play(e.scenario)
-	var seat: String = _script("format/library.gd").first_seat(data)
+	var seat: String = options.get("seat", _script("format/library.gd").first_seat(data))
 	var units := {}
 	for n in _lib.words_list.units:
 		units[n] = _lib.words_list.units[n].get("says", n)
@@ -168,7 +168,8 @@ func _hear(x: Array, data: Dictionary, seat: String) -> void:
 
 
 static func _is_for(m: Dictionary, data: Dictionary, seat: String) -> bool:
-	return m.get("to", "everyone") in ["", "everyone", seat, data.seats[seat].side]
+	var to: String = m.get("to", "everyone")
+	return to in ["", "everyone", seat, data.seats[seat].side] or (data.seats[seat].side == "" and data.sides.has(to))
 
 
 func _played(data: Dictionary, reader) -> RefCounted:

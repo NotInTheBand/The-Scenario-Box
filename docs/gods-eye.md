@@ -278,7 +278,8 @@ Nothing that a guest sends leads to `act`. They can say `here`, answer a questio
 - **Undo** names the step that stands on the button. If somebody has changed the same thing since, the battle says so, and a second press within 10 seconds takes it back all the same.
 - Whatever comes in was made by another computer. `one` in `pieces.gd` lets through only fields it knows, in their shape. A new field of the picture needs its line in `FIELDS`, or it doesn't cross.
 - For a role without soldiers, `open_by_itself()` is called once the briefing is over. It asks again for 20 s while somebody still loads, begins above the first group that players lead, and a key press goes first. Leaving it says `watch` in `closed`, and the panel tells how to come back up.
-- So far only units and orders. Triggers need the mission itself, which this window has only as it was at the start (`HERE_NOW`).
+- **Triggers** need the mission, and this window has only its own copy from the start. `OurStory` in `far.gd` answers what the tab asks of `live_story.gd`: from that copy, and from what `of_story` in `pieces.gd` adds to the board (`people`, `waiting`, and in each trigger from above the trigger itself and what was made for it, `with`). Why a trigger still waits comes as a request, once a second while its row is open.
+- Somebody calls: the calls stand on the board, and `eye.call_go` asks the battle where that is. Muting stays with the host.
 
 ## A normal skirmish with others
 

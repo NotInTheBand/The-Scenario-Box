@@ -519,6 +519,43 @@ func test_the_line_breaks() -> void:
 	_check("the board is whole", w.board("eye").size() == 4 and did[1][0].who == 1)
 
 
+func test_a_board_after_a_break() -> void:
+	for i in 200: things["g%d" % i] = {"men": 8, "why": "x".repeat(80)}
+	var w = _far(501, 76)
+	w.want("eye")
+	_go(3.0)
+	var changed := []
+	var least := [999]
+	w.board_changed.connect(func(_b, keys): keys.sort(); changed.append(keys))
+	net[501].cut()
+	_go(0.5)
+	things.erase("g7"); things.g8.men = 1; things["new"] = {"men": 2}; things.g9 = [1]; things.g10 = "x"
+	net[501].works = true
+	net[1].speed = 8.0 * 1024
+	for i in 200:
+		_go(STEP)
+		least[0] = mini(least[0], w.board("eye").size())
+	_check("never empty or half, %d at least" % least[0], least[0] >= 202)
+	_check("told once what is different: %s" % [changed], changed == [["g10", "g7", "g8", "g9", "new"]])
+	_check("and it is right", w.has_board("eye") and w.board("eye") == S.line.unpack(S.line.pack({"m": "x", "t": things})).t)
+
+
+func test_leaving_and_dropping_out() -> void:
+	var said := []
+	battle.left.connect(func(who): said.append("left %d" % who))
+	battle.went.connect(func(who): said.append("went %d" % who))
+	var a = _far(501, 76); var b = _far(502, 77); var c = _near()
+	_go(1.5)
+	net[501].cut()
+	_go(0.3)
+	b.end()
+	_go(0.3)
+	c.end()
+	_go(0.3)
+	_check("who left and who dropped out: %s" % [said], said == ["went 1", "left 2", "went 2", "left 0", "went 0"])
+	a.end()
+
+
 func test_old_requests_arent_done_late() -> void:
 	var w = _far(501, 76)
 	_go(1.5)

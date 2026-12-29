@@ -435,7 +435,9 @@ func load_state(saved: Dictionary, who_is_here := false) -> void:
 	_dice.seed = int(all.dice[0])
 	_dice.state = int(all.dice[1])
 	_log = all.log
-	_heard = all.heard
+	# What was heard since setup() is about those who are here now. What was still waiting in the save may be about others.
+	var over := ["pace", "seat", "answer", "call", "skip"] if who_is_here else ["pace"]
+	_heard = all.heard.filter(func(message): return not message.get("m") in over) + _heard
 	_screens = all.screens
 	for key in ["dice", "log", "heard", "screens"]:
 		all.erase(key)
@@ -452,6 +454,11 @@ func load_state(saved: Dictionary, who_is_here := false) -> void:
 			all[key].merge(_m[key])
 	_m = _whole(all)
 	_m.runs = _m.runs.filter(func(run): return _events_.has(run.event))
+	# The host may have taken a talk away while it was said or waited for its turn. The save doesn't know its lines any more.
+	_m.queue = _m.queue.filter(func(q): return _part("talks").has(q.talk))
+	for key in ["speaking", "ask"]:
+		if _m[key] != null and not _part("talks").has(_m[key].talk):
+			_m[key] = null
 	_answers.clear()
 	_known.clear()
 	_run_asks.clear()
@@ -459,8 +466,14 @@ func load_state(saved: Dictionary, who_is_here := false) -> void:
 	_sleeps.clear()
 	_wake_all()
 	_game = []
+	# An order whose answer was already on its way when it was saved has been carried out.
+	var answered := {}
+	for message in _heard:
+		if message.get("m") in ["done", "failed"]:
+			answered[int(message.get("id", 0))] = true
 	for id in _m.orders:
-		_game.append(_m.orders[id].duplicate(true))
+		if not answered.has(int(id)):
+			_game.append(_m.orders[id].duplicate(true))
 	if others:
 		_seats_are_new()
 
@@ -647,7 +660,7 @@ func _settle(n: String) -> void:
 	else:
 		_own(n, owner)
 	if g.has("order") and _m.groups[n]["is"] == "here":
-		_command(n, g.order)
+		_command(n, _fill(_ready(g.order, "order"), {}))
 
 
 func _own(n: String, who: String, place = "", seat := "", lend := false) -> void:
@@ -967,7 +980,9 @@ func _look(n: String) -> void:
 	if _events > EVENTS_IN_MOMENT:
 		_stop(n, "Too many events ran in one moment.")
 		return
+	_once_more = state.runs > 0                  # the same question as above, or a group that is no more counts again
 	var cause := _cause(_when_of(n), state)      # with the dice as they were thrown
+	_once_more = false
 	state.runs += 1
 	state.last = _m.t
 	_wake("event " + n)
@@ -1207,7 +1222,8 @@ func _steer(run: Dictionary, frame: Dictionary, step: Dictionary) -> void:
 		if _is(_fill(step["while"], frame.fill), run):
 			_go_into(run, frame, at, "do", {"while": true, "began": _m.t})
 	elif step.has("let"):
-		frame.fill[step["let"]] = _fill(step.to, frame.fill)
+		var to = _fill(step.to, frame.fill)
+		frame.fill[step["let"]] = "" if to is String and to.begins_with("$") else to      # "$it", and no group set the event off
 		_note(run.event, "let", "%s = %s" % [step["let"], str(frame.fill[step["let"]])])
 	elif step.has("return"):
 		while not run.stack.is_empty() and not run.stack.pop_back()["in"].is_empty():
@@ -1305,7 +1321,10 @@ func _work_out(e: Dictionary, fill: Dictionary):
 		"number", "text", "bool":
 			return e.v
 		"name":
-			return fill[e.v] if fill.has(e.v) else _value(e.v)
+			if fill.has(e.v):
+				return fill[e.v]
+			var known = _value(e.v)
+			return known if known != null else ""      # "it" or "seen", and no group set the event off
 		"minus":
 			return _tidy(-_number_of(_work_out(e.e, fill)))
 		"not":
@@ -1903,8 +1922,9 @@ func _step_use(run, step) -> void:
 	for cause in ["it", "seen", "seen_at"]:
 		if run.stack.back().fill.has(cause):
 			fill[cause] = run.stack.back().fill[cause]
-	for b in s.own_steps[step.use].get("blanks", {}):
-		fill[b] = step[b]
+	var blanks: Dictionary = s.own_steps[step.use].get("blanks", {})
+	for b in blanks:         # a time in seconds, because it may go into a number as well
+		fill[b] = _tidy(_time(step[b])) if blanks[b] == "time" else step[b]
 	run.stack.append({"own": step.use, "in": [], "pc": 0, "fill": fill})
 
 
@@ -2296,6 +2316,8 @@ func _asked_by(c, about: Dictionary, fill := {}) -> void:
 				about["%s %s %s" % ["side" if s.sides.has(n) and not _m.groups.has(n) else "inside", n, c.enters]] = true
 				if s.sides.has(n) and _goes_with(c.enters) != "":
 					about["inside %s %s" % [_goes_with(c.enters), c.enters]] = true
+					if s.groups[_goes_with(c.enters)].get("counted_in") == "vehicles":
+						about["group " + _goes_with(c.enters)] = true
 				if _m.groups.has(n):
 					about["group " + n] = true
 		if c.has("holds"):
@@ -2509,7 +2531,7 @@ func _asked_by_steps(steps: Array, about: Dictionary, can: Dictionary, seen: Dic
 				if can.has(cause):
 					blanks[cause] = can[cause]
 			for b in s.own_steps[step.use].get("blanks", {}):
-				blanks[b] = _may_be_groups([step[b]], can) if step[b] is String else []
+				blanks[b] = _may_stand_for(step[b], can)
 				_to_follow -= 1 + blanks[b].size()
 			if _to_follow <= 0:          # from here on every own step is looked through once more, without its blanks
 				_too_much_to_watch()
@@ -2584,6 +2606,17 @@ func _may_be_groups(names, can: Dictionary) -> Array:
 		for one in can.get(n.substr(1), []) if n.begins_with("$") else _all_under(n):
 			out[one] = true
 	return out.keys().filter(func(n): return _m.groups.has(n))
+
+
+## What is asked about when this stands in a blank of an own step: groups, or a side or person by its own name.
+func _may_stand_for(x, can: Dictionary) -> Array:
+	if not x is String:
+		return []
+	if x.begins_with("$"):
+		return can.get(x.substr(1), [])
+	if not _m.groups.has(x) and not _is_list(x) and (_part("sides").has(x) or _part("people").has(x)):
+		return [x]
+	return _may_be_groups([x], can)
 
 
 ## Every group that could be "$it" or "$seen" in an event with this condition.
@@ -2792,7 +2825,17 @@ func _side_inside(side: String, place: String) -> int:
 ## "West is around Tomas" asks for others, also when Tomas is of West.
 func _side_near(side: String, place: String) -> int:
 	var own := _goes_with(place)
-	return maxi(0, _side_inside(side, place) - (_inside(own, place) if own != "" and s.groups[own].side == side else 0))
+	return maxi(0, _side_inside(side, place) - (_men_inside(own, place) if own != "" and s.groups[own].side == side else 0))
+
+
+## The same as `_inside`, but always in men, as a side is counted. Of a group that is counted in vehicles the game layer
+## tells only how many vehicles are in the place, so as large a part of their crews counts.
+func _men_inside(n: String, place: String) -> int:
+	var there := _inside(n, place)
+	if there == 0 or s.groups[n].get("counted_in") != "vehicles":
+		return there
+	var f = _group(n)
+	return ceili(float(f.get("men", 0)) * there / maxi(there, int(f.get("vehicles", 0)))) if f != null else there
 
 
 ## The group that a place goes along with, also as the group of a person. "" for places that don't.
@@ -3072,6 +3115,18 @@ func _side_of_goal(n: String) -> String:
 	return s.goals[n].get("side", _players)
 
 
+## How long a goal takes, in seconds. A sum is worked out once, when it is first asked for, so that the goal keeps its time.
+func _goal_time(n: String) -> float:
+	var to = s.goals[n]["for"]
+	if not (to is String and to.begins_with("=")):
+		return _time(to)
+	var known = _m.goals[n].get("for")
+	if known == null or known[0] != to:
+		known = [to, _time(_fill(_ready(to, "for"), {}))]
+		_m.goals[n]["for"] = known
+	return known[1]
+
+
 # The side itself if people lead it, otherwise the first that they lead.
 func _own_side(side: String) -> String:
 	return side if side in _led else _players
@@ -3084,6 +3139,8 @@ func _lasts(n: String) -> bool:
 
 func _open(n: String) -> void:
 	if s.goals[n].do == "keep_alive" and s.get("people", {}).get(s.goals[n].get("person", ""), {}).has("gone"):
+		_m.goals[n].state = "gone"           # they died in an earlier mission, so it counts for nothing, or nobody could win
+		_m.goals[n]["never_open"] = true
 		return
 	_m.goals[n].state = "open"
 	_wake("goal " + n)
@@ -3150,7 +3207,7 @@ func _goal(n: String, passed: float) -> void:
 				state.lost = snappedf(state.lost + passed, 0.000001)
 			else:
 				state.lost = 0.0
-			if state.held >= _time(g["for"]) - 0.001:
+			if state.held >= _goal_time(n) - 0.001:
 				_close(n, "done")
 			elif state.lost >= RETAKEN - 0.001:
 				_close(n, "failed")
@@ -3178,7 +3235,7 @@ func _goal(n: String, passed: float) -> void:
 			elif _m.groups[g.group]["is"] == "here" and _group(g.group) != null and _strength(g.group) == 0:
 				_close(n, "done")
 		"survive":
-			if _m.t - state.since >= _time(g["for"]) - 0.001 and _somebody_lives(own):
+			if _m.t - state.since >= _goal_time(n) - 0.001 and _somebody_lives(own):
 				_close(n, "done")
 		"keep_alive":
 			if g.has("person") and _person(g.person) == "dead":
@@ -3200,9 +3257,9 @@ func _progress(n: String) -> Array:
 	var g: Dictionary = s.goals[n]
 	match g.do:
 		"hold":
-			return [int(minf(_m.goals[n].held, _time(g["for"])) + 0.001), int(_time(g["for"])), "seconds"]
+			return [int(minf(_m.goals[n].held, _goal_time(n)) + 0.001), int(_goal_time(n)), "seconds"]
 		"survive":
-			return [int(minf(_m.t - _m.goals[n].since, _time(g["for"])) + 0.001), int(_time(g["for"])), "seconds"]
+			return [int(minf(_m.t - _m.goals[n].since, _goal_time(n)) + 0.001), int(_goal_time(n)), "seconds"]
 		"destroy":
 			if g.get("count", false) == true:
 				var lost := 0
@@ -3400,6 +3457,10 @@ func _is_wiped_out(side: String) -> bool:
 	var by_side: bool = ours.is_empty()
 	if by_side:
 		ours = _m.groups.keys().filter(func(n): return s.groups[n].side == side)
+	else:
+		# Men without a role can be theirs all the same: open to everybody on this side, or handed over by a step.
+		ours = ours + _side_groups(side).filter(func(n): return not s.groups[n].has("seat") and (_m.groups[n].owner == "player" or _players_may(n) \
+			or _m.groups[n]["is"] == "waits" or _strength(n) > 0))
 	var gone: bool = not ours.is_empty()
 	var doubtful := []
 	for n in ours:
@@ -3422,7 +3483,7 @@ func _is_wiped_out(side: String) -> bool:
 	if gone and not doubtful.is_empty():
 		if left.hope_at < 0.0 or _m.t - left.hope_at >= 0.999:
 			left.hope_at = _m.t
-			left.hope = _any_to_come(doubtful)
+			left.hope = _any_to_come(doubtful, not by_side)
 		gone = not left.hope
 	if not gone:
 		left.wiped = -1.0
@@ -3439,13 +3500,15 @@ func _is_wiped_out(side: String) -> bool:
 
 # --- What can still happen
 
-## Whether an event may still send one of these groups, or hand it to a player.
-func _any_to_come(groups: Array) -> bool:
+## Whether an event may still send one of these groups, or hand it to a player. `to_lead`: men without a role, who come for
+## the story or the AI, don't count unless an event may hand them over.
+func _any_to_come(groups: Array, to_lead := false) -> bool:
 	var can := _what_can_happen()
 	return can.has("anything") or groups.any(func(n):
+		var led: bool = can.has("lead " + n) or can.has("lead $")
 		if _m.groups[n]["is"] == "here" and _strength(n) > 0:
-			return can.has("lead " + n) or can.has("lead $")
-		return _may_come(can, n))
+			return led
+		return _may_come(can, n) and (led or not to_lead or _seat_of_group(n) != "" or _m.groups[n].owner == "player" or _players_may(n)))
 
 
 ## What the events may still do, as "send column" or "said bridge_taken". It starts with nothing and adds what
@@ -3506,7 +3569,9 @@ func _may_be_done(can: Dictionary, n: String) -> bool:
 		return true
 	if g.do == "story" or (state == "waits" and not can.has("start " + n) and not can.has("done " + g.get("after", ""))):
 		return false
-	return _all_under(g.group).any(func(one): return _may_be_there(can, one)) if g.has("group") else true
+	if g.do == "keep_alive":
+		return true
+	return _somebody_may_be(can, g.group if g.has("group") else _side_of_goal(n))
 
 
 ## Whether an event may send this group, which isn't there or has nobody left.
@@ -3528,6 +3593,13 @@ func _may_be_there(can: Dictionary, n: String) -> bool:
 	return _may_come(can, n)
 
 
+## The same for whoever a condition can ask about: a group, a list or side, or a person. What can't be told, such as "$it", may be.
+func _somebody_may_be(can: Dictionary, who) -> bool:
+	if _m.groups.has(who) or _is_many(who):
+		return _all_under(who).any(func(n): return _may_be_there(can, n))
+	return not s.get("people", {}).has(who) or _person(who) != "dead"
+
+
 ## Whether this condition is true or may become true.
 func _may_be(can: Dictionary, c: Dictionary) -> bool:
 	_ahead -= 1
@@ -3540,19 +3612,21 @@ func _may_be(can: Dictionary, c: Dictionary) -> bool:
 	if c.has("called"):
 		return _m.seats.values().has("player")
 	if c.has("chance"):                  # asking for real would throw the dice
-		return c.chance > 0
+		return not _is_fixed(c) or c.chance > 0
 	if c.has("not") or not _is_fixed(c) or _judge(c, {})[0]:
 		return true
 	if c.has("after"):
 		return not c.has("since") or _m.events[c.since].runs > 0 or can.has("event " + c.since)
 	if c.has("enters"):
-		return not _m.groups.has(c.who) or _may_be_there(can, c.who)
+		return _somebody_may_be(can, c.who)
+	if c.has("holds"):
+		return _somebody_may_be(can, c.side)
 	for word in ["gone", "half", "alive", "men", "vehicles", "arrived"]:
 		if c.has(word):
 			return _all_under(c[word]).any(func(n): return _m.groups.has(n) and _may_be_there(can, n))
 	for word in ["notices", "shot_at", "low_ammo", "captured", "hears"]:
 		if c.has(word):
-			return not _m.groups.has(c[word]) or _may_be_there(can, c[word])
+			return _somebody_may_be(can, c[word])
 	if c.has("held") or c.has("vacant"):
 		var post: Dictionary = _m.posts[c.get("held", c.get("vacant"))]
 		return post.holder != "" or s.posts[c.get("held", c.get("vacant"))].held_by.any(func(x): return x == c.get("by", x) and not post.out.has(x) and _person(x) != "dead")
@@ -3564,7 +3638,8 @@ func _may_be(can: Dictionary, c: Dictionary) -> bool:
 	if c.has("done"):
 		return can.has("done " + c.done)
 	if c.has("failed"):
-		return s.goals[c.failed].do != "story" or can.has("fail " + c.failed)
+		# Only these two fail by themselves, and with more than two sides those of a side that is out.
+		return _m.goals[c.failed].state in ["waits", "open"] and (s.goals[c.failed].do in ["hold", "keep_alive"] or _led.size() > 2 or can.has("fail " + c.failed))
 	if c.has("said"):
 		return can.has("said " + c.said)
 	if c.has("ran_out"):
@@ -3624,6 +3699,9 @@ func _add_steps(can: Dictionary, steps: Array, fill: Dictionary, under_way: bool
 		elif step.has("owner"):
 			if step.to == "player":
 				can["lead " + ("$" if step.owner.begins_with("$") else step.owner)] = true
+		elif step.has("may_lead"):
+			if step.on:
+				can["lead " + ("$" if step.may_lead.begins_with("$") else step.may_lead)] = true
 		elif step.has("warn"):
 			for n in step.warn:
 				can["warn " + ("$" if n.begins_with("$") else n)] = true
@@ -4174,6 +4252,7 @@ func live_do(steps: Array, _by := "host", sums := {}) -> String:
 	if why != "":
 		return why
 	_hear_now()
+	_live_over()                         # in a pause no lap does it, and a save takes only so many
 	if not sums.is_empty():
 		_live_own_copy()
 		s.sums.merge(sums, true)

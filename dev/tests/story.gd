@@ -4274,3 +4274,217 @@ func test_prisoners() -> void:
 		s.groups["held"] = {"side": s.sides.keys()[0], "units": ["rifles:2"], "at": s.places.keys()[0]}.merged(x[0], true)
 		o[1].check()
 		same(o[0].found.filter(func(f): return f.where.ends_with("groups.held.prisoner")).size(), x[1], "%s: %s" % [x[0], o[0].found.map(func(f): return f.text)])
+
+
+## Somebody died in an earlier mission of the campaign. The goal to keep them alive doesn't open, and mustn't stand in the way.
+func test_a_goal_for_somebody_who_died_before() -> void:
+	var gone := {"people": {"ben": {"name": "Ben", "soldier": true, "if_dead": "ann", "gone": true}}, "ends_by": "goals"}
+	var ben := {"do": "keep_alive", "person": "ben", "text": "Ben"}
+	var p := play(gone.merged({"goals": {"take": {"do": "take", "place": "hill", "text": "Take"}, "ben": ben}}))
+	p.f.places = {"west hill": 5}
+	p.run(5)
+	same(p.shown("goal").filter(func(m): return m.goal == "ben").size(), 0, "nobody hears of it")
+	same(p.shown("end").map(func(m): return m.ending), ["won"], "the mission can still be won")
+
+
+## What only the dead could do doesn't count, also if it is asked of a whole side.
+func test_what_a_dead_side_can_still_do() -> void:
+	var late := {"late": {"side": "west", "units": ["rifles"], "at": "farm", "waits": true, "seat": "one"}}
+	var goals := {"take": {"do": "take", "place": "hill", "text": "Take"}, "hold": {"do": "hold", "place": "hill", "for": "1:00", "text": "Hold"}, "go": {"do": "reach", "place": "hill", "text": "Go"}}
+	for when in [{"done": "take"}, {"done": "hold"}, {"done": "go"}, {"holds": "hill", "side": "west"}, {"enters": "hill", "who": "west"}, {"notices": "west"}]:
+		var p := play({"groups": late, "goals": goals, "ends_by": "goals", "events": {"help": {"when": when, "do": [{"send": "late"}]}}})
+		p.f.men("us", 0)
+		p.f.men("more", 0)
+		same(p.run(15).shown("end").map(func(m): return m.ending), ["lost"], "nobody is left who could do this: %s" % [when])
+	# The same for a goal to destroy a side, which stays open while more may come.
+	var q := play({"goals": {"all": {"do": "destroy", "group": "east", "text": "All"}}, "ends_by": "goals", "events": {"more": {"when": {"holds": "hill", "side": "east"}, "do": [{"send": "late"}]}}})
+	q.f.men("them", 0)
+	same(q.run(6).shown("end").map(func(m): return m.ending), ["won"], "dead men hold nothing, so nobody else comes")
+
+
+## A goal that is done, or that nothing can fail, brings nobody any more.
+func test_a_goal_that_cannot_fail_any_more() -> void:
+	var late := {"late": {"side": "west", "units": ["rifles"], "at": "farm", "waits": true, "seat": "one"}}
+	var goals := {"hold": {"do": "hold", "place": "hill", "for": "0:05", "text": "Hold"}, "go": {"do": "reach", "place": "farm", "text": "Go", "optional": true}, "home": {"do": "story", "text": "Home"}}
+	for n in ["hold", "go"]:
+		var p := play({"groups": late, "goals": goals, "ends_by": "goals", "events": {"help": {"when": {"failed": n}, "do": [{"send": "late"}]}, "home": {"when": {"enters": "farm", "who": "us"}, "do": [{"finish": "home"}]}}})
+		p.f.places = {"west hill": 5}
+		p.run(8)
+		same(p.e.goal_states().hold, "done", "it was held")
+		p.f.places = {}
+		p.f.men("us", 0)
+		p.f.men("more", 0)
+		same(p.run(15).shown("end").map(func(m): return m.ending), ["lost"], "\"%s\" can't fail any more" % n)
+
+
+## The step `may_lead` opens men to the players just as `owner` hands them over, so the players wait for it.
+func test_men_who_are_opened_later() -> void:
+	for step in [{"may_lead": "more", "on": true}, {"owner": "more", "to": "player"}]:
+		var p := play({"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two", "owner": "story"}}, "events": {"e": {"when": {"after": "0:40"}, "do": [step]}}}).run(3)
+		p.f.men("us", 0)
+		check(not p.run(60).e.ended(), "they can lead them later: %s" % [step])
+	var shut := play({"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two", "owner": "story"}}, "events": {"e": {"when": {"after": "0:40"}, "do": [{"may_lead": "more", "on": false}]}}}).run(3)
+	shut.f.men("us", 0)
+	check(shut.run(15).e.ended(), "not if the step shuts them")
+
+
+## `players: true` without a seat, or a step that hands men over: they keep the players in the battle like any others.
+func test_men_without_a_role_keep_players_in_the_battle() -> void:
+	var more := {"side": "west", "units": ["mg"], "at": "farm"}
+	var everybodys := {"groups": {"more": more.merged({"owner": "player", "players": true})}}
+	var may_be_taken := {"groups": {"more": more.merged({"owner": "story", "players": true})}}
+	var handed := {"groups": {"more": more.merged({"owner": "story"})}, "events": {"e": {"when": {"after": "0:02"}, "do": [{"owner": "more", "to": "player", "seat": "two"}]}}}
+	var later := {"groups": {"more": more.merged({"owner": "story"})}, "events": {"e": {"when": {"after": "0:40"}, "do": [{"owner": "more", "to": "player", "seat": "two"}]}}}
+	for x in [["everybody's", everybodys], ["everybody may take them", may_be_taken], ["handed over", handed], ["handed over later", later]]:
+		var p := play(x[1]).run(5)
+		p.f.men("us", 0)
+		check(not p.run(60).e.ended(), "%s: they still lead somebody" % x[0])
+		p.f.men("more", 0)
+		same(p.run(15).shown("end").map(func(m): return m.ending), ["lost"], "%s: and then nobody" % x[0])
+	# As before: men of the story, on the field or still to come, keep nobody in the battle.
+	var allies := play({"groups": {"more": more.merged({"owner": "story"}), "late": more.merged({"owner": "story", "waits": true})}, "events": {"e": {"when": {"after": "5:00"}, "do": [{"send": "late"}]}}}).run(5)
+	allies.f.men("us", 0)
+	same(allies.run(15).shown("end").map(func(m): return m.ending), ["lost"], "only the story's men are left")
+
+
+## A chance may be a sum. Whether it can still come true is asked without working it out.
+func test_a_chance_that_is_a_sum_can_still_come() -> void:
+	var p := play({"groups": {"late": {"side": "west", "units": ["rifles"], "at": "farm", "waits": true, "seat": "one"}}, "values": {"luck": {"type": "number", "start": 5}},
+		"events": {"help": {"when": {"all": [{"after": "0:40"}, {"chance": "=luck * 20"}]}, "do": [{"send": "late"}]}}})
+	p.f.men("us", 0)
+	p.f.men("more", 0)
+	check(not p.run(39).e.ended(), "somebody may still come")
+	p.run(5)
+	same(p.orders("send").size(), 1, "and they do")
+
+
+func test_an_answered_order_isnt_given_again() -> void:
+	var change := {"events": {"e": {"when": {"after": "0:02"}, "do": [{"send": "late"}]}}}
+	var p := play(change)
+	while p.orders("send").is_empty() and p.e._m.t < 5.0:
+		p.run(0.05)
+	# They are on the field, and the engine hears of it with its next tick. That is where "On to the next thing" stops.
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(p.e.save()))
+	check(kept.heard.any(func(m): return m.m == "done" and int(m.id) == int(p.orders("send")[0].id)), "the answer is on its way")
+	var q := play(change)
+	q.e.load_state(kept)
+	q.run(1)
+	same(q.orders("send"), [], "they came before it was saved, so they aren't sent once more")
+	same(q.e._m.groups.late["is"], "here", "and the story knows that they are there")
+	# One without an answer is still under way.
+	p = play(change)
+	p.answer_orders = false
+	p.run(3)
+	q = play(change)
+	q.e.load_state(JSON.parse_string(JSON.stringify(p.e.save())))
+	q.run(1)
+	same(q.orders("send").size(), 1, "an order under way is given again")
+
+
+func test_who_leaves_before_a_save_goes_on() -> void:
+	var both := {"one": "player", "two": "player"}
+	var p := play({}, {"seats": both}).run(20)
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(p.e.save()))
+	# As battle.gd does it: setup, what was heard while the battle was made ready, then load_state.
+	var q := play({}, {"seats": both, "host": "one"})
+	q.e.hear({"m": "seat", "seat": "two", "state": "empty"})
+	q.e.load_state(kept, true)
+	q.run(1)
+	same(q.e._m.seats.two, "empty", "the engine knows that they are gone")
+	var last: Array = q.orders("owner").filter(func(m): return m.group == "more").map(func(m): return [m.who, m.get("seat", "")])
+	same(last.slice(-1), [["player", "one"]], "and whoever stands in leads their men")
+	# The other way round: somebody left just before it was saved, and is here again now.
+	p.e.hear({"m": "seat", "seat": "two", "state": "empty"})
+	kept = JSON.parse_string(JSON.stringify(p.e.save()))
+	q = play({}, {"seats": both, "host": "one"})
+	q.e.load_state(kept, true)
+	q.run(1)
+	same(q.e._m.seats.two, "player", "who left the match before doesn't count for this one")
+
+
+func test_sums_in_goals_and_first_orders() -> void:
+	var o := opened(WAVES)
+	o[0].scenarios.waves.goals["stay"] = {"do": "survive", "for": "=30 + 10 * wave", "text": "x", "optional": true}
+	o[0].scenarios.waves.groups.first["order"] = {"do": "search", "place": "farm", "for": "=5 * 2"}
+	o[0].found.clear()
+	o[1].check()
+	same(o[1].errors(), 0, "the checker takes both: " + o[1].as_text())
+	# `play` only knows the sums that stand in events, so they stand there once more.
+	var p := play({"ends_by": "goals", "goals": {"g": {"do": "survive", "for": "=30 + 10 * n", "text": "g"}},
+		"groups": {"late": {"side": "east", "units": ["rifles"], "at": "hill", "waits": true, "order": {"do": "search", "place": "farm", "for": "=5 * 2"}}},
+		"events": {"e": ev({"after": "0:01"}, [{"send": "late"}]), "sums": ev({"after": "9:00"}, [{"wait": "=30 + 10 * n"}, {"wait": "=5 * 2"}])}})
+	p.run(20)
+	same(p.shown("goal")[-1].need, 30, "the goal says how long it takes")
+	same(p.orders("order")[0].seconds, 10.0, "and the first order how long they look around")
+	p.e._set_value("n", 3)
+	same(p.run(20).e.report().result, "won", "it keeps the time it began with")
+
+
+func test_a_time_goes_into_a_number() -> void:
+	var p := steps([{"use": "clock", "long": "1:30"}], {"values": {"left": {"type": "number", "start": 5}},
+		"own_steps": {"clock": {"blanks": {"long": "time"}, "do": [{"set": "left", "to": "$long"}, {"card": "x", "for": "$long"}, {"if": {"value": "left", "at_least": "$long"}, "then": [{"add": "left", "by": "=long"}]}]}}})
+	p.run(2)
+	same(p.e.report()["values"].left, 180, "a time is a number of seconds")
+	same(p.shown("card")[0].seconds, 90.0, "and stays a time where one is wanted")
+
+
+func test_it_is_who_gave_up_this_time() -> void:
+	var east := {"side": "east", "units": ["rifles"], "at": "hill"}
+	var p := play({"groups": {"others": east}, "events": {
+		"go": ev({"after": "0:01"}, [{"order": "them", "do": "move", "place": "farm"}, {"order": "others", "do": "move", "place": "farm"}]),
+		"again": ev({"any": [{"gave_up": "them"}, {"gave_up": "others"}]}, [{"order": "$it", "do": "move", "place": "hill"}], {"repeat": {"rest": "0:02"}})}})
+	p.answer_orders = false
+	p.run(2)
+	var given := p.orders("order")
+	p.f.men("them", 0)
+	p.e.hear({"m": "failed", "id": given[0].id, "why": "group_gone"})
+	p.run(6)
+	same(p.ran("again"), 1, "nobody is left of them, so it is tried once")
+	p.e.hear({"m": "failed", "id": given[1].id, "why": "stuck"})
+	p.run(6)
+	same(p.orders("order").slice(2).map(func(m): return m.group), ["others"], "the others get their order, once")
+
+
+# "West is around our tank" asks for others of West. A side is counted in men, crews included, and a group with only
+# vehicles in vehicles, so its own crew may not be left over.
+func test_a_tank_doesnt_come_near_itself() -> void:
+	for watching in [false, true]:
+		var p := play({"places": {"near": {"around": "us", "radius": 30}}, "groups": {"us": {"side": "west", "units": ["tank"], "at": "farm", "seat": "one", "counted_in": "vehicles"}},
+			"events": {"side": {"when": {"enters": "near", "who": "west"}, "do": [{"owner": "$it", "to": "ai"}]}},
+			"goals": {"meet": {"do": "reach", "place": "near", "text": "x"}}}, {}, watching)
+		p.f.groups["us"] = {"men": 3, "vehicles": 1, "men_at_start": 3, "vehicles_at_start": 1}
+		p.f.places["us near"] = 1
+		p.f.places["west near"] = 3
+		if watching: p.f.tell()
+		p.run(2)
+		same([p.ran("side"), p.e.report().goals.meet], [0, "open"], "only its own crew is there")
+		p.f.places["more near"] = 1
+		p.f.places["west near"] = 4
+		if watching: p.f.tell()
+		p.run(2)
+		same([p.ran("side"), p.e.report().goals.meet, p.orders("owner").map(func(m): return m.group).slice(-1)], [1, "done", ["more"]], "one man of another group comes")
+
+
+# A blank of an own step may be a side or a person. What is asked about them has to be told to the game layer as well.
+func test_a_side_or_a_person_in_a_blank_can_be_asked_about() -> void:
+	var asks := {"asks": {"blanks": {"one": "person", "whole": "side"}, "do": [
+		{"if": {"captured": "$one"}, "then": [{"card": "captured"}]}, {"if": {"shot_at": "$one"}, "then": [{"card": "shot"}]},
+		{"if": {"notices": "$whole", "what": "$one"}, "then": [{"card": "sees"}]}, {"if": {"is": "=notices(whole) > 1"}, "then": [{"card": "sum"}]}]},
+		"through": {"blanks": {"who": "person", "side": "side"}, "do": [{"use": "asks", "one": "$who", "whole": "$side"}]}}
+	for way in [{"use": "asks", "one": "ben", "whole": "east"}, {"use": "through", "who": "ben", "side": "east"}]:
+		var p := play({"groups": {"us": {"side": "west", "units": ["rifles"], "at": "farm", "seat": "one", "people": ["ben"]}}, "own_steps": asks, "events": {"e": ev({"after": "0:01"}, [way])}}, {}, true)
+		p.f.known = {"captured ben": true, "shot_at ben": true, "notices east ben seen any": {"count": 1, "by": "them", "seen": "us", "at": [1, 1]},
+			"notices east - seen any": {"count": 2, "by": "them", "seen": "us", "at": [1, 1]}}
+		same(marks(p.run(2)), ["captured", "shot", "sees", "sum"], str(way))
+
+
+# When no group set the event off, "it" is empty: not equal to a name, and not yes.
+func test_nobody_isnt_a_group_with_a_name() -> void:
+	var do := [{"if": {"is": "=it == \"us\""}, "then": [{"card": "us"}], "else": [{"card": "not us"}]}, {"if": {"is": "=seen ~= \"them\""}, "then": [{"card": "not them"}], "else": [{"card": "them"}]},
+		{"let": "who", "to": "$it"}, {"if": {"is": "=who"}, "then": [{"card": "somebody"}], "else": [{"card": "nobody"}]}, {"order": "$who", "do": "stop"}]
+	var late := {"any": [{"notices": "us", "what": "them"}, {"after": "0:01"}]}
+	var p := play({"events": {"e": ev(late, do)}}, {}, true)
+	same([marks(p.run(2)), p.orders("order").size()], [["not us", "not them", "nobody"], 0], "the time set it off")
+	p = play({"events": {"e": ev(late, do)}}, {}, true)
+	p.f.known["notices us them seen any"] = {"count": 1, "by": "us", "seen": "them", "at": [1, 1]}
+	same([marks(p.run(2)), p.orders("order").size()], [["us", "them", "somebody"], 1], "a group set it off")

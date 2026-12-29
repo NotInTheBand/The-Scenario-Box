@@ -690,6 +690,7 @@ func begin_scenario(play: Dictionary) -> void:
 	_talk.look = look
 	_talk.portrait_script = _scripts.portrait
 	_talk.at_left = play.get("builds", false)
+	_talk.theirs = _side() == "" and _table(_table(play.get("data")).get("seats")).has(str(play.get("seat", "")))
 	if play.get("alone", true) and _table(play.get("data")).get("briefing") is Array:
 		_talk.read_before = _briefing_of_play(false).goals.map(func(goal: Dictionary) -> String: return goal.text)
 	_talk.news.connect(func(kind: String) -> void: _sound_for(kind, kind == "ask"))
@@ -886,6 +887,16 @@ func _note_answer(message: Dictionary) -> void:
 ## The player is choosing an answer with the keys.
 func answers_with_keys() -> bool:
 	return _talk != null and _talk.has_keys()
+
+
+## The numbers and calls of this player, for Gods Eye View, which lies over ours (talk.gd).
+func for_above() -> Dictionary:
+	return _talk.for_above() if _talk != null else {}
+
+
+func call_for(name: String) -> void:
+	if _talk != null:
+		_talk.call_for(name)
 
 
 ## One line for the player over the battle, for a few seconds.
@@ -1822,6 +1833,12 @@ func _notes_below() -> void:
 	if _talk != null:
 		var bar: float = _testing.bottom() if _testing != null else 0.0
 		_talk.below = maxf(_eye.high if _eye != null else 0.0, maxf(_taken, bar) - _talk.NOTICE_TOP)
+
+
+## The same at the lower edge of the middle: what people say and ask makes way.
+func bottom_is_taken(up_to: float) -> void:
+	if _talk != null:
+		_talk.taken_below = up_to
 
 
 ## While somebody looks from above (Gods Eye View), the goals would lie over the battle.

@@ -23,6 +23,7 @@ var _undo: Button
 var _redo: Button
 var _mean: Container
 var _hide: Button
+var _list: Button                      # who has Gods Eye View, for whoever decides about it
 var _tidy: Button                      # only while the battle gets heavy
 var _window: Button
 var _out: Button
@@ -75,6 +76,9 @@ func _ready() -> void:
 	_hide = _button(look.say("eye.hide"), "eye.hide.tip", func() -> void: hide_panels.emit(), "hide")
 	var keys: Button = _button(look.say("eye.keys"), "eye.keys.tip", func() -> void: help.emit(), "keys")
 	_window = _button("", "eye.window.tip", func() -> void: said.emit({"m": "window", "on": not flat and not kit.picture.get("window", false)}), "window")
+	_list = _button(look.say("eye.list"), "eye.list.tip", func() -> void: said.emit({"m": "eye_list"}), "list")
+	_list.hide()
+	row.add_child(_list)
 	for b in [_undo, _redo, _hide, _window, keys]:
 		row.add_child(b)
 	var out: Button = look.button(look.say("eye.back"), true)
@@ -200,9 +204,13 @@ func fill(picture: Dictionary) -> void:
 	var look: RefCounted = kit.look
 	_clock.text = look.clock(floorf(float(picture.get("time", 0.0))))
 	var inside: bool = picture.get("inside", true)
+	var listed: bool = picture.get("rights", {}).get("leader", false) and not picture.get("alone", false) and not flat
+	if listed != _list.visible:
+		_list.visible = listed
+		_fit_top.call_deferred()
 	_window.visible = _window.visible and (flat or picture.has("window"))
 	_window.text = look.say("eye.window.close" if flat or picture.get("window", false) else "eye.window")
-	var way := "eye.back" if inside else "eye.inside"
+	var way := "eye.inside" if not inside else "eye.back" if kit.has_team() else "eye.watch"
 	if _out.text != look.say(way).to_upper():
 		_out.text = look.say(way).to_upper()
 		_fit_top.call_deferred()
@@ -213,11 +221,11 @@ func fill(picture: Dictionary) -> void:
 		var what := str(picture.get(one[1], ""))
 		one[0].disabled = what == ""
 		one[0].tooltip_text = look.say("eye.%s.tip" % one[1]) if what == "" else "%s: %s" % [look.say("eye.%s.tip" % one[1]), look.plain(what, 100)]
-	var now := [picture.get("sides", {}), picture.get("limits", {}), picture.get("meanwhile", "go_on"), kit.own_side(), picture.get("rights", {}), _heavy(picture)]
+	var now := [picture.get("sides", {}), picture.get("limits", {}), picture.get("meanwhile", "go_on"), kit.own_side(), picture.get("rights", {}), _heavy(picture), kit.has_team(), kit.is_free()]
 	if now != _built:
 		_built = now.duplicate(true)
 		_build(picture)
-	_orders.visible = not hand.chosen.is_empty() and kit.why_not("control") == ""
+	_orders.visible = not hand.chosen.is_empty() and kit.why_not("control") == "" and kit.may("order")
 	for i in ORDERS.size():
 		kit.light_chip(_order_buttons[i], hand.held.get("a") == "order" and hand.held.get("do") == ORDERS[i])
 	show_pointed()
@@ -255,15 +263,18 @@ func _build(picture: Dictionary) -> void:
 		one.tooltip_text = look.say("eye.others.heavy.tip")
 		one.set_meta("room", true)
 		_strengths.add_child(one)
-	# In the second window it says nothing new, and room is scarce there.
-	if kit.why_not("control") == "" and not flat:
+	var words: Label = null
+	# In the second window it says nothing new, and room is scarce there. Without a team there is nothing to say.
+	if kit.why_not("control") == "" and kit.may("side_ai") and not flat and kit.has_team():
 		var one: HBoxContainer = look.row(6)
 		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		one.add_child(look.label(look.say("eye.meanwhile"), 13, look.FAINT))
+		words = look.label(look.say("eye.meanwhile"), 13, look.FAINT)
+		words.set_meta("side", true)       # made anew with every picture, like the others with a mark
+		one.add_child(words)
 		var whole: Dictionary = picture.get("sides", {}).get(kit.own_side(), {})
 		one.add_child(_meanwhile(str(picture.get("meanwhile", "go_on")), whole.get("ai", false) == true))
 		_strengths.add_child(one)
-	_tidy.visible = not flat and _heavy_here(picture) and kit.why_not("units") == "" and kit.units != null and kit.units.has_method("idle")
+	_tidy.visible = not flat and _heavy_here(picture) and kit.why_not("units") == "" and kit.may("remove") and kit.units != null and kit.units.has_method("idle")
 	_can_go = _can_go.filter(func(c) -> bool: return is_instance_valid(c) and not c.is_queued_for_deletion() and not c.has_meta("room") and not c.has_meta("side"))
 	for one in _strengths.get_children():
 		if one.has_meta("room"):
@@ -274,6 +285,8 @@ func _build(picture: Dictionary) -> void:
 				_can_go.push_front(one)
 		elif one.has_meta("side"):         # last of all, before a way out would fall off the window
 			_can_go.push_back(one)
+	if words != null:                      # "Undo" is worth more than these words, and the button beside them has a tip
+		_can_go.insert(_can_go.find(_undo), words)
 	_fit_top()
 
 
@@ -310,7 +323,7 @@ func show_pointed() -> void:
 		return
 	var seen: bool = hand.pointed.get("seen", false) and hand.held.get("a") in ["place", "copy"]
 	var text := hint()
-	if hand.note_here != "" and hand.held.get("a") == "place":
+	if hand.note_here != "" and (hand.held.get("a") == "place" or not kit.is_free()):
 		text = kit.look.plain(hand.note_here, 160) + "   " + text
 	if seen:
 		text = kit.look.say("eye.hint.seen") + "  " + text
@@ -350,9 +363,15 @@ func hint() -> String:
 		var g: Dictionary = kit.picture.groups[who[0]]
 		about = " · ".join(PackedStringArray([kit.group_name(who[0]), kit.side_name(str(g.get("side", ""))), kit.strength(g), kit.doing(g)]))
 	if hand.chosen.is_empty():
-		return about if about != "" else look.say("eye.hint.none")
-	if kit.why_not("control") != "":
-		return about if about != "" else look.say("eye.hint.chosen_only")
+		var next: String = kit.next_step.call(false) if kit.next_step.is_valid() else ""
+		return about if about != "" else next if next != "" else look.say("eye.hint.none")
+	if kit.why_not("control") != "" or not kit.may("order"):
+		return about if about != "" else look.say("eye.hint.chosen_only" if kit.may("put") and kit.may("remove") else "eye.hint.none")
 	var order: Dictionary = hand.order_at(on)
+	if about == "" and kit.next_step.is_valid() and kit.next_step.call(true) != "":
+		return kit.next_step.call(true)
 	var would: String = look.say("eye.hint.right", {"what": kit.order_name(order)}) if not order.is_empty() else look.say("eye.hint.chosen")
+	if not order.is_empty() and not kit.is_free():
+		var price: Dictionary = kit.allowance.check({"a": "order", "who": hand.chosen, "do": "move"})
+		would = "  ".join(PackedStringArray([would, price.why if price.why != "" else kit.allowance.costs(price)])).strip_edges()
 	return about + "   |   " + would if about != "" else would

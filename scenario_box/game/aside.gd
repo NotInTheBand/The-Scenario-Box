@@ -15,6 +15,9 @@ const PICTURE := ["film", "bokeh", "turn_blur", "men_mask", "net_outline", "snow
 const LOADER := "DefiladeSE_ModMenu"
 ## What hears a key without hanging below the game's own node. F8 moves the game's camera, which would no longer be put back as it was.
 const BESIDE := ["res://scripts/fx/tiltshift/tiltshift.gd"]
+## What a match shows beside the game's own node, by the names on `net_game`. Who is in which team drops down by itself, too, so all
+## of it rests. Of the chat only the button does: it lies on the map, while lines still come up and Enter still opens it.
+const OF_MATCH := {"_roster": "", "_chat": "_chip"}
 const LISTENS := [["is_processing_input", "set_process_input"], ["is_processing_unhandled_input", "set_process_unhandled_input"],
 	["is_processing_unhandled_key_input", "set_process_unhandled_key_input"], ["is_processing_shortcut_input", "set_process_shortcut_input"]]
 
@@ -112,6 +115,7 @@ func keep(seconds: float) -> void:
 			# A whole page that comes up now has something to say, so it keeps its buttons.
 			if is_instance_valid(n) and n.is_inside_tree() and not (n is CanvasLayer and n.layer >= WINDOWS):
 				_rest(n)
+	_rest_match(field.game())
 	_fog_wait -= seconds
 	if _fog != null and _fog_wait <= 0.0:
 		_fog_wait = 0.25
@@ -196,6 +200,7 @@ func _clear_screen(g: Node) -> void:
 		var menu: Node = n if n.name == LOADER else n.get_node_or_null(LOADER)
 		if menu is CanvasLayer:
 			_rest_buttons(menu)
+	_rest_match(g)
 	_tree = g.get_tree()
 	_tree.node_added.connect(_came)
 
@@ -253,6 +258,24 @@ func _rest(n: Node) -> void:
 			_hold(n, n.set_offset, n.offset, AWAY)
 	else:
 		_rest_item(n)
+
+
+# The game makes these when it first needs them, perhaps only while we are up here, so this is asked in every frame.
+func _rest_match(g) -> void:
+	var its = g.get("net_game") if is_instance_valid(g) else null
+	if not is_instance_valid(its):
+		return
+	for x: String in OF_MATCH:
+		var n = its.get(x)
+		if OF_MATCH[x] != "" and is_instance_valid(n):
+			n = n.get(OF_MATCH[x])
+		if not is_instance_valid(n):
+			continue
+		if n is CanvasLayer:
+			if n.offset != AWAY:
+				_hold(n, n.set_offset, n.offset, AWAY)
+		elif n is CanvasItem:
+			_rest_item(n)
 
 
 # A page can still open over us, but its small buttons for that are gone. While one is open already, its buttons are needed.

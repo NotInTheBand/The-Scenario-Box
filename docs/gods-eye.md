@@ -31,6 +31,8 @@ The host presses a key and goes from leading their team to changing the running 
 | `game/spare.gd` | Keeps the view from above quick |
 | `screens/gods_eye/panel.gd` | The screen |
 | `screens/gods_eye/triggers.gd` | Its Triggers tab |
+| `screens/gods_eye/mission.gd` | Its Mission tab: what the maker of the mission has for this player |
+| `screens/gods_eye/allowance.gd` | What a mission lets this player spend, in words: prices, what is left, why not now. See "Limits on the screen" |
 | `online/gods_eye.gd` | What the others in a match have to hear of it |
 
 A part that is missing, or misses something in the game (`missing()`), switches off only its own actions. `off` in the picture says why.
@@ -66,9 +68,23 @@ A part that is missing, or misses something in the game (`missing()`), switches 
 - "Tidy up" comes beside the number of men once it is yellow. It asks `units.idle()` when it is pressed, never by itself, and removes nobody without a yes.
 - Whoever was just placed or copied is chosen, unless more of it is still in the hand. A panel is never built anew while the mouse is pressed on it, or the button would be gone under the click.
 - While the host is in the view from above, the players' own list of goals is hidden (`covers_goals`). The host has it in the tab "Story".
+- What the mission's maker has for this player, its numbers and what can be called for, stands in the tab "Mission" (`mission.gd`), which is only there while there is any. It is open at first if there is something to call for. `for_above` in `talk.gd` says what stands there, and a press goes to the button beside the goals (`call_for`), so there is one way only. F6 leads to it. In a window with room the numbers stay below the tabs whatever is open.
 - What can be changed about the chosen ones (skill, name, ammunition, protection) is folded away under "More ...".
 - In a low window, or with large text, messages stand under the top bar instead of above the orders.
 - Favourites (`eye_favourites`) and the first steps (`eye_first_steps`) are kept in the player's settings, nothing else.
+
+### Limits on the screen
+
+A scenario can limit what somebody in the mode may do and spend (`gods_eye/limits.gd` has the rules). Without limits nothing on the screen is different.
+
+- The screens read `allowance` in the picture: `limits` with names in the player's words, `resources` (what is left) and `can` (for each entry the times left, -1 for any number, and `ready_at` in battle time). `allowance` in `pieces.gd` makes it, for the window at the battle and for any other.
+- `allowance.gd` in the screens is the only one that turns this into words. It asks `bill` and `lacks` of `limits.gd`, so a price on the screen is the price that the battle takes. **The battle decides,** and the screen only saves the player the way there.
+- What the mission doesn't have isn't shown: a unit, an effect, a tab, or a formation of more tanks than it ever gives. What it has but can't be paid now stays there, pale, and says why and when it can.
+- Below the tabs stands what is left. While something is in the hand, the ground shows where it may go.
+- With nothing left, the screen says so and what still works. Looking around always does.
+- Colour is never the only sign: a price that is too high also says what is missing.
+
+After a change run `gods_eye.tscn` in `dev/screens` with `--try`, and `dev/tests/gods_eye_far.gd`. Tried outside the game only (December 2026).
 
 ### The small map
 
@@ -189,7 +205,7 @@ In a normal skirmish every squad and vehicle has a group of its own. On a side w
 | `keys` (`on`), `hands` (`on`) | Off while somebody writes, and while they are in another window of ours |
 | `drop`, `glance` | Lets go of what is being dragged; from above and back |
 
-- `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Every part of the game's screen rests, wherever it hangs, and so does what comes up later. The game's own switch for its screen is off meanwhile, and put off again if the game turns it on. A layer is moved far out of the picture and keeps its `visible`, because the game goes on showing and hiding its parts by itself. What takes the player's orders is searched first and by itself: a big battle has more nodes than a search looks at, and orders that go on listening would hear the host's clicks. Whole pages (layer 40 and up) can still open, and only their small buttons are gone, like that of the mod loader. Whatever else has to rest goes there. It also lets the roofs come off over everybody's men and not only the player's own, so that the host sees who is in a house. The walk view of the editor uses it, too.
+- `game/aside.gd` switches off the game's own keys, screen, camera and fog of war, for this player's picture only, and puts them back in the same moment. Every part of the game's screen rests, wherever it hangs, and so does what comes up later. The game's own switch for its screen is off meanwhile, and put off again if the game turns it on. A layer is moved far out of the picture and keeps its `visible`, because the game goes on showing and hiding its parts by itself. What takes the player's orders is searched first and by itself: a big battle has more nodes than a search looks at, and orders that go on listening would hear the host's clicks. Whole pages (layer 40 and up) can still open, and only their small buttons are gone, like that of the mod loader. In a match, who is in which team hangs beside the game and drops down by itself, so all of it rests (`OF_MATCH`). Of the chat only the button does: lines still come up, and Enter still opens it. Whatever else has to rest goes there. It also lets the roofs come off over everybody's men and not only the player's own, so that the host sees who is in a house. The walk view of the editor uses it, too.
 - Without a mouse: while somebody flies with the keys and the mouse points at nothing (it lies on a panel, say), the middle of the picture points, with a white cross there. Enter does what a click would do with what is in hand. Whoever takes something in hand from a panel can fly at once, because the panel gives the keys back.
 - `open` and `close` may come many times in one battle. On the way in the picture glides from the player's own to ours, and back on the way out (`arrive` and `leave` in `eye.gd`). Keys, screen and fog are the game's again at once, only the picture takes a third of a second more. A click cuts that short, and somebody who wants no motion never sees it. `close(true)` skips it, for every way out on which the battle or the mod goes. Coming back up, the view is where the host left it, unless they have gone elsewhere with their team since: then it begins there.
 - A sign shows a group's kind, side and number of men, how much of it is left (a bar, from the first loss on) and a burst for four seconds after it lost somebody. The way of a group is drawn when it's chosen or under the pointer.
@@ -274,10 +290,12 @@ Nothing that a guest sends leads to `act`. They can say `here`, answer a questio
 - **Where units are isn't sent.** Every window of a match has all men and vehicles in its own game. An entry of a group has `ids`, their numbers in the match, and `find` in `far.gd` marks them with their group. Somebody who isn't there yet is found a moment later.
 - **A single man is `"#55"` in this window and `"@55"` on the way,** with the number of the match, because the window at the battle has numbers of its own behind `#`.
 - **Nothing is shown as done before it is.** The answer `ok` waits until the board shows what it says, at most 3 seconds. A refusal is said at once. `waits` tells screen and view at once what is on its way (`of`), and after 0.4 s how much of it is still waiting (`count`), whether the line is slow or gone, and whether this window's own game still lacks somebody.
-- **A broken line** leaves the mode open with what was known last. The way says of each request whether it was done, wasn't, or that nobody knows, and `far.gd` never sends one again by itself. The one exception is `busy`: then the battle did nothing, and it asks once more after a second.
+- **A broken line** leaves the mode open with what was known last. The way says of each request whether it was done, wasn't, or that nobody knows, and `far.gd` never sends one again by itself. The way itself asks once more after `busy`, so whoever reads it here has waited already.
 - **Undo** names the step that stands on the button. If somebody has changed the same thing since, the battle says so, and a second press within 10 seconds takes it back all the same.
 - Whatever comes in was made by another computer. `one` in `pieces.gd` lets through only fields it knows, in their shape. A new field of the picture needs its line in `FIELDS`, or it doesn't cross.
-- So far only units and orders. Triggers need the mission itself, which this window has only as it was at the start (`HERE_NOW`).
+- For a role without soldiers, `open_by_itself()` is called once the briefing is over. It asks again for 20 s while somebody still loads, begins above the first group that players lead, and a key press goes first. Leaving it says `watch` in `closed`, and the panel tells how to come back up.
+- **Triggers** need the mission, and this window has only its own copy from the start. `OurStory` in `far.gd` answers what the tab asks of `live_story.gd`: from that copy, and from what `of_story` in `pieces.gd` adds to the board (`people`, `waiting`, and in each trigger from above the trigger itself and what was made for it, `with`). Why a trigger still waits comes as a request, once a second while its row is open.
+- Somebody calls: the calls stand on the board, and `eye.call_go` asks the battle where that is. Muting stays with the host.
 
 ## A normal skirmish with others
 

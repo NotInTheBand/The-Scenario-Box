@@ -198,7 +198,7 @@ func show_picture(now: Dictionary) -> void:
 	_shown = _filtered(now)
 	desk.show_picture(_shown)
 	var knows: bool = now.get("groups", {}).values().any(func(g: Dictionary) -> bool: return g.has("seen"))
-	_see.visible = knows
+	_see.visible = knows and desk.kit.has_team()
 	_see.text = _look.say("eye.window.everyone" if _sees_all() else "eye.window.seen")
 	_ground.kit.picture = _shown
 	_ground.take_units(_shown, panel.hand.chosen)
@@ -210,7 +210,8 @@ func show_picture(now: Dictionary) -> void:
 
 
 func _sees_all() -> bool:
-	return _everyone if _everyone != null else _shown_inside()
+	# Whoever leads no team has nobody whose sight could be shown.
+	return not desk.kit.has_team() or (_everyone if _everyone != null else _shown_inside())
 
 
 # Whoever leads their team in 3D plays against somebody. So the map keeps to what that team sees, until its player wants more.

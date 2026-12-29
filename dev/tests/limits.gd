@@ -119,6 +119,14 @@ func test_what_is_missing() -> void:
 	same(ask.call({"a": "kill", "who": []}), {"why": "not_here"}, "what isn't allowed isn't looked at any further")
 
 
+func test_what_comes_back() -> void:
+	var a := {"gods_eye": {"resources": {"men": {"each_minute": 5}, "shells": {}}}}
+	var b := {"gods_eye": {"resources": {"men": {"each_minute": 2.5}, "smoke": {"each_minute": 1}}}}
+	same(limits.each_minute({"gods_eye": "no", "seats": {"a": a, "b": b, "c": {"gods_eye": ["units"]}, "d": {}}}), {"men": 5.0, "smoke": 1.0}, "once for two roles, the larger one")
+	same(limits.each_minute(b.merged({"seats": {"a": a}})), {"men": 5.0, "smoke": 1.0}, "also between scenario and role")
+	same(limits.each_minute({}), {}, "without any")
+
+
 func test_where_and_to_whom() -> void:
 	same([limits.may_be_here(L, "squads", ["gate", "farm"]), limits.may_be_here(L, "squads", ["gate"]), limits.may_be_here(L, "smoke", [])], [true, false, true], "where")
 	same([limits.led_by(L, "squads", ["farm"]), limits.led_by(L, "squads", ["farm", "wall"]), limits.led_by(L, "tanks", [])], ["ai", "first", "me"], "to whom")

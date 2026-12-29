@@ -176,7 +176,8 @@ For missions in which leading from above is the game itself: only so many men, o
 ```
 
 - **Only what stands under `can` is there.** The rest isn't shown, and is refused. Looking around is always possible. All fields are in [words.md](words.md#limits).
-- **A resource is a number of the scenario** with `least` 0. So `add` gives and takes, `{ "is": "=infantry < 10" }` asks, `{infantry}` stands in texts, and a save keeps it. `each_minute` goes by battle time and stands still in a pause.
+- **A resource is a number of the scenario** with `least` 0. So `add` gives and takes, `{ "is": "=infantry < 10" }` asks, `{infantry}` stands in texts, and a save keeps it. `each_minute` goes by battle time and stands still in a pause. If two roles name the same resource, it is one number for both and comes back once; the larger `each_minute` counts.
+- **Orders** (`"do": "order"`) go only to those who were brought in for this role, to whoever it has given an order before, and to the player's own men.
 - **Limits in a role are that role's own,** also what it has used up. Limits in the scenario are one pool for everybody who has Gods Eye View without a role for it.
 - **A role with limits doesn't take the free Gods Eye View from the host.** Write `"gods_eye": "no"` in the scenario if nobody else should have it.
 - **Taking back** gives back what was paid.

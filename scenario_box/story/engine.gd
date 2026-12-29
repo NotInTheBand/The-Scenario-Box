@@ -980,7 +980,9 @@ func _look(n: String) -> void:
 	if _events > EVENTS_IN_MOMENT:
 		_stop(n, "Too many events ran in one moment.")
 		return
+	_once_more = state.runs > 0                  # the same question as above, or a group that is no more counts again
 	var cause := _cause(_when_of(n), state)      # with the dice as they were thrown
+	_once_more = false
 	state.runs += 1
 	state.last = _m.t
 	_wake("event " + n)

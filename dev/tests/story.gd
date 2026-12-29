@@ -4426,3 +4426,20 @@ func test_a_time_goes_into_a_number() -> void:
 	p.run(2)
 	same(p.e.report()["values"].left, 180, "a time is a number of seconds")
 	same(p.shown("card")[0].seconds, 90.0, "and stays a time where one is wanted")
+
+
+func test_it_is_who_gave_up_this_time() -> void:
+	var east := {"side": "east", "units": ["rifles"], "at": "hill"}
+	var p := play({"groups": {"others": east}, "events": {
+		"go": ev({"after": "0:01"}, [{"order": "them", "do": "move", "place": "farm"}, {"order": "others", "do": "move", "place": "farm"}]),
+		"again": ev({"any": [{"gave_up": "them"}, {"gave_up": "others"}]}, [{"order": "$it", "do": "move", "place": "hill"}], {"repeat": {"rest": "0:02"}})}})
+	p.answer_orders = false
+	p.run(2)
+	var given := p.orders("order")
+	p.f.men("them", 0)
+	p.e.hear({"m": "failed", "id": given[0].id, "why": "group_gone"})
+	p.run(6)
+	same(p.ran("again"), 1, "nobody is left of them, so it is tried once")
+	p.e.hear({"m": "failed", "id": given[1].id, "why": "stuck"})
+	p.run(6)
+	same(p.orders("order").slice(2).map(func(m): return m.group), ["others"], "the others get their order, once")

@@ -1038,10 +1038,16 @@ func _pulled_larger() -> void:
 	edits.undo()
 	await t.push("With craters")
 	var holes: int = edits.ids("craters").size()
-	desk.change_houses_in(area)
+	var struck := 0              # dice decide which houses and how many craters, so one time alone says little
+	var made := 0
+	for lap in 5:
+		if lap > 0:
+			edits.undo()
+			desk._look_of = randi_range(1, 999999)
+		desk.change_houses_in(area)
+		struck += edits.ids("changes").size() - before
+		made += edits.ids("craters").size() - holes
 	await look(h.x, h.y, 5.0)
-	var struck: int = edits.ids("changes").size() - before
-	var made: int = edits.ids("craters").size() - holes
 	ok("with craters around them: %d beside %d houses" % [made, struck], made >= struck and made <= struck * 3)
 	ok("none in a house: %s" % [edits.ids("craters").map(func(id: String) -> String: return desk.trouble_with("craters", edits.entry(id))).filter(func(x: String) -> bool: return x != "")],
 		edits.ids("craters").all(func(id: String) -> bool: return desk.trouble_with("craters", edits.entry(id)) == ""))
@@ -1533,7 +1539,11 @@ func _hills() -> void:
 	await t._wait(0.3)
 	w.hills.finish()
 	await t.shot("14-rolled")
-	ok("and none is a problem", not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("country.hills")))
+	w.check()                    # on a slow computer it may not have come to it yet
+	var against: Array = w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")).begins_with("country.hills"))
+	for f: Dictionary in against:
+		print("        ", f.raw, " ", edits.entry(f.id))
+	ok("and none is a problem", against.is_empty())
 	edits.change(rolled[0], {"height": 9.5})
 	var others: Array = desk.ids("country.hills").slice(1).map(func(id: String) -> Array: return points(id))
 	await t.push("Many")
@@ -6087,8 +6097,10 @@ func _own_recordings() -> void:
 	await t._wait(0.1)
 	ok("pulling the line cuts more off", absf(w.files.clip("media/gate_1.qoa").get("from", 0.0) - 1.2) < 0.03 and w.files.clip("media/gate_1.qoa").gain == clip.gain)
 	await _show(tab.wave)
+	var pressed := Time.get_ticks_msec()
 	await t.click(at.call(1.5))
-	ok("a click plays from there: %.2f" % w.sound.voice_at(), w.sound.is_talking() and absf(w.sound.voice_at() - 1.5) < 0.2)
+	var since := (Time.get_ticks_msec() - pressed) / 1000.0           # it plays on meanwhile, and a slow computer takes long for a click
+	ok("a click plays from there: %.2f, looked at after %.2f s" % [w.sound.voice_at(), since], w.sound.is_talking() and w.sound.voice_at() > 1.3 and w.sound.voice_at() < 1.7 + since)
 	await t.push(say("clip.as_recorded"))
 	ok("as recorded takes all of it back, and stops what plays", w.files.clip("media/gate_1.qoa") == {} and not w.sound.is_talking())
 	ok("and nothing of it is left in pack.json", not FileAccess.get_file_as_string(w.files.folder.path_join("pack.json")).contains("gate_1"))

@@ -995,8 +995,34 @@ func test_eye_for_a_role() -> void:
 	is_true(o.room.view().eye.on == [], "the host's word about somebody goes first")
 	h.room.give_eye_to_role("scouts", false); h.room.give_eye_to_role("scouts", true); pass_time(1.0)
 	is_true(eye_of(o, "Oskar").on, "until they say otherwise")
+	o.room.set_ready(true, true); pass_time(1.0)
+	begin_all([h, o])
+	is_true(h.room.eye_rights(2).may == ["units", "messages"] and told_why(h) != "", "while they are there, the host hasn't got it")
+	o.room.match_over(); o.room.leave(); meeting.members.erase(2); pass_time(1.0)
+	is_true(told_why(h) == "" and h.room.eye_rights().may == ["units", "messages"], "without them the host stands in, as all agreed to: %s" % [h.room.eye_rights()])
+	h.room.match_over(); pass_time(1.0)
 	h.room.want_eye([]); pass_time(1.0)
 	is_true(meeting.data.sbx_eye == "" and not h.room.view().eye.switched, "off is off for all")
+
+
+func test_eye_role_from_above() -> void:
+	var cast: RefCounted = part("online/cast.gd").new()
+	var god := {"seats": {"god": {"name": "God", "gods_eye": "yes"}, "a": {"side": "west"}, "b": {"side": "east"}}}
+	cast.begin(god, {"west": 0, "east": 1}, "p"); cast.others_above = true
+	cast.look({1: "", 2: "", 3: ""}, 1, 0.0)
+	is_true(cast.role_of(1) == "a" and cast.role_of(2) == "b" and cast.role_of(3) == "", "nobody is God without having asked")
+	cast.look({1: "", 2: "", 3: cast.wish("god", {})}, 1, 5.0)
+	is_true(cast.role_of(3) == "god" and cast.turns() == "sides", "but whoever asks is, and nobody counts them")
+	cast.turn()
+	is_true(cast.role_of(1) == "b" and cast.role_of(2) == "a" and cast.role_of(3) == "god", "they stay up there when the sides are swapped")
+	cast.give(2, "")
+	is_true(cast.team_to_watch(-1) == 1, "and they watch on a side where somebody plays")
+	cast.others_above = false; cast.begin(god, {"west": 0, "east": 1}, "p")
+	cast.look({1: "", 2: cast.wish("god", {})}, 1, 0.0)
+	is_true(cast.role_of(2) != "god", "with the switch off only the host can be")
+	god.seats.god.host = true; cast.others_above = true; cast.begin(god, {"west": 0, "east": 1}, "p")
+	cast.look({2: cast.wish("god", {}), 1: ""}, 1, 0.0)
+	is_true(cast.role_of(1) == "god" and cast.role_of(2) == "a", "a role that is the host's: %s" % [cast.roles])
 
 
 # A few evenings in which everybody presses whatever there is, in any order and with Steam's delays. Whenever the host has it,

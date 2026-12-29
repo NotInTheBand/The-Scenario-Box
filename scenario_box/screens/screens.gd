@@ -743,6 +743,8 @@ func pause(open: bool) -> void:
 	_pause.fresh.connect(func() -> void: said.emit({m = "again", fresh = true}))
 	_pause.leave.connect(func() -> void: said.emit({m = "leave", then = "editor" if _play.get("testing", false) else "page"}))
 	_pause.options.connect(show_options)
+	_pause.told.eye = _eye != null and _eye._now.get("others_too", false)
+	_pause.eye.connect(func() -> void: said.emit({m = "eye_card"}))
 	add_child(_pause)
 
 
@@ -927,7 +929,7 @@ func show(message: Dictionary) -> bool:
 		"trouble":
 			_talk.show_notice(look.say("talk.trouble", {what = str(message.get("text", ""))}), look.WARN)
 		"eye":
-			_eye.show_sign(message.get("on") == true)
+			_eye.show_sign(message.get("on") == true, message.get("names", []))
 		"eye_heard":
 			tell_briefly(look.say("eye_sign.heard", {"host": host_name()}))
 		"eye_led":
@@ -958,6 +960,13 @@ func offer_eye(why: String) -> void:
 	if _eye != null:
 		_eye.key_name = eye_key
 		_eye.offer(why)
+
+
+## Who has it in this match: for the host to change, for the others what they agreed to.
+func eye_card() -> void:
+	if _eye != null:
+		_eye.key_name = eye_key
+		_eye.card()
 
 
 ## What came of asking: "" or why not.

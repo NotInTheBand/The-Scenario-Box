@@ -16,7 +16,9 @@ func host(box: Control, v: Dictionary) -> void:
 	if eye.may.is_empty():
 		box.add_child(look.paragraph(look.say("together.eye.not_here"), 6, 14, look.SOFT))
 		return
-	var on: bool = not eye.on.is_empty()
+	# What is switched on stands apart from what the others are asked: as long as nobody has it, nobody is asked.
+	var wants: Array = eye.get("wants", eye.on)
+	var on: bool = not wants.is_empty()
 	if not v.running:
 		var switch: HFlowContainer = look.flow()
 		box.add_child(switch)
@@ -30,15 +32,17 @@ func host(box: Control, v: Dictionary) -> void:
 	if v.running:
 		list(look, box, eye.on)
 		return
+	if eye.get("others_too", false):
+		_who_has_it(box, eye)
 	var parts: HFlowContainer = look.flow()
 	box.add_child(parts)
 	for p in eye.may:
 		# The last one can't be taken out, because that is what "Off" is for.
-		var next: Array = eye.may.filter(func(x): return x in eye.on and x != p or x == p and not p in eye.on)
-		_chip(parts, "eye_" + p, look.say("together.eye.part." + p), p in eye.on, next + eye.on.filter(func(x): return x == "commander") if not next.is_empty() else eye.on).tooltip_text = look.say("together.eye.does." + p)
-	if "units" in eye.on and "control" in eye.on:
-		var led: bool = "commander" in eye.on
-		_chip(parts, "eye_commander", look.say("together.eye.part.commander"), led, eye.on.filter(func(x): return x != "commander") + ([] if led else ["commander"])).tooltip_text = look.say("together.eye.does.commander")
+		var next: Array = eye.may.filter(func(x): return x in wants and x != p or x == p and not p in wants)
+		_chip(parts, "eye_" + p, look.say("together.eye.part." + p), p in wants, next + wants.filter(func(x): return x == "commander") if not next.is_empty() else wants).tooltip_text = look.say("together.eye.does." + p)
+	if "units" in wants and "control" in wants:
+		var led: bool = "commander" in wants
+		_chip(parts, "eye_commander", look.say("together.eye.part.commander"), led, wants.filter(func(x): return x != "commander") + ([] if led else ["commander"])).tooltip_text = look.say("together.eye.does.commander")
 		if led:
 			box.add_child(look.gap(6))
 			box.add_child(look.paragraph(look.say("together.eye.does.commander"), 6, 14, look.SOFT))
@@ -59,16 +63,96 @@ func host(box: Control, v: Dictionary) -> void:
 				if (me.seat == "") != only:
 					win.said.emit({"m": "cast", "do": "give", "number": me.number, "seat": ""} if only else {"m": "cast", "do": "keep", "number": me.number, "on": false}))
 			you.add_child(made)
-	var names := {"open": [], "no": [], "no_box": []}
+	var why_not := {"open": [], "no": [], "no_box": []}
 	for m in eye.missing:
-		names[m.why].append(m.name)
-	for why in names:
-		if not names[why].is_empty():
+		why_not[m.why].append(m.name)
+	for why in why_not:
+		if not why_not[why].is_empty():
 			box.add_child(look.gap(8))
-			box.add_child(look.paragraph(look.say("together.eye.waits." + why, {"names": ", ".join(names[why])}), 6, 14, look.WARN))
-	if eye.missing.is_empty():
+			box.add_child(look.paragraph(look.say("together.eye.waits." + why, {"names": ", ".join(why_not[why])}), 6, 14, look.WARN))
+	if not why_not.no.is_empty():
+		for s in v.seats.filter(func(s): return s.get("above", false) and not s.free):
+			box.add_child(look.gap(8))
+			box.add_child(look.paragraph(look.say("together.above.no.host", {"who": s.who, "role": s.name}), 6, 14, look.WARN))
+	if eye.missing.is_empty() and not eye.on.is_empty():
 		box.add_child(look.gap(8))
 		box.add_child(look.paragraph(look.say("together.eye.all_agree"), 6, 14, look.GOOD))
+
+
+# Whom the host has given it, one name beside the other, and the roles that bring it along.
+func _who_has_it(box: Control, eye: Dictionary) -> void:
+	box.add_child(look.paragraph(look.say("together.eye.who"), 6, 14, look.SOFT))
+	box.add_child(look.gap(6))
+	var chips: HFlowContainer = look.flow()
+	box.add_child(chips)
+	for w in eye.who:
+		_give(chips, "eye_who_%d" % w.number, called(look, w), w.named, {"number": w.number, "on": not w.named})
+	var others: Array = eye.roles.filter(func(r): return not r.maker)
+	var by_maker: Array = eye.roles.filter(func(r): return r.maker)
+	if not by_maker.is_empty():
+		box.add_child(look.gap(8))
+		box.add_child(look.paragraph(look.say("together.eye.role_maker", {"roles": names(look, by_maker)}), 6, 14, look.SOFT))
+	if not others.is_empty():
+		box.add_child(look.gap(8))
+		box.add_child(look.paragraph(look.say("together.eye.who_roles"), 6, 14, look.SOFT))
+		box.add_child(look.gap(6))
+		var roles_: HFlowContainer = look.flow()
+		box.add_child(roles_)
+		for r in others:
+			_give(roles_, "eye_role_" + r.seat, look.plain(r.name, 40), r.on, {"seat": r.seat, "on": not r.on})
+	var named: Array = eye.who.filter(func(w): return w.named)
+	if named.is_empty():
+		box.add_child(look.gap(8))
+		box.add_child(look.paragraph(look.say("together.eye.nobody"), 6, 14, look.WARN))
+	elif not only_host(eye):
+		box.add_child(look.gap(8))
+		_see(look, box, named)
+	box.add_child(look.gap(12))
+	box.add_child(look.paragraph(look.say("together.eye.what"), 6, 14, look.SOFT))
+	box.add_child(look.gap(6))
+
+
+func _give(into: Control, id: String, text: String, on: bool, about: Dictionary) -> void:
+	var made: Button = look.chip(text, on)
+	win._name(made, id)
+	made.pressed.connect(func() -> void: win.said.emit({"m": "eye_who"}.merged(about)))
+	into.add_child(made)
+
+
+static func names(look_: RefCounted, of: Array) -> String:
+	return ", ".join(of.map(func(x): return look_.plain(x.name, 40)))
+
+
+## Somebody's name, and whether that is whoever sits here.
+static func called(look_: RefCounted, w: Dictionary) -> String:
+	return look_.say("together.eye.me", {"name": look_.plain(w.name, 40)}) if w.me else look_.plain(w.name, 40)
+
+
+## Whether the question is only about the host, as it mostly is.
+static func only_host(eye: Dictionary) -> bool:
+	return eye.get("who", []).filter(func(w): return w.named).all(func(w): return w.host)
+
+
+# Whoever plays against somebody and sees everybody, said in the colour of a warning.
+static func _see(look_: RefCounted, box: Control, named: Array) -> void:
+	for w in named.filter(func(w): return w.how in ["against", "above"] and not w.me):
+		box.add_child(look_.paragraph(look_.say("together.eye.they_" + w.how, {"who": look_.plain(w.name, 40), "side": w.side_name}), 6, 14, look_.WARN if w.how == "against" else look_.SOFT))
+
+
+## Who would have it, for whoever has to agree: what each may do, if that isn't the same for all, and what matters about them.
+## `of`: as `who` in the view of the lobby.
+static func people(look_: RefCounted, box: Control, of: Array, all_parts := []) -> void:
+	for w in of if all_parts.is_empty() or of.any(func(w): return w.parts != all_parts) else []:
+		var text: String = look_.say("together.eye.one", {"name": called(look_, w), "parts": ", ".join(w.parts.map(func(p): return look_.say("together.eye.part." + p)))})
+		box.add_child(look_.paragraph(text, 6, 15, look_.INK))
+	_see(look_, box, of)
+
+
+## What the host does while none of those is there who should have it: only if the host isn't one of them.
+static func instead(look_: RefCounted, box: Control, eye: Dictionary, host_name: String) -> void:
+	if not only_host(eye) and not eye.who.any(func(w): return w.host and w.named):
+		box.add_child(look_.gap(6))
+		box.add_child(look_.paragraph(look_.say("together.eye.instead", {"host": host_name}), 6, 14, look_.SOFT))
 
 
 ## What somebody who joined reads, above everything else.
@@ -80,6 +164,12 @@ func guest(box: Control, v: Dictionary) -> void:
 	for p in v.people:
 		if p.state == "host":
 			host_name = p.name
+	var they := not only_host(eye)
+	var named: Array = eye.get("who", []).filter(func(w): return w.named)
+	var others: Array = named.filter(func(w): return not w.me)
+	var mine := {}
+	for s in v.seats:
+		mine = s if s.mine else mine
 	var back: PanelContainer = look.told()
 	box.add_child(back)
 	box.add_child(look.gap(16))
@@ -87,17 +177,35 @@ func guest(box: Control, v: Dictionary) -> void:
 	back.add_child(all)
 	all.add_child(look.heading(look.say("together.eye.title"), look.ACCENT))
 	all.add_child(look.gap(4))
+	if they and others.size() < named.size():
+		# Whoever has it themselves isn't asked about it like about a stranger.
+		var alone: bool = mine.get("above", false)
+		all.add_child(look.paragraph(look.say("together.above.yours" if alone else "together.above.yours.team", {"key": key_name}), 6, 16, look.INK))
+		if eye.get("refused", false):
+			all.add_child(look.gap(4))
+			all.add_child(look.paragraph(look.say("together.above.no", {"role": look.plain(mine.name, 40)}) if alone else look.say("together.above.no.team"), 6, 14, look.WARN))
+		elif eye.mine == "":
+			all.add_child(look.gap(4))
+			all.add_child(look.paragraph(look.say("together.above.first", {"key": key_name}), 6, 14, look.SOFT))
+		all.add_child(look.gap(8))
 	if eye.mine != "" and v.ready and not eye.holds:
-		all.add_child(look.paragraph(look.say("together.eye.said_" + eye.mine, {"host": host_name}), 6, 15, look.INK))
+		all.add_child(look.paragraph(look.say("together.eye.they_said_yes" if they and eye.mine == "yes" else "together.eye.said_" + eye.mine, {"host": host_name, "names": names(look, named)}), 6, 15, look.INK))
 		return
-	all.add_child(look.paragraph(look.say("together.eye.runs" if eye.holds else "together.eye.would", {"host": host_name}), 6, 16, look.INK))
+	all.add_child(look.paragraph(look.say(("together.eye.they_run" if they else "together.eye.runs") if eye.holds else "together.eye.they_would" if they else "together.eye.would", {"host": host_name, "names": names(look, named)}), 6, 16, look.INK))
 	if eye.get("again", false) and not eye.holds:
 		all.add_child(look.gap(4))
 		all.add_child(look.paragraph(look.say("together.eye.again"), 6, 14, look.WARN))
 	all.add_child(look.gap(6))
+	if they:
+		people(look, all, named, eye.on)
+		all.add_child(look.gap(8))
 	list(look, all, eye.on)
 	all.add_child(look.gap(6))
-	all.add_child(plays(look, eye, host_name))
+	if they:
+		all.add_child(look.paragraph(look.say("together.eye.they_see", {"names": names(look, named)}), 6, 14, look.SOFT))
+		instead(look, all, eye, host_name)
+	else:
+		all.add_child(plays(look, eye, host_name))
 	all.add_child(look.gap(6))
 	all.add_child(look.paragraph(look.say("together.eye.stay_out" if eye.holds else "together.eye.your_word", {"key": key_name}), 6, 14, look.SOFT))
 
@@ -110,6 +218,8 @@ static func plays(look_: RefCounted, eye: Dictionary, host_name: String) -> Labe
 
 ## Said in a row beside the name of somebody.
 func of_person(v: Dictionary, who: Dictionary) -> String:
+	if not only_host(v.eye) and v.eye.who.any(func(w): return w.named and w.number == who.get("number")):
+		return look.say("together.above.has")
 	return look.say("together.eye.person_no") if not v.eye.on.is_empty() and who.get("eye", "") == "no" else ""
 
 

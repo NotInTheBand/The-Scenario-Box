@@ -16,6 +16,7 @@ signal changed                                  # somebody did something: the bo
 var mode                                  # gods_eye/mode.gd
 var history
 var gate                                 # gate.gd: what other windows may ask for. Without it only the one at the battle can do anything
+var counting                             # counting.gd: what is left where a scenario limits the mode
 var log := []                             # {"t", "text"}: what everybody with the mode reads
 var acting = OWN                          # who is changing something at this moment
 var name_of: Callable                     # (who) -> name. This and the next two can be set. By themselves they say what the way says
@@ -46,6 +47,10 @@ func setup(mode_, actions: GDScript, history_) -> void:
 			clean = parcel.shown
 		gate.setup(actions, clean, mode.battle.scenario)
 	history = history_
+	var counting_script = mode.load_part.call("gods_eye/counting.gd")
+	if counting_script != null:
+		counting = counting_script.new()
+		counting.setup(mode)
 	var people := _people              # and not `self`, or it would hold itself for ever
 	name_of = func(who: int) -> String: return str(people.get(who, {}).get("name", "Player %d" % (who + 1)))
 	is_leader = func(who: int) -> bool: return people.get(who, {}).get("leader", who == OWN) == true
@@ -67,6 +72,8 @@ static func _newest(one: String, m) -> String:
 func tick(seconds: float) -> void:
 	if gate != null:
 		gate.tick(seconds)
+	if counting != null:
+		counting.tick(seconds)
 
 
 ## A new battle.
@@ -74,6 +81,8 @@ func begin() -> void:
 	if gate != null:
 		gate.begin()
 	history.begin()
+	if counting != null:
+		counting.begin()
 	_asked = {}
 	_without = {}
 	_seats = []
@@ -112,7 +121,8 @@ func board(who: Dictionary) -> Dictionary:
 func mine(who: Dictionary) -> Dictionary:
 	_met(who)
 	var may := rights_of(int(who.who))
-	return {"rights": {"on": may.on, "why": str(may.get("why", "")), "may": may.may, "leader": who.get("leader") == true, "side": side_of(int(who.who))}, "steps": steps_of(int(who.who))}
+	var limits: Dictionary = counting.mine(int(who.who)) if counting != null else {}
+	return ({"limits": limits} if not limits.is_empty() else {}).merged({"rights": {"on": may.on, "why": str(may.get("why", "")), "may": may.may, "leader": who.get("leader") == true, "side": side_of(int(who.who))}, "steps": steps_of(int(who.who))})
 
 
 ## Who gets these boards at this moment.
@@ -369,17 +379,32 @@ func act(who, action: Dictionary) -> Dictionary:
 			return _no("This battle doesn't allow that.", "not_yours")
 	if not who is String and who != OWN and _is_off_the_map(action):     # the window at the battle and its helpers get the nearest place, as ever
 		return _no("This place is outside of the map.")
+	var paid := {}
+	if counting != null and not counting.of(who).is_empty():
+		paid = counting.look(who, action)
+		if paid.why != "":
+			return _no(paid.why)
+		action = paid.action
 	if not who is String:
 		_asked.erase(who)
 	_begin(who)
 	var done := _many(action, may) if action.a == "many" else _one(action, may)
+	if not paid.is_empty() and done.get("partly", false):      # with limits all of it is done, or nothing
+		_do_all(done.undo, may)
+		done = _no(done.why)
 	_end()
+	if not paid.is_empty() and done.ok:
+		counting.did(paid, done)
+		if who is String and done.has("paid"):
+			done["undo"] = null                # a helper takes back by itself, and nobody would see what that gives back
 	if done.ok and mode.battle.is_adopted() and mode.skirmish != null:
 		mode._say_aloud(action)
 	if done.ok or done.get("partly", false):
 		_write_down(done, who)
 		if not who is String:
 			done["step"] = history.did(who, action, done.get("made", []), done.get("undo"), done.get("text", ""))
+			if done.has("paid"):
+				counting.is_step(done.step, done.paid)
 			mode.acted.emit(action)
 		mode._diary(action if done.ok else {"a": "many", "actions": action.actions.slice(0, done.good)}, done, _tag(who))
 	return done
@@ -548,8 +573,17 @@ func _turn_round(by: int, one: Dictionary, anyway: bool) -> Dictionary:
 		var names := since.map(func(x): return "The host" if x.who == OWN else _name(x.who))
 		return _no("%s changed this after you. Once more does it all the same." % " and ".join(names), "no").merged({"step": one.n, "since": since.map(func(x): return {"who": x.who, "thing": x.thing, "what": x.what})})
 	_asked.erase(by)
+	var is_paid: bool = counting != null and counting.is_paid(one.n)
+	if is_paid:
+		var why: String = counting.stays(one.n)
+		if why != "":
+			return _no(why)
 	_begin(by)
 	var got := _do_all(one.back, may)
+	if is_paid:
+		got.turned = []                    # doing it again would be for nothing
+		if got.why == "":
+			counting.gave_back(one.n)
 	_end()
 	mode.look_soon()
 	changed.emit()

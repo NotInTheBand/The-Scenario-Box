@@ -125,8 +125,12 @@ func check(good: bool, what: String) -> void:
 	print(("ok    " if good else "FAIL  ") + what)
 
 
+func _a_battle() -> Battle:
+	return Battle.new()
+
+
 func begin() -> void:
-	battle = Battle.new()
+	battle = _a_battle()
 	battle.s = {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {"alpha": {"side": "west", "units": [], "at": [0, 0], "do": "stop"}},
 		"seats": {"boss": {"side": "west", "name": "Boss"}, "second": {"side": "east", "name": "Second"}, "god": {"name": "God"}}, "events": {"dawn": {}}}
 	root.add_child(battle)

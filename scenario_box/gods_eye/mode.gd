@@ -374,6 +374,8 @@ func save() -> Dictionary:
 	for n in ["control", "keep", "story", "units"]:
 		if get(n) != null:
 			out[n] = get(n).save()
+	if desk.counting != null:
+		out["limits"] = desk.counting.save()
 	return out
 
 
@@ -387,6 +389,8 @@ func _load(saved: Dictionary) -> void:
 	for n in ["control", "keep", "story", "units"]:
 		if get(n) != null and saved.get(n) is Dictionary:
 			get(n).load_state(saved[n])
+	if desk.counting != null and saved.get("limits") is Dictionary:
+		desk.counting.load_state(saved.limits)
 
 
 func _look_for_missing() -> void:

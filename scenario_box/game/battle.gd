@@ -898,6 +898,12 @@ func _area(place: String) -> Array:
 	return [] if _s.places.get(place, {}).has("path") else _spot_of(place)
 
 
+## Whether a spot lies in a place of the mission.
+func is_at(place: String, spot: Vector2) -> bool:
+	var area := _area(place)
+	return not area.is_empty() and spot.distance_to(Vector2(area[0].x, area[0].z)) <= area[1]
+
+
 func _moves(place: String) -> bool:
 	var p: Dictionary = _s.places.get(place, {})
 	return p.has("around") or p.has("seen_by")

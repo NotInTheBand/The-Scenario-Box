@@ -4,7 +4,6 @@ extends "res://main.gd"
 
 const UNITS := "format/words.json"
 const PLACES := ["cold_engine", "face_to_face", "last_truck", "seven_more", "side_by_side", "small_battles", "up_there"]
-const NO_COVER_YET := ["somebody_up_there"]        # its picture is ordered
 
 var _lib: RefCounted
 var _list := []
@@ -38,10 +37,7 @@ func _tries() -> void:
 		_check("a mission of somebody else with the same name has none", screens.look.cover("/somewhere/mods/last_truck", "last_truck") == null
 			and screens.look.cover(box.path_join("examples/last_truck"), "../people/voss") == null)
 		for e in _list:
-			if e.scenario in NO_COVER_YET:
-				_check("%s has no cover yet. Once it has one, take it out of NO_COVER_YET" % e.scenario, screens.look.cover(e.pack, e.scenario) == null)
-			else:
-				_check("%s has a cover" % e.scenario, screens.look.cover(e.pack, e.scenario) != null)
+			_check("%s has a cover" % e.scenario, screens.look.cover(e.pack, e.scenario) != null)
 	_check("each of them says what it shows", _list.filter(func(e: Dictionary) -> bool: return e.get("ours", false)).all(func(e: Dictionary) -> bool: return words.has("page.demo." + e.scenario)))
 	screens.show_page(_list)
 	await _wait(0.2)

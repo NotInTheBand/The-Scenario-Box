@@ -11,6 +11,7 @@ const TIME := 92.0
 const LOWER := 10.0          # so much less is the line of time where there is little room
 const MAP_LEAST := 210.0
 const SPEEDS := [1, 4, 16]
+const NAMES_GROUPS := ["kill", "put", "walk", "to", "capture", "notice", "what", "shoot_at", "run_low", "group"]
 const REACTS := 1.5          # seconds until a trigger has surely heard of something
 const TRACK_EVERY := 0.5     # seconds between two points of the way that is drawn
 const MOST_ROWS := 120
@@ -61,6 +62,7 @@ var _rows := []              # {t, title, id, you, lines}
 var _boxes := []             # those of them that are on the screen: {row, lines (how many), last, box}
 var _read_to := 0
 var _question := {}
+var _last_from_above := {}      # the line of the plan about which the next answer is
 var _asked_again := ""             # the talk whose question is to stop the clock, although it is on its way to a time
 var _choices := []           # of the question asked last
 var _left_open := {}         # talks that nobody shall answer
@@ -85,6 +87,8 @@ var _happened: VBoxContainer
 var _scroll: ScrollContainer
 var _ask_box: VBoxContainer
 var _call_box: VBoxContainer
+var _above_box: VBoxContainer
+var above: RefCounted        # dry_above.gd: what somebody above can do, in a scenario with limits
 var _calls := []             # those with a button now
 var _still: VBoxContainer
 var _drag := false
@@ -159,6 +163,8 @@ func setup() -> void:
 	side.add_child(_ask_box)
 	_call_box = look.column(6)
 	side.add_child(_call_box)
+	_above_box = look.column(6)
+	side.add_child(_above_box)
 	side.add_child(parts.padded(look.heading(_say("happened"), look.SOFT), 16, 14, 16, 6))
 	_happened = look.column(2)
 	_scroll = parts.scroll(parts.padded(_happened, 8, 0, 6, 8))
@@ -196,6 +202,10 @@ func open(with := {}, called := "") -> bool:
 		if called != "" and not plan.answers.has(talk):
 			_left_open[talk] = true
 	_reader = null
+	if above == null:
+		above = window.late.call("dry_above").new()
+		above.dry = self
+		above.box = _above_box
 	if not _take_mission():
 		return false
 	on = true
@@ -210,6 +220,8 @@ func close() -> void:
 	visible = false
 	side.visible = false
 	play(false)
+	if above != null:
+		above.let_go()
 	if _sound != null:
 		_sound.let_go()
 	if run != null:
@@ -357,7 +369,7 @@ func _tell_outcome() -> void:
 		_shows.append({"text": fight, "colour": look.SOFT})
 	var review: GDScript = window.late.call("story/review.gd")
 	for one in review.passed_nobody(run.s, report, _tracks):
-		_shows.append({"text": _say("passed_nobody", {"who": mission.shown("who", one.group), "far": "%d m" % (roundi(one.far / 10.0) * 10)}), "colour": look.WARN, "id": "groups." + one.group})
+		_shows.append({"text": _say("passed_nobody", {"who": _who(one.group), "far": "%d m" % (roundi(one.far / 10.0) * 10)}), "colour": look.WARN, "id": "groups." + one.group})
 	var little: Array = review.little_time(run.s, report, func(n: String) -> bool: return _by_itself != null and _by_itself.loses(n))
 	if not little.is_empty():
 		var starts: Array = mission.ids("triggers").filter(func(id: String) -> bool: return JSON.stringify(mission.entry(id).get("do")).contains('"countdown":%s' % JSON.stringify(little[0])))
@@ -408,7 +420,7 @@ func _tell_outcome() -> void:
 			var missed: Dictionary = review.missed(run.s, run.s.events.get(n), _tracks)
 			if not missed.is_empty():
 				var late: bool = report.ended and _was_coming(missed.place)
-				_shows.append({"text": _say("missed_late" if late else "missed", {"who": mission.shown("who", missed.who), "place": mission.title("places." + missed.place), "far": "%d m" % maxi(5, roundi(missed.far / 5.0) * 5)}),
+				_shows.append({"text": _say("missed_late" if late else "missed", {"who": _who(missed.who), "place": mission.title("places." + missed.place), "far": "%d m" % maxi(5, roundi(missed.far / 5.0) * 5)}),
 					"colour": look.WARN, "id": "places." + missed.place})
 
 
@@ -623,7 +635,7 @@ func _on_the_way(from: float, at: float) -> Array:
 func _break_silence(from: float, to: float) -> void:
 	var at := (from + to) * 0.5
 	var where := _on_the_way(from, at)
-	window.ask_for_text(_say("speak_there" if not where.is_empty() else "speak_then", {"who": mission.shown("who", where[0]) if not where.is_empty() else "", "at": look.clock(at)}), "", look.say("map.ok"), func(text: String) -> void:
+	window.ask_for_text(_say("speak_there" if not where.is_empty() else "speak_then", {"who": _who(where[0]) if not where.is_empty() else "", "at": look.clock(at)}), "", look.say("map.ok"), func(text: String) -> void:
 		window.leave_dry_run()
 		window.quick.speak(text, where, at))
 
@@ -637,7 +649,9 @@ func _take(what: Dictionary) -> void:
 		_rows.append({"t": what.t, "id": "events." + what.runs, "title": mission.title("events." + what.runs), "lines": []})
 		return
 	if what.has("you"):
-		_rows.append({"t": what.t, "you": what.you, "title": _say("you", {"what": told(what.you)}), "lines": []})
+		if what.you.has("above"):
+			_last_from_above = what.you
+		_rows.append({"t": what.t, "you": what.you, "title": told(what.you) if what.you.has("above") else _say("you", {"what": told(what.you)}), "lines": []})
 		return
 	if what.has("ask") and what.answer == null and not _left_open.has(what.talk) and (_goal < 0.0 or _asked_again == what.talk):
 		_question = what
@@ -680,6 +694,10 @@ func _line(what: Dictionary) -> String:
 	if what.get("dropped") == false or _is_own_accord(what):
 		return ""
 	var tell: RefCounted = window.tell
+	if what.has("above"):
+		return above.line(what, _last_from_above)
+	if not _rows.is_empty() and _rows[-1].get("you", {}).has("above") and what.t - _rows[-1].t < 0.5 and above.is_said_already(what, _rows[-1].you):
+		return ""
 	if what.has("line"):
 		return "%s: “%s”" % [what.by, what.line]
 	if what.has("unsaid"):
@@ -706,17 +724,17 @@ func _line(what: Dictionary) -> String:
 	if what.has("does"):
 		return _as_sentence(tell.plain(tell.step(what.does, "")))
 	if what.has("fell"):
-		return _say("dies" if what.dead else "is_wounded", {"who": mission.shown("who", what.fell)})
+		return _say("dies" if what.dead else "is_wounded", {"who": _who(what.fell)})
 	if what.has("learned"):
-		return _say({"seen": "sees", "heard": "hears", "no": "forgets"}[what.how], {"who": mission.shown("who", what.learned), "what": mission.shown("who", what.what)})
+		return _say({"seen": "sees", "heard": "hears", "no": "forgets"}[what.how], {"who": _who(what.learned), "what": _who(what.what)})
 	if what.has("protected"):
-		return _say("protected", {"who": mission.shown("who", what.protected)})
+		return _say("protected", {"who": _who(what.protected)})
 	if what.has("away"):
-		return _say("away", {"who": mission.shown("who", what.away)})
+		return _say("away", {"who": _who(what.away)})
 	if what.has("hunts"):
-		return _say("hunts", {"who": mission.shown("who", what.hunts), "what": mission.shown("who", what.what)})
+		return _say("hunts", {"who": _who(what.hunts), "what": _who(what.what)})
 	if what.has("no_way"):
-		return _say("no_way", {"who": mission.shown("who", what.no_way), "to": _where_to(what.get("to"))})
+		return _say("no_way", {"who": _who(what.no_way), "to": _where_to(what.get("to"))})
 	if what.has("trouble"):
 		return window.named(what.trouble)
 	if what.has("end"):
@@ -740,9 +758,11 @@ static func _as_sentence(text: String) -> String:
 
 ## One line of a plan in words: "the Patrol falls".
 func told(x: Dictionary) -> String:
+	if x.has("above"):
+		return above.told(x)
 	for word in ["kill", "put", "walk", "die", "wound", "capture", "notice", "shoot_at", "run_low", "ruin"]:
 		if x.has(word):
-			var with := {"who": mission.shown("who", x[word]), "count": int(x.get("leave", 0)), "what": mission.shown("who", x.get("what", "")), "place": mission.shown("place", x.get("place", x.get("ruin", ""))), "to": _where_to(x.get("to"))}
+			var with := {"who": _who(x[word]), "count": int(x.get("leave", 0)), "what": _who(x.get("what", "")), "place": mission.shown("place", x.get("place", x.get("ruin", ""))), "to": _where_to(x.get("to"))}
 			var key: String = word
 			if word == "kill" and int(x.get("leave", 0)) > 0:
 				key = "leave"
@@ -754,7 +774,7 @@ func told(x: Dictionary) -> String:
 
 func _where_to(to: Variant) -> String:
 	if to is String:
-		return mission.title("places." + to) if mission.entry("places." + to) != null else mission.title("groups." + to)
+		return mission.title("places." + to) if mission.entry("places." + to) != null else _group(to)
 	return "%d, %d" % to if to is Array and to.size() == 2 else ""
 
 
@@ -775,6 +795,8 @@ func let(x: Dictionary) -> void:
 
 func forget(x: Dictionary) -> void:
 	plan.then.erase(x)
+	if x.has("as"):        # nobody can say anything about those who don't come now
+		plan.then = plan.then.filter(func(y: Dictionary) -> bool: return not NAMES_GROUPS.any(func(key: String) -> bool: return y.get(key) is String and y[key] == x["as"]))
 	_begin(run.t)
 
 
@@ -817,12 +839,34 @@ func answer(number: int) -> void:
 	_begin(run.t)
 
 
+## What a group is called, also one that somebody above has brought in.
+func _group(n: String) -> String:
+	return mission.title("groups." + n) if mission.entry("groups." + n) != null else above.title_of(n)
+
+
+func _who(n: Variant) -> String:
+	return above.title_of(n) if n is String and (run != null and run.groups.has(n) and mission.entry("groups." + n) == null or not above.line_of(n).is_empty()) else mission.shown("who", n)
+
+
+func _side_of(n: String) -> String:
+	return mission.side_of("groups." + n) if mission.entry("groups." + n) != null or run == null else str(run.s.groups.get(n, {}).get("side", ""))
+
+
+# As `drawn` in mission.gd, for a group that only this run knows.
+func _on_map(n: String) -> Dictionary:
+	if mission.entry("groups." + n) != null:
+		return mission.drawn("groups." + n)
+	var units: Array = run.s.groups[n].units
+	var kind: String = mission.kind_of_unit(units[0])
+	return {"kind": kind, "side": _side_of(n), "more": units.size() - 1, "waits": false, "star": false, "slot": 0, "rides": false, "base": str(mission.kind_of_unit(kind))}
+
+
 ## The groups that are on the field: [[name, title, small words], ...].
 func _there(without := "") -> Array:
 	var out := []
 	for n in run.groups:
-		if n != without and run.groups[n].men + run.groups[n].vehicles > 0 and mission.entry("groups." + n) != null:
-			out.append([n, mission.title("groups." + n), "%d" % _count(n), mission.title("sides." + str(mission.side_of("groups." + n)))])
+		if n != without and run.groups[n].men + run.groups[n].vehicles > 0:
+			out.append([n, _group(n), "%d" % _count(n), mission.title("sides." + _side_of(n))])
 	out.sort_custom(func(a: Array, b: Array) -> bool: return a[3] < b[3] if a[3] != b[3] else a[1] < b[1])
 	return out
 
@@ -877,10 +921,10 @@ func _may_come_down() -> Array:
 
 func _losses(n: String) -> Array:
 	var now := _count(n)
-	var out := [[{"kill": n}, _say("lose_all"), "", mission.title("groups." + n)]]
+	var out := [[{"kill": n}, _say("lose_all"), "", _group(n)]]
 	for leave in [ceili(now * 0.75), ceili(now * 0.5), ceili(now * 0.25), 1]:
 		if leave > 0 and leave < now and not out.any(func(one: Array) -> bool: return one[0].get("leave") == leave):
-			out.append([{"kill": n, "leave": leave}, _say("lose_to", {"count": leave, "of": now}), "", mission.title("groups." + n)])
+			out.append([{"kill": n, "leave": leave}, _say("lose_to", {"count": leave, "of": now}), "", _group(n)])
 	return out
 
 
@@ -893,22 +937,22 @@ func _fates(n: String) -> Array:
 
 
 func _choose_noticed(near: Rect2, n: String) -> void:
-	var mine: String = str(mission.side_of("groups." + n))
+	var mine: String = _side_of(n)
 	var others := _there(n)
 	others.sort_custom(func(a: Array, b: Array) -> bool: return _is_with(a[0], mine) < _is_with(b[0], mine))
-	_choose(near, others.map(func(one: Array) -> Array: return [one[0], _say("notices_whom", {"what": one[1]}), "", _say("notices", {"who": mission.title("groups." + n)})]),
+	_choose(near, others.map(func(one: Array) -> Array: return [one[0], _say("notices_whom", {"what": one[1]}), "", _say("notices", {"who": _group(n)})]),
 		func(what: String) -> void: let({"notice": n, "what": what}))
 
 
 func _is_with(n: String, a_side: String) -> int:
-	return int(str(mission.side_of("groups." + n)) == a_side)
+	return int(_side_of(n) == a_side)
 
 
 ## Everything that can happen to one group.
 func open_group(near: Rect2, n: String) -> void:
 	if run == null or _ended or not run.groups.has(n) or _count(n) == 0:
 		return
-	var who: String = mission.title("groups." + n)
+	var who: String = _group(n)
 	var all := _losses(n)
 	all.append(["notices", _say("group_notices"), "", who])
 	all.append(["noticed", _say("group_noticed"), "", who])
@@ -943,9 +987,10 @@ func _choose_more(x: Variant, near: Rect2, n: String) -> void:
 func things(usual: Array) -> Array:
 	var out: Array = usual.filter(func(thing: Array) -> bool: return thing[1] != "groups")
 	var crowd := {}
-	for id in mission.ids("groups"):
+	var brought: Array = run.groups.keys().filter(func(n: String) -> bool: return mission.entry("groups." + n) == null) if run != null else []
+	for id in mission.ids("groups") + brought.map(func(n: String) -> String: return "groups." + n):
 		var n: String = mission.name_of(id)
-		var e: Dictionary = mission.drawn(id)
+		var e: Dictionary = _on_map(n)
 		var there: bool = run != null and run.groups.has(n)
 		if there:
 			var at: Array = run._where(n)
@@ -965,6 +1010,8 @@ func things(usual: Array) -> Array:
 
 func name_of(id: String, usual: String) -> String:
 	var n: String = mission.name_of(id)
+	if mission.part_of(id) == "groups" and mission.entry(id) == null:
+		usual = _group(n)
 	if mission.part_of(id) == "groups" and run != null and run.groups.has(n) and _count(n) < _at_start(n):
 		return _say("left", {"who": usual, "count": _count(n)})
 	return usual
@@ -981,7 +1028,7 @@ func draw_ways(sheet: Control) -> void:
 	var to: Transform2D = view.put()
 	for n in _tracks:
 		var line: PackedVector2Array = to * _tracks[n]
-		var colour: Color = window.symbols.side_colour(mission.side_of("groups." + n))
+		var colour: Color = window.symbols.side_colour(_side_of(n))
 		var left := 0.0
 		for i in line.size() - 1:
 			var long := line[i].distance_to(line[i + 1])
@@ -996,7 +1043,7 @@ func draw_ways(sheet: Control) -> void:
 			line.append(to * Vector2(p[0], p[1]))
 		if line.size() < 2 or line[0].distance_to(line[-1]) < 30.0 and line.size() == 2:
 			continue
-		var colour: Color = window.symbols.side_colour(mission.side_of("groups." + n))
+		var colour: Color = window.symbols.side_colour(_side_of(n))
 		line[0] = line[0].move_toward(line[1], 24.0)
 		sheet.draw_polyline(line, colour, 2.4, true)
 		if line[-2].distance_to(line[-1]) > 1.0:
@@ -1027,7 +1074,7 @@ func map_input(event: InputEvent) -> bool:
 				_drag = true
 				_moved = 0.0
 				# Whoever is pulled somewhere goes there. The others see to themselves or to triggers.
-				_held = group_at(event.position) if event.button_index == MOUSE_BUTTON_LEFT and not _ended else ""
+				_held = group_at(event.position) if event.button_index == MOUSE_BUTTON_LEFT and not _ended and not above.is_aiming() else ""
 				_to = event.position
 				_pressed_at = event.position
 				return true
@@ -1037,6 +1084,12 @@ func map_input(event: InputEvent) -> bool:
 				_lead(_held, event.position)
 			_held = ""
 			view.refresh_mission()
+			if was_click and above.is_aiming():
+				if event.button_index == MOUSE_BUTTON_LEFT:
+					above.aim(_spot_at(event.position))
+				else:
+					above.stop_aiming()
+				return true
 			if was_click and event.button_index != MOUSE_BUTTON_MIDDLE:
 				var n := group_at(event.position)
 				if n != "":
@@ -1048,17 +1101,18 @@ func map_input(event: InputEvent) -> bool:
 func _lead(n: String, at: Vector2) -> void:
 	if run == null or not run.groups.has(n):
 		return
-	var p: Vector2 = window.view.to_map(at)
 	var other := group_at(at)
-	if other != "" and other != n:
-		let({"walk": n, "to": other})
-		return
+	let({"walk": n, "to": other if other != "" and other != n else _spot_at(at)})
+
+
+# The area that lies there, or the point.
+func _spot_at(at: Vector2) -> Variant:
+	var p: Vector2 = window.view.to_map(at)
 	for id in mission.ids("areas"):
 		var middle: Variant = run._middle(mission.name_of(id))
 		if middle is Array and Vector2(middle[0], middle[1]).distance_to(p) <= float(run.s.places[mission.name_of(id)].get("radius", 30)):
-			let({"walk": n, "to": mission.name_of(id)})
-			return
-	let({"walk": n, "to": [snappedf(p.x, 1.0), snappedf(p.y, 1.0)]})
+			return mission.name_of(id)
+	return [snappedf(p.x, 1.0), snappedf(p.y, 1.0)]
 
 
 func group_at(at: Vector2) -> String:
@@ -1170,6 +1224,7 @@ func _fill() -> void:
 	_time.queue_redraw()
 	window.view.refresh_mission()
 	_fill_calls()
+	above.fill()
 	var last: int = _rows[-1].lines.size() if not _rows.is_empty() else 0
 	var now := [_rows.size(), last, _ended, _question.is_empty(), run.get_instance_id(), is_working()]
 	if now != _drawn:
@@ -1375,6 +1430,9 @@ func _fill_foot() -> void:
 	_foot.add_child(keep)
 	if run.t > 1.0 and not run.engine.ended():
 		var here: Button = parts.button(_say("play_here"), play_here, "play", _say("play_here_tip"))
+		if run.above != null and run.above.was_used():        # the battle would know neither who came nor what was paid
+			here.disabled = true
+			here.tooltip_text = _say("play_here_above")
 		_foot.add_child(here)
 	var after: Dictionary = window.missions.next_after(run.engine.report()) if _ended and run.engine.ended() else {}
 	if not after.is_empty():

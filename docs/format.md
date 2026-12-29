@@ -180,6 +180,7 @@ For missions in which leading from above is the game itself: only so many men, o
 - **Orders** (`"do": "order"`) go only to those who were brought in for this role, to whoever it has given an order before, and to the player's own men.
 - **Limits in a role are that role's own,** also what it has used up. Limits in the scenario are one pool for everybody who has Gods Eye View without a role for it.
 - **A role with limits doesn't take the free Gods Eye View from the host.** Write `"gods_eye": "no"` in the scenario if nobody else should have it.
+- **When nobody is left:** men who could still be sent don't keep the battle going. Without `"wiped_out": "goes_on"` it is lost 10 seconds after the players have nobody left to lead. With it, let an event say when it is lost.
 - **Taking back** gives back what was paid.
 - **A help of your own** needs no word here: a `called` event for this role, with a condition such as `=supplies >= 20`, and `add` with -20 as its first step.
 - **Harder or easier:** `set` the number at the start, by the value `difficulty`.
@@ -582,6 +583,8 @@ A sound without a `kind` is played as it always was.
 ```
 
 Nobody notices, shoots, gives up or calls for something by themselves either. For that there are `{ "at": "2:00", "notice": "lookout", "what": "platoon", "how": "seen", "count": 3 }` (`"how": "no"` when they lose sight), `{ "at": "2:10", "shoot_at": "orlov", "for": "0:05" }`, `{ "at": "3:00", "wound": "orlov" }` `{ "at": "3:10", "capture": "guards" }`, `{ "at": "3:30", "run_low": "platoon" }` (until a `resupply`), `{ "at": "3:40", "ruin": "depot" }` (the buildings in that place come down) and `{ "at": "4:00", "call": "smoke" }`, with the name of the event that waits for the call.
+
+**Somebody above** with [limits](#limits) does something and pays for it: `{ "at": "2:00", "above": "squads", "by": "god", "units": ["rifles"], "place": "wall", "as": "helpers" }`. `above` is a name under `can`, `by` the role. Without `by` the limits of the scenario count, or else those of the only role that has such an entry. `units`, `group` and `place` are what the action needs, `side` is somebody else's side, and `as` names the group that comes, so that later lines can speak of it. What the limits don't allow at that moment doesn't happen, and the dry run fails. `"refused": true` expects exactly that. Prices and answers come from `gods_eye/limits.gd`, as in the battle.
 
 A mission of a campaign can be tried with what happened before: `"remember": { "trucks_saved": 2 }` and `"gone": ["orlov"]`. Under `expect`, `remember` says what it has to leave behind. `"achieved": ["clean_hands"]` names achievements that have to be earned by then.
 

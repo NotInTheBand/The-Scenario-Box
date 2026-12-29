@@ -963,6 +963,7 @@ func _try(with: Dictionary) -> Dictionary:
 # With `by_itself` the players' part is played, too, and what it does is added to the plan.
 func _played(script: GDScript, pack: Dictionary, plan: Dictionary, by_itself: bool) -> Dictionary:
 	var run: RefCounted = script.new()
+	run.know_limits(load_part.call("story/from_above.gd"), load_part.call("gods_eye/limits.gd"))
 	var player: RefCounted = null
 	if by_itself:
 		plan.merge({"then": [], "answers": {}})

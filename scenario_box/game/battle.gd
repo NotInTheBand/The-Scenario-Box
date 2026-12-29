@@ -325,6 +325,8 @@ func _take_notes(message: Dictionary) -> bool:
 		_problem(why)
 		return false
 	_noted = story
+	if story.start.has("carry"):     # the note on the page doesn't have it
+		_start["carry"] = story.start.carry
 	return true
 
 
@@ -522,7 +524,7 @@ func _set_up(run: int) -> void:
 	if not _noted.is_empty() and not _engine.is_whole(from.engine):
 		await _give_up("The story in this save is damaged.")
 		return
-	_windows = saves.windows_of(_noted)
+	_windows = saves.windows_of(_start if _noted.is_empty() else _noted, _s.get("seats", {}))
 	var why: String = await companions.ready(_s, _about(), _noted.get("states", {}), _windows)
 	if run != _run:
 		return
@@ -542,7 +544,16 @@ func _set_up(run: int) -> void:
 # What a companion hears about the battle, besides its own data and state.
 func _about() -> Dictionary:
 	return {"scenario": str(_start.get("scenario", "")), "seat": own_seat(), "seats": [own_seat()] + others_there(), "difficulty": str(_picked().get("difficulty", "normal")), "clock": _clock,
-		"players": 1 + (_start.others.size() if _start.get("others") is Array else 0), "test": _start.get("test") == true}
+		"players": 1 + (_start.others.size() if _start.get("others") is Array else 0), "test": _start.get("test") == true, "carried": _start.get("carry", {})}
+
+
+## Why the battle can't go over to this scenario of the same pack, or "".
+func why_not_to(scenario_: String) -> String:
+	if is_ != Is.RUNNING or _adopted:
+		return "No battle of a scenario is running."
+	if _start.get("test") == true:
+		return "A try from the editor stays in its own scenario."
+	return "" if _reader.scenarios.has(scenario_) else "This pack has no scenario \"%s\"." % scenario_.left(60)
 
 
 # --- From a later moment -----------------------------------------------------------------------
@@ -1250,7 +1261,9 @@ func save(place: String) -> void:
 	var windows: Dictionary = await companions.window_parts() if run == _run else {}
 	if run == _run and is_ == Is.RUNNING:
 		if companions.has_way():
-			_windows = windows
+			_windows = saves.windows_of({"windows": windows}, _s.get("seats", {}))
+			if _windows.size() < windows.size():
+				log_line.emit("What some windows wanted to keep was too much for the save.")
 		var handed: Dictionary = companions.states(_s)
 		if handed.why != "":
 			why = handed.why
@@ -1566,7 +1579,7 @@ func _take_over(story: Dictionary) -> String:
 	if story.has("lacks"):
 		return str(story.lacks).left(400)
 	var run := _run
-	_windows = saves.windows_of(story)
+	_windows = saves.windows_of(story, _s.get("seats", {}))
 	why = await companions.ready(_s, _about(), story.get("states", {}), _windows)
 	if run != _run:
 		return ""                    # the player has left meanwhile

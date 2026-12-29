@@ -6,6 +6,7 @@ extends RefCounted
 ## A companion is somebody else's code. It can be gone at any time, and it may answer with anything.
 
 signal closed                        # the Box is switched off or reloaded. A new door says HERE when it is back
+signal wants_to_go(to: Dictionary)   # {"scenario", "carry", "windows"}: the battle ends, and this scenario begins with what is handed over
 signal _gathered
 signal wants_save                    # a companion reached a point at which it wants the battle saved
 
@@ -21,6 +22,7 @@ var _is_id: Callable
 var _all := {}                       # id of a mod -> its object
 var _in := {}                        # those who heard that a battle is there -> their object
 var _next := 1                       # the next number for a man
+var _going := false                  # on the way to another scenario
 var _ready_now := {}                 # id -> true: it has said yes to this battle, so it may talk with the other computers
 var carrier                          # online/carrier.gd, while there can be a match
 var way                              # mod_way.gd, while the way between windows and battle is on. Whoever sets it calls its `tick`
@@ -125,6 +127,32 @@ func save() -> bool:
 	return true
 
 
+## In the battle: ends it and begins another scenario of the same pack, with everybody in the role they have. `carry` is what this mod
+## finds in `about.carried` over there. "" or why not. The battle goes on for a moment, two seconds at most, until every window has
+## handed over its part.
+func travel(id: String, scenario: String, carry := {}) -> String:
+	if not is_running() or not can_talk(id):
+		return "No battle is running in which \"%s\" plays along." % id.left(60)
+	if _going:
+		return "The way to another map has begun already."
+	var why: String = battle.why_not_to(scenario)
+	if why == "":
+		why = _saves.why_not_plain(carry)
+	if why == "":
+		_going = true
+		_go({"scenario": scenario, "carry": {id: carry.duplicate(true)}})
+	return why
+
+
+func _go(to: Dictionary) -> void:
+	var from := _in
+	to["windows"] = await window_parts()
+	while is_open() and battle.get("_saving") == true and is_same(from, _in):
+		await battle.get_tree().process_frame
+	if is_open() and is_same(from, _in) and _going:       # the battle may have ended meanwhile
+		wants_to_go.emit(to)
+
+
 ## Whether a battle of a scenario is there, also while it is still made ready.
 func is_running() -> bool:
 	return is_open() and battle._engine != null and not battle._adopted
@@ -201,7 +229,7 @@ func look_soon(id: String, board_: String) -> void:
 		way.look_soon(id, board_)
 
 
-## In the battle: something happened once. `to`: a number from `who`, a role, a side or "everyone". They hear `heard(what, with)`.
+## In the battle: something happened once. `to`: a number from `who`, {"seat": ...}, {"side": ...} or "everyone". They hear `heard(what, with)`.
 func tell_all(id: String, to, what: String, with := {}) -> void:
 	if has_way():
 		way.tell(id, to, what, with)
@@ -278,6 +306,7 @@ func ready(s: Dictionary, about: Dictionary, states := {}, parts := {}) -> Strin
 		all["data"] = mods[id].duplicate(true)
 		all["saved"] = states.has(id)
 		all["state"] = states[id].duplicate(true) if states.has(id) else {}
+		all["carried"] = about.get("carried", {}).get(id, {}).duplicate(true)
 		var why = await _call(id, "battle_ready", [all])
 		if why is String and why != "":
 			return why.left(400)
@@ -347,6 +376,7 @@ func left() -> void:
 		carrier.end()                    # so that they hear `gone` before it is over
 	if way != null:
 		way.end()
+	_going = false
 	var were := _in
 	_in = {}
 	_ready_now = {}

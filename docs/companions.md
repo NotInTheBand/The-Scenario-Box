@@ -179,7 +179,7 @@ The door has:
 | `board(id, board)` | window | What lies on it, as last heard. Only for reading |
 | `put_board(id, board, about)` | battle | `about.from(who)` gives what this person sees, `{key: {field: value}}`. `about.may(who)`: whether they may see it at all. `about.every`: seconds between two looks, 0.25 without it |
 | `look_soon(id, board)` | battle | Something on it has changed. Only what is different is sent |
-| `tell_all(id, to, what, with = {})` | battle | News: something that happened once, for example a shot. `to` is a number from `who.who`, a role, a side, or `"everyone"` |
+| `tell_all(id, to, what, with = {})` | battle | News: something that happened once, for example a shot. `to` is a number from `who.who`, `{"seat": "medic"}`, `{"side": "blue"}`, or `"everyone"` |
 | `answer(ticket, said)` | battle | For an `asked` that gave `null` |
 
 And your object can have these functions:
@@ -193,6 +193,8 @@ And your object can have these functions:
 | `window_back(kept)` | window | That, after going on from the save. It goes by the role, and nobody gets somebody else's |
 | `can_be_apart() -> bool` | both | Whether your mod is made for a battle in a program of its own. Without it the answer is no, and battles with your mod stay in one program. Everything works there, too |
 
+Requests and boards may be used from `battle_ready` and `guest_ready` on. What is asked before the line stands waits for it.
+
 - **`who`** is made by the Box and can be believed: `who`, `seat`, `side`, `name`, `leader` and `own` (the window beside the battle). Everything in `with` is a stranger's word. Look at the type, size and range of each value.
 - **Answers** have `ok`. A no has a `code` for your program and a `why` for the player. The Box's own codes: `wrong`, `not_yours`, `gone`, `no`, `busy`, `no_door` (nobody answers this), `lost` (the line broke, look at your board whether it was done) and `over`.
 - **Nothing is done twice,** also if the line breaks in the middle. So do everything of one request within `asked`, a trade between two people for example: both sides of it, or none.
@@ -200,3 +202,21 @@ And your object can have these functions:
 - **Plain data only,** and numbers come back as decimals: `3` arrives as `3.0`.
 - What somebody who comes later has to know belongs on a board, never in news.
 - `send` and `came` stay as they are, for whatever you want to pack yourself, such as places of many people twenty times a second.
+
+## From one map to the next
+
+**Comes with the same update.** Tried outside the game only (December 2026).
+
+`box.travel(id, scenario, carry) -> String` ends the battle and begins another scenario of the same pack, without a closing screen. `""` means that it is on its way, anything else says why not. Only the battle's half can do that.
+
+```gdscript
+var why: String = box.travel("my_mod", "map_2", {"version": 1, "maps": kept_maps, "bags": bags})
+```
+
+- Over there your `battle_ready` finds `carry` in `about.carried`. It is `{}` if the battle began in any other way, also for every other mod that plays along. It may be as large as your part of a save, and the same kinds of data.
+- **What a map remembers is yours.** Put what the old map was like into `carry` next to what all the other maps were like, and hand all of it on each time. The Box keeps nothing of a map that was left.
+- The battle goes on for a moment, two seconds at most, until every window has handed over its part (`window_save`). Then `battle_left` comes as always.
+- With others in a match, everybody comes back to the lobby for a moment and keeps their role if the new scenario has it, too. The next battle begins by itself as soon as all are there, after a minute without those who aren't. They can come in later. The host can choose something else meanwhile.
+- `"again"` in the new battle begins with the same `carry`, and a save has it, too.
+- **Nothing is saved by itself on the way.** Call `save()` first if a crash between two maps would lose too much. `travel` waits for a save that is under way.
+- It isn't there in a try from the editor.

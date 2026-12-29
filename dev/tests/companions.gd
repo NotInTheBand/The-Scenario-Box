@@ -33,6 +33,7 @@ class Battle extends Node:
 	func _units(n: String) -> Array: return _groups[n].men + _groups[n].vehicles
 	func time() -> float: return 12.0
 	func may_save() -> bool: return saving
+	func why_not_to(scenario: String) -> String: return "" if scenario == "map_2" else "There is no such map."
 
 ## A mod that plays along.
 class Friend extends RefCounted:
@@ -373,7 +374,7 @@ func test_window_and_battle() -> void:
 	check(got.size() == 2 and got[1] == {"ok": true, "verb": "buy", "seat": "medic"}, "asked and answered")
 	check(box.board("dead_end", "bags") == {"mine": {"seat": "medic"}}, "a board from battle_ready")
 	check(mod.back == [["back", {"page": 2.5}]], "the window gets back its own part, once: %s" % [mod.back])
-	box.tell_all("dead_end", "medic", "sold", {"n": 1.5})
+	box.tell_all("dead_end", {"seat": "medic"}, "sold", {"n": 1.5})
 	go.call()
 	check(mod.back[-1] == ["sold", {"n": 1.5}], "news")
 	go.call_deferred()
@@ -396,9 +397,47 @@ func test_window_and_battle() -> void:
 	end.end()
 
 
+func test_travelling() -> void:
+	var friend := Friend.new()
+	var other := Friend.new()
+	var s := {"with_mods": {"dead_end": {}, "quiet": {}}}
+	box.join("dead_end", friend)
+	box.join("quiet", other)
+	var went := []
+	box.wants_to_go.connect(func(to): went.append(to))
+	check(box.travel("dead_end", "map_2") != "", "not without a battle")
+	battle._engine = RefCounted.new()
+	check(box.travel("dead_end", "map_2") != "", "nor before it is ready")
+	check(await box.ready(s, {"carried": {"dead_end": {"echo": ["door"]}}}) == "", "ready")
+	check(friend.heard[-1][1].carried == {"echo": ["door"]} and other.heard[-1][1].carried == {}, "each gets its own from the map before")
+	check(box.travel("nobody", "map_2") != "" and box.travel("dead_end", "map_9") == "There is no such map." and box.travel("dead_end", "map_2", {"x": friend}) != "" and went.is_empty(), "what doesn't work")
+	var carry := {"echo": ["door", "car"]}
+	check(box.travel("dead_end", "map_2", carry) == "", "on the way")
+	check(went == [{"scenario": "map_2", "carry": {"dead_end": {"echo": ["door", "car"]}}, "windows": {}}], "what goes along: %s" % [went])
+	carry.echo.clear()
+	check(went[0].carry.dead_end.echo.size() == 2, "a copy")
+	check(box.travel("quiet", "map_2") != "", "only once")
+	box.left()
+	await box.ready(s, {})
+	check(box.travel("quiet", "map_2") == "" and went.size() == 2, "and from there again")
+
+
+func test_what_goes_along_in_a_save() -> void:
+	var one := story()
+	one.start["carry"] = {"dead_end": {"echo": [1, 2]}}
+	check(saves.write_notes(one, "0123456789abcdef") == "", "written")
+	check(saves.read_notes("0123456789abcdef").start.carry == {"dead_end": {"echo": [1, 2]}}, "read")
+	check(not FileAccess.get_file_as_string(HERE + "/0123456789abcdef.json").contains("echo"), "the page's note does without it")
+	one.start["carry"] = {"dead_end": 5}
+	saves.write_notes(one, "0123456789abcdef")
+	check(saves.read_notes("0123456789abcdef") == {}, "damaged")
+
+
 func test_windows_in_a_save() -> void:
-	check(saves.windows_of({}) == {} and saves.windows_of({"windows": 5}) == {}, "older and damaged saves")
-	check(saves.windows_of({"windows": {"medic": {"a": {"x": 1}}, "scout": {"a": 3}, 4: {}, "lead": []}}) == {"medic": {"a": {"x": 1}}}, "only what is whole")
+	var seats := {"medic": {}, "scout": {}, "lead": {}}
+	check(saves.windows_of({}, seats) == {} and saves.windows_of({"windows": 5}, seats) == {}, "older and damaged saves")
+	check(saves.windows_of({"windows": {"medic": {"a": {"x": 1}}, "scout": {"a": 3}, 4: {}, "lead": [], "gone": {"a": {}}}}, seats) == {"medic": {"a": {"x": 1}}}, "only what is whole, and only roles that there are")
+	check(saves.windows_of({"windows": {"medic": {"a": {"x": "x".repeat(600000)}}, "scout": {"a": {"x": "x".repeat(600000)}}}}, seats).keys() == ["medic"], "one limit for all together")
 
 
 func test_the_checker() -> void:

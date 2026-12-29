@@ -20,7 +20,7 @@ const MOST_LISTED := 1000      # notes that are looked at for the list of all sa
 ## Besides PARTS a story may have "above": what Gods Eye View remembers (`save` in gods_eye/mode.gd), and "states": what other mods
 ## handed over (`states` in game/companions.gd), id -> plain data. "windows" is what their windows kept, role -> {id: plain data}.
 ## What `start` said and a battle needs again.
-const START := ["scenario", "seat", "campaign", "mission", "remember", "chosen", "gone"]
+const START := ["scenario", "seat", "campaign", "mission", "remember", "chosen", "gone", "carry"]        # "carry": what other mods brought along from the map before, id -> plain data
 ## What a maker may change in a scenario without making a save useless: only words, and what is worked out from them.
 const ONLY_WORDS := ["title", "about", "briefing", "minutes", "tried_with", "sums", "told"]
 const PARTS := {"engine": TYPE_DICTIONARY, "start": TYPE_DICTIONARY, "groups": TYPE_DICTIONARY, "orders": TYPE_DICTIONARY, "shells": TYPE_ARRAY,
@@ -101,7 +101,7 @@ static func _only_ours(start: Dictionary) -> void:
 
 static func _is_start(start: Dictionary) -> bool:
 	return start.get("scenario") is String and ["seat", "campaign", "mission"].all(func(n): return start.get(n, "") is String) \
-		and ["remember", "chosen", "gone"].all(func(n): return start.get(n, {}) is Dictionary)
+		and ["remember", "chosen", "gone"].all(func(n): return start.get(n, {}) is Dictionary) and _are_states(start.get("carry", {}))
 
 
 ## Why this story can't go on with this scenario, or "". `s` comes from `for_play`.
@@ -172,14 +172,20 @@ static func _are_states(states: Variant) -> bool:
 	return states is Dictionary and states.keys().all(func(id): return id is String and states[id] is Dictionary)
 
 
-## What the windows of other mods had kept, without whatever is damaged: only how a window looked is lost with it.
-static func windows_of(story: Dictionary) -> Dictionary:
+## What the windows of other mods had kept, for the roles of this scenario. Whatever is damaged or beyond the limit for all together is
+## left out: only how a window looked is lost with it.
+static func windows_of(story: Dictionary, seats: Dictionary) -> Dictionary:
 	var out := {}
+	var left := MOST_STATE
 	var windows = story.get("windows")
 	if windows is Dictionary:
 		for seat in windows:
-			if seat is String and _are_states(windows[seat]):
-				out[seat] = windows[seat]
+			if not seat is String or not seats.has(seat) or not _are_states(windows[seat]):
+				continue
+			left -= to_text(windows[seat]).length()
+			if left < 0:
+				break
+			out[seat] = windows[seat]
 	return out
 
 
@@ -307,8 +313,10 @@ static func is_for_lobby(note: Dictionary, s: Dictionary) -> bool:
 ## Beside a battle that was just saved, or `notes` of one. False if it couldn't be written. `story.seats`: the roles with a player,
 ## never who they were.
 func write_note(id: String, story: Dictionary, place: String, notes := false) -> bool:
+	var start: Dictionary = story.start.duplicate()
+	start.erase("carry")                 # it can be large, and the save itself has it
 	return load_part.call("format/writer.gd").new().save(folder.path_join(place + ".json"), ({"notes": true} if notes else {}).merged(
-		{"version": VERSION, "id": id, "title": str(story.get("title", "")), "start": story.start, "print": story["print"], "clock": story.clock, "seats": story.get("seats", []), "made": Time.get_unix_time_from_system()}))
+		{"version": VERSION, "id": id, "title": str(story.get("title", "")), "start": start, "print": story["print"], "clock": story.clock, "seats": story.get("seats", []), "made": Time.get_unix_time_from_system()}))
 
 
 func forget_note(place: String) -> void:

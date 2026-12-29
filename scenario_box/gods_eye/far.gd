@@ -503,10 +503,10 @@ func _hear_mine(now: Dictionary) -> void:
 		if not _mine.on:
 			_opens = ""
 			return close(_mine.why if _mine.why != "" else "Gods Eye View was taken back.")
-	var steps: Dictionary = now.steps if now.get("steps") is Dictionary else {}
 	for which in ["undo", "redo"]:
-		var number = steps.get(which + "_step")
-		_mine[which] = {"text": _text(steps.get(which)), "step": int(number)} if (number is int or number is float and is_finite(number)) and number > 0 else {}
+		var step = now.get(which)
+		var number = step.get("step") if step is Dictionary else null
+		_mine[which] = {"text": _text(step.get("text")), "step": int(number)} if number is int or number is float and is_finite(number) else {}
 	_next_picture = minf(_next_picture, 0.05)
 
 

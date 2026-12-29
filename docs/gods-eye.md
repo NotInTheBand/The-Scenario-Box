@@ -279,9 +279,8 @@ For joined players to have the mode themselves, the lobby's part is built and sw
 - **A broken line** leaves the mode open with what was known last. The way says of each request whether it was done, wasn't, or that nobody knows, and `far.gd` never sends one again by itself. The way itself asks once more after `busy`, so whoever reads it here has waited already.
 - **Undo** names the step that stands on the button. If somebody has changed the same thing since, the battle says so, and a second press within 10 seconds takes it back all the same.
 - Whatever comes in was made by another computer. `one` in `pieces.gd` lets through only fields it knows, in their shape. A new field of the picture needs its line in `FIELDS`, or it doesn't cross.
+- For a role without soldiers, `open_by_itself()` is called once the briefing is over. It asks again for 20 s while somebody still loads, begins above the first group that players lead, and a key press goes first. Leaving it says `watch` in `closed`, and the panel tells how to come back up.
 - So far only units and orders. Triggers need the mission itself, which this window has only as it was at the start (`HERE_NOW`).
-
-For a role without soldiers, `open_by_itself()` is called once the briefing is over. It asks again for 20 s while somebody still loads, begins above the first group that players lead, and a key press goes first. Leaving it says `watch` in `closed`, and the panel tells how to come back up.
 
 ## Several people
 

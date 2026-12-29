@@ -139,7 +139,7 @@ class Fake extends RefCounted:
 	func rights() -> Dictionary: return {"on": on, "why": "" if on else "Anna has the mode now.", "may": may, "alone": false, "side": side}
 	func board(b: String) -> Dictionary:
 		if not on: return {"rights": rights()} if b == "eye.mine" else {}
-		if b == "eye.mine": return {"rights": rights(), "steps": {"undo": steps[-1][0], "undo_step": steps.size(), "redo": "", "redo_step": 0} if not steps.is_empty() else {}}
+		if b == "eye.mine": return {"rights": rights(), "undo": {"text": steps[-1][0], "step": steps.size()} if not steps.is_empty() else {}, "redo": {}}
 		return _pieces.cut(picture, {"ids": ids, "needed": ["bravo"], "number_of": func(n): return 4 if n == "#912" else 0})
 
 

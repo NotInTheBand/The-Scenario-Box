@@ -168,6 +168,20 @@ func _without_a_mouse() -> void:
 	ok("after a click on the left no key is written into the search", desk.layer == w._layer_rows.keys()[1] and w.get_viewport().gui_get_focus_owner() == null)
 
 
+## The mod manager and the Scenarios page open a mission in the same moment as the editor, which has no sizes yet then.
+func _opened_at_once() -> void:
+	print("--- a mission opened together with the editor")
+	var one: Dictionary = w.files.in_folders(w.examples).filter(func(o: Dictionary) -> bool: return o.name.contains("last_truck"))[0]
+	t.editor.close()
+	await t._wait(0.2)
+	t.editor.open()
+	t.editor.open_file(one.folder, one.name, true)
+	await t._wait(0.8)
+	var all: Vector2 = w.view.whole().size * w.view.zoom
+	ok("its map fills the room there is: %s of %s" % [all.round(), w.view.size], minf(w.view.size.x - all.x, w.view.size.y - all.y) < 60.0 and minf(w.view.size.x - all.x, w.view.size.y - all.y) >= 0.0)
+	await t.shot("opened-at-once")
+
+
 func _pages_fit() -> void:
 	var all: Array = w.files.by_campaign(w.files.in_folders(w.examples)).filter(func(o: Dictionary) -> bool: return o.name in ["house_call", "three_minutes_late", "hold_your_fire"])
 	ok("missions that stand in for one another share a number: %s" % [all.map(func(o: Dictionary) -> String: return "%d %s" % [o.number, o.name])],
@@ -345,6 +359,7 @@ func _more_missions() -> void:
 	await _beginnings()
 	await _guided()
 	await _handbook()
+	await _opened_at_once()
 	await _pages_fit()
 	await _every_thing_fits()
 	await _signs()

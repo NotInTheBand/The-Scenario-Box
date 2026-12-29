@@ -8,7 +8,7 @@ const STUCK := 300.0       # seconds without a step while a battle loads, until 
 # What nobody needs before the main menu stands there. First what the Scenarios page asks for.
 const LATER := ["format/reader.gd", "format/checker.gd", "format/map_check.gd", "format/script.gd", "format/check_job.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd",
 	"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "game/dismount.gd",
-	"format/media.gd", "game/country.gd", "game/hills.gd", "game/fords.gd", "game/fields.gd", "format/atlas.gd", "format/photos.gd"]
+	"format/media.gd", "game/country.gd", "game/hills.gd", "game/fords.gd", "game/fields.gd", "format/atlas.gd", "format/photos.gd", "game/second.gd"]
 # "share/packer.gd", and "game/surface.gd" and "game/troops.gd" for the walk view, come when they are first used. Few need them, and it takes long then anyway.
 # What Gods Eye View consists of, apart from everything in the folders `EYE_IN`. It is half of what the mod loads, and nobody can open it
 # at the main menu. One that is missing here still works, but then it is loaded together with others in one picture.
@@ -82,6 +82,7 @@ var _next_look := 0.0
 var _no_step := 0.0        # seconds since the loading battle said something
 var _hidden_notice := ""
 var _page_is := 0          # what the folders held when the page was filled
+var _choice: RefCounted      # solo.gd, see `_solo`
 var _eye_later := []       # and those of Gods Eye View
 var _has_eye := false      # it is there, or can't be
 var _is_prepared := false  # see `_prepare_page`
@@ -133,10 +134,8 @@ func _mod_init(the_api) -> void:
 		return "Leave the lobby or match first." if not _playing.has("others") and (_online() or api.is_in_match()) else ""
 	battle.pack_of = _pack_of
 	# One program is what everybody gets for now. The switch is only for tests.
-	var solo: RefCounted = _part("gods_eye/solo.gd").new()
-	solo.setup(null, api, settings)
-	battle.wants_second = func() -> bool: return _part("online/way_switch.gd").ON and solo.keeps_here() == ""
-	screens.two_programs = func() -> bool: return _part("online/way_switch.gd").ON and solo.can_choose()
+	battle.wants_second = func() -> bool: return _part("online/way_switch.gd").ON and _solo().keeps_here() == ""
+	screens.two_programs = func() -> bool: return _part("online/way_switch.gd").ON and _solo().can_choose()
 	battle.joining = func(): return online.joining if online != null else null
 	battle.said_so_far = screens.said_so_far
 	battle.music_began = screens.music_began
@@ -158,6 +157,14 @@ func _mod_init(the_api) -> void:
 	api.get_tree().root.files_dropped.connect(_dropped)
 	health.setup(battle, online)          # and once more with Gods Eye View, see `_finish_eye`
 	set_process(true)
+
+
+# What says whether the player's choice or another mod keeps a battle in this window.
+func _solo() -> RefCounted:
+	if _choice == null:
+		_choice = _part("gods_eye/solo.gd").new()
+		_choice.setup(null, api, settings)
+	return _choice
 
 
 # In the second program: the battle of a scenario, and nothing of ours that needs a window (docs/second-program.md).

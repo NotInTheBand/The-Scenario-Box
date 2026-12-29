@@ -2876,6 +2876,11 @@ func _stop_or_go_on(post: Dictionary, leads: Array) -> void:
 
 # --- Values
 
+## What a value of the mission is now, null if there is none of this name.
+func value(n: String):
+	return _value(n)
+
+
 func _value(n: String):
 	return _m["values"][n] if _m["values"].has(n) else _m.remember.get(n)
 

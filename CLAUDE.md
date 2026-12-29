@@ -312,7 +312,7 @@ What to know before changing them:
 - With others it needs a yes from everybody in the battle (`gods_eye/agreement.gd`, `docs/together.md`). An answer counts only for exactly what was asked, so whatever changes what the host may do has to be a new question. No match is refused over it: it is only off.
 - Who may order a group is asked in one place, `may_lead` in `battle.gd`. `game/reins.gd` only reads what units were told. It runs in every frame, so measure it after a change. Whatever gives a group to somebody else goes through the step `owner`, never straight to the game, or engine, queue and screen disagree.
 - **Colours** (`game/shades.gd`, the user's wish of 29 December 2026): what a player can't lead on their own side has a friendly colour and a frame, on each computer for itself. It asks `may_lead` on the host and the list from `not_theirs` on the others, and changes only pictures: never a unit's own fields, which the game's rules read. After a change run `dev/tests/shades.gd`. Not tried in the real game yet.
-- After a change run `dev/tests/gods_eye.gd`, `gods_eye_desk.gd`, `gods_eye_history.gd`, `gods_eye_control.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd`, `gods_eye_skirmish.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
+- After a change run `dev/tests/gods_eye.gd`, `gods_eye_desk.gd`, `gods_eye_limits.gd`, `gods_eye_history.gd`, `gods_eye_control.gd`, `gods_eye_story.gd`, `live.gd`, `gods_eye_view.gd`, `gods_eye_skirmish.gd` and `dev/tests/online.gd -- eye`, and for the lobby's part `dev/tests/online.gd` and `together.tscn`. Not tried in the real game yet (December 2026).
 
 ## Sending a scenario to joining players
 

@@ -409,6 +409,7 @@ class Desk extends RefCounted:
 	var said := []
 	func seat_of(who) -> String: return {0: "one", 1: "two", 2: "them"}.get(who, "")
 	func note(who, message: Dictionary) -> void: said.append([who, message.text])
+	func whoever_has(seat: String) -> int: return {"two": -1, "": -2}[seat]
 
 
 func test_words_for_every_order_around_a_unit() -> void:
@@ -473,6 +474,28 @@ func test_saving() -> void:
 	b.arrive("a")
 	pass_time(1)
 	same(b.orders.a.at, [200.0, 0.0], "and it goes on")
+
+
+# A save names seats, because the persons are others in the next match.
+func test_saving_what_a_friend_led() -> void:
+	b.s["seats"] = {"two": {}}
+	mode.desk = Desk.new()
+	mode.desk.acting = 1
+	act({"a": "own", "who": ["a"], "owner": "frozen"})
+	act({"a": "side_ai", "side": "east", "on": true})
+	mode.desk.acting = 0
+	act({"a": "own", "who": ["theirs"], "owner": "frozen"})
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(c.save()))
+	same([saved.by, saved.side_by], [{"a": "two"}, {"east": "two"}], "the seat of whoever led them, and nothing about the host")
+	c.load_state(saved)
+	check(-1 in c.holders() and 0 in c.holders() and not 1 in c.holders(), "nobody's yet: %s" % [c.holders()])
+	c.hand_over(-1, 7)
+	same([c._by, c._side_by], [{"a": 7}, {"east": 7}], "then of whoever has the seat")
+	c.load_state(saved.merged({"by": {"a": "nobody", "theirs": 5, "gone": "two"}, "side_by": []}, true))
+	same([c._by, c._side_by], [{"a": -2, "theirs": -2}, {}], "a damaged one: they wait for nobody")
+	c.give_back_from(-2)
+	pass_time(1)
+	same([b.owners.a, b.owners.theirs], ["player", "player"], "and go back")
 
 
 func test_a_damaged_save() -> void:

@@ -36,7 +36,7 @@ way.answer(ticket, answer)                             # within a minute
 way.ear("eye", func(who, what, with))                  # hints
 way.put_board("eye", {"from": func(who) -> Dictionary, "may": func(who) -> bool, "every": 0.25})
 way.look_soon("eye")                                   # something has changed
-way.tell(to, "eye.called", {...})   way.hint(to, ...)  # `to`: a number, a seat, a side or "everyone"
+way.tell(to, "eye.called", {...})   way.hint(to, ...)  # `to`: a number, {"seat": ...}, {"side": ...} or "everyone"
 way.windows() -> {number: who}
 way.no("gone", "That unit isn't there any more.")      # an answer that says no
 ```
@@ -54,6 +54,7 @@ An answer is `{"ok": true, ...}` or `{"ok": false, "code", "why"}`. `why` is for
 - **A large board comes in parts,** first what the window cares for, then the rest in turn. `has_board` and `has_in` say yes only once all of it is there.
 - **Busy is asked once more.** If a door answers `busy`, it has done nothing. The window tries again after a second, and what was asked meanwhile waits behind it. Whoever asked hears `busy` only if that fails too, or if a newer request has gone through already. So no screen needs to do this itself.
 - **Answers and news don't stand behind boards.** So an answer can be there before the board shows it: ask `has_in`.
+- **One limit for each player,** 48 KB a second for all of ours together. Answers and news go first, then what mods send (`carrier.gd` tells `spent`), and boards get the rest, but at least 4 KB. If the line itself is slow, boards give way by themselves.
 - **News reach whoever is there.** Whoever comes later, or was away, gets the boards. So what stays belongs on a board.
 - **Everything comes as out of a file:** whole numbers as 5.0, also for the window beside the battle. Only plain data gets through (`is_plain`).
 

@@ -30,14 +30,14 @@ const HERE := 1.0                    # seconds between two signs of life
 const EXTRA := 2.0                   # whoever hears allows this much more, because packets arrive in heaps
 const MOST_WAITING := 1024 * 1024    # bytes in the first lane that couldn't be sent yet
 const MOST_DEEP := 32
-const AT_HAND := 256.0 * 1024        # bytes at once after a quiet time
-const BOARDS_AT_HAND := 96.0 * 1024
+const AT_HAND := 96.0 * 1024         # bytes at once after a quiet time
+const BOARDS_LEAST := 4.0 * 1024      # bytes in a second that boards get, whatever else is sent
 
 var number := 0                      # both ends have the same, so that nothing from an older line counts
 var send: Callable                   # (bytes, sure)
-var rate := 64.0 * 1024              # bytes in a second that this end sends in the first lane
-var rate_boards := 24.0 * 1024       # and for boards. The game itself needs most of the line
-var hears := 88.0 * 1024             # and that the other end may
+var rate := 48.0 * 1024              # bytes in a second for all that goes to this other end, also by other ways (`spent`). First
+									# requests, answers and news, and boards get what is left. The game needs the rest of the line
+var hears := 56.0 * 1024             # and that the other end may
 var most := [64 * 1024, 64 * 1024]   # bytes of one message that this end takes, for each lane
 var most_out := [512 * 1024, 512 * 1024]
 var broken := ""                     # why the line can't go on. Whoever has it throws it away then
@@ -58,8 +58,10 @@ var _parts := [PackedByteArray(), PackedByteArray()]
 var _looks := [[0, false, false], [0, false, false]]      # how deep, in a text, skip the next letter
 var _room := float(ROOM)
 var _halved := -INF
-var _may := [AT_HAND, BOARDS_AT_HAND]
-var _may_hear := (AT_HAND + BOARDS_AT_HAND) * EXTRA
+var _may := AT_HAND                  # bytes that may go now, after everything that went
+var _may_first := AT_HAND            # the same for the first lane, which waits for nothing but itself
+var _may_boards := 0.0               # for boards, although nothing is left
+var _may_hear := AT_HAND * EXTRA
 var _said := 0.0                     # seconds until the next sign of life
 var _news := false                   # something came that the other end doesn't know of
 var _hint := 0
@@ -112,8 +114,14 @@ func hint(message: Dictionary) -> bool:
 	_hint += 1
 	var b := head(HINT, number, HEAD + 4)
 	b.encode_u32(HEAD, _hint)
+	spent(b.size() + bytes.size())
 	send.call(b + bytes, false)
 	return true
+
+
+## Something else of ours went to the same player, so there is less left for boards.
+func spent(bytes: int) -> void:
+	_may = maxf(_may - bytes, -rate * 2.0)
 
 
 ## Whether the next board may be made ready: the last one is out of the house. So nothing old ever waits in a queue.
@@ -137,15 +145,16 @@ func tick(seconds: float) -> void:
 		return
 	_clock += seconds
 	quiet += seconds
-	_may[FIRST] = minf(_may[FIRST] + rate * seconds, AT_HAND)
-	_may[BOARDS] = minf(_may[BOARDS] + rate_boards * seconds, BOARDS_AT_HAND)
-	_may_hear = minf(_may_hear + hears * EXTRA * seconds, (AT_HAND + BOARDS_AT_HAND) * EXTRA)
+	_may = minf(_may + rate * seconds, AT_HAND)
+	_may_first = minf(_may_first + rate * seconds, AT_HAND)
+	_may_boards = minf(_may_boards + BOARDS_LEAST * seconds, BOARDS_LEAST)
+	_may_hear = minf(_may_hear + hears * EXTRA * seconds, AT_HAND * EXTRA)
 	for lane in [FIRST, BOARDS]:
 		if not _way[lane].is_empty() and quiet < HERE * 3.0 and _clock - _way[lane][0][2] > STUCK:
 			broken = "Something was lost on its way."
 			return
 		var most_on_way: float = ON_WAY if lane == FIRST else _room
-		while not _out[lane].is_empty() and _may[lane] > 0.0 and (_way[lane].is_empty() or _way_bytes[lane] + _out[lane][0][0].size() <= most_on_way):
+		while not _out[lane].is_empty() and (_may_first > 0.0 if lane == FIRST else maxf(_may, _may_boards) > 0.0) and (_way[lane].is_empty() or _way_bytes[lane] + _out[lane][0][0].size() <= most_on_way):
 			_send_piece(lane)
 	_said -= seconds
 	if _news or _said <= 0.0:
@@ -167,7 +176,11 @@ func _send_piece(lane: int) -> void:
 	_way[lane].append([_next[lane], size, _clock])
 	_way_bytes[lane] += size
 	_next[lane] += 1
-	_may[lane] -= size + PIECE_HEAD
+	if lane == FIRST:
+		_may_first -= size + PIECE_HEAD
+	elif _may <= 0.0:
+		_may_boards -= size + PIECE_HEAD
+	spent(size + PIECE_HEAD)
 	send.call(b + piece[0], true)
 
 

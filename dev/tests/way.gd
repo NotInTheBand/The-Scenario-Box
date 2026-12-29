@@ -472,7 +472,7 @@ func test_news_and_hints() -> void:
 		x[1].hinted.connect(func(what, with): got[x[0]].append(["hint", what, with]))
 	_go(1.5)
 	battle.tell("everyone", "eye.x", {"n": 1})
-	battle.tell("medic", "eye.seat"); battle.tell("blue", "eye.side"); battle.tell(0, "eye.own"); battle.tell(2, "eye.two"); battle.tell("", "eye.nobody")
+	battle.tell({"seat": "medic"}, "eye.seat"); battle.tell({"side": "blue"}, "eye.side"); battle.tell({"seat": "medic", "side": "blue"}, "eye.nobody"); battle.tell({}, "eye.nobody"); battle.tell("medic", "eye.nobody"); battle.tell(0, "eye.own"); battle.tell(2, "eye.two"); battle.tell("", "eye.nobody")
 	_go()
 	_check("to whom: %s" % got, got.a.map(func(x): return x[0]) == ["eye.x", "eye.side"] and got.b.map(func(x): return x[0]) == ["eye.x", "eye.seat", "eye.two"] and got.c.map(func(x): return x[0]) == ["eye.x", "eye.side", "eye.own"])
 	var ears := []
@@ -621,6 +621,30 @@ func test_a_slow_line() -> void:
 	_check("answers don't stand behind boards: %s" % times[-1], times[-1] < 4.0 and times[15] < 2.0)
 	_go(12.0)
 	_check("the newest state is there", w.board("eye") == S.line.unpack(S.line.pack({"m": "x", "t": things})).t)
+
+
+func test_one_limit_for_all() -> void:
+	# Mods and news need more than there is. Boards still get a little, and all of ours stays below the limit.
+	var w = _far(501, 76)
+	for i in 300: things["g%d" % i] = {"men": 8, "why": "x".repeat(100)}
+	w.want("eye")
+	_go(1.5)
+	var kb := {}
+	for mods in [0, 26, 60]:
+		var at: int = net[1].sent
+		for i in 600:
+			for t in things.values(): t.men = luck.randi_range(1, 9999); t.why = "%d" % luck.randi() + "x".repeat(100)
+			battle.spent(501, int(mods * 1024 * STEP))
+			if i == 200: at = net[1].sent       # what was at hand is used up
+			_go(STEP)
+		kb[mods] = (net[1].sent - at) / 1024.0 / (400 * STEP)
+	print("  the way sends %.1f KB a second, %.1f beside 26 KB of mods, %.1f beside 60 KB" % [kb[0], kb[26], kb[60]])
+	_check("48 in all: %s" % kb, kb[0] > 30 and kb[0] < 49 and kb[26] > 18 and kb[26] < 23 and kb[60] > 3 and kb[60] < 5)
+	var from := Wire.clock
+	var got := _ask(w, "eye.x")
+	while got.is_empty() and Wire.clock < from + 20.0: _go(STEP)
+	print("  an answer after %.2f s then" % (Wire.clock - from))
+	_check("an answer comes all the same", got.size() == 1 and Wire.clock - from < 0.5)
 
 
 func test_a_real_connection() -> void:

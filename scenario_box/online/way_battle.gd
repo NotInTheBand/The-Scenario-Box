@@ -145,7 +145,7 @@ func tick(seconds: float) -> void:
 
 # --- News, hints and answers ------------------------------------------------------------------------
 
-## To somebody's number, a seat, a side or "everyone". What somebody who comes later has to know belongs on a board.
+## To somebody's number, {"seat": ...}, {"side": ...} or "everyone". What somebody who comes later has to know belongs on a board.
 func tell(to, what: String, with := {}) -> void:
 	for peer in _whom(to):
 		if not _lines[peer].line.put(line_script.FIRST, {"m": "news", "what": what, "with": with}):
@@ -167,6 +167,12 @@ func answer(ticket: Dictionary, what: Dictionary) -> void:
 		return
 	k.open.erase(ticket.n)
 	_reply(ticket.key, ticket.n, what)
+
+
+## Something of ours went to a player by another way (carrier.gd), so that all of it together stays below one limit.
+func spent(peer: int, bytes: int) -> void:
+	if peer != 0 and _lines.has(peer):
+		_lines[peer].line.spent(bytes)
 
 
 ## Everybody who is there: number -> who.
@@ -198,7 +204,7 @@ func line_of(who: int) -> Dictionary:
 func _whom(to) -> Array:
 	return _lines.keys().filter(func(peer) -> bool:
 		var w := _who(_lines[peer].key)
-		return not w.is_empty() and (to is String and to == "everyone" or to is int and to == w.who or to is String and to != "" and (to == w.seat or to == w.side)))
+		return not w.is_empty() and (to is String and to == "everyone" or to is int and to == w.who or to is Dictionary and not to.is_empty() and to.get("seat", w.seat) == w.seat and to.get("side", w.side) == w.side))
 
 
 # --- Who is there -----------------------------------------------------------------------------------

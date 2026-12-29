@@ -130,14 +130,17 @@ func travel(folder: String, name_: String, start_: Dictionary) -> void:
 	for n in cast.roles:
 		had[n] = cast.roles[n].duplicate(true)
 	var by_host: bool = cast.by_host
+	eye.sets_out()
 	choose(folder, name_)
 	if scenario != name_ or pack != folder:
+		eye.arrives()
 		return
 	for n in had:
 		if _people.has(had[n].id) and cast.role_of(had[n].id) != n and cast.give(had[n].id, n):
 			cast.keep(had[n].id, had[n].kept)
 	cast.by_host = by_host
 	_look()
+	eye.arrives()
 	_trip = {"left": TRIP, "start": start_, "tried": ""}
 
 

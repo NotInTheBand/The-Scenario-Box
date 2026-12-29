@@ -83,8 +83,8 @@ func arrives() -> void:
 	if not _on_the_way:
 		return
 	_on_the_way = false
-	if _next_of != "" and _in_words(_list()) != question().substr(question().find(".") + 1):
-		_ask()
+	if _next_of != "":
+		_look_anew()                   # somebody less than before needs no new yes here either
 
 
 ## The host, before there is a scenario: what they would like to have, as far as it allows that.

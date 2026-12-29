@@ -157,8 +157,6 @@ Whoever plays alone, or the host of a lobby, can change the running battle from 
 
 ### Limits
 
-**Not built yet:** the list of words, the checker and `gods_eye/limits.gd` know them, the battle doesn't. Until it does, the checker refuses them.
-
 For missions in which leading from above is the game itself: only so many men, only so many shells. In place of `"yes"` or a list stands an object, in the scenario or in a role.
 
 ```json

@@ -141,6 +141,8 @@ func _mine(who: Dictionary) -> Dictionary:
 	for which in ["undo", "redo"]:
 		if int(mine.steps.get(which + "_step", 0)) > 0:
 			out[which] = {"text": mine.steps[which], "step": mine.steps[which + "_step"]}
+	if mine.has("limits"):                 # what is left of what the maker gave this role
+		out.limits = mine.limits
 	return out
 
 

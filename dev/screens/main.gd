@@ -1580,6 +1580,11 @@ func _story_from_above(seat: String) -> void:
 	screens.cover_goals(false)
 	await _wait(0.1)
 	_check("back below, all is where it was, as %s" % seat, talk._goals_box.visible and talk._goals_list.visible and talk._goals_box.offset_top == talk.GOALS_TOP)
+	if made_for_it:
+		for i in 5:
+			screens.show({m = "call", call = "more%d" % i, state = "ready", text = "Get the wounded up, new ammunition"})
+		await _wait(0.3)
+		_check("with many calls the last one is still in the window", talk._goals_box.get_global_rect().end.y <= get_viewport().get_visible_rect().size.y)
 
 
 func _words_in(box: Node) -> Array:

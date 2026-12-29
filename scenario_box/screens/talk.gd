@@ -176,7 +176,7 @@ func _keep_in() -> void:
 		return
 	_keeping = true
 	while is_inside_tree() and is_instance_valid(_goals_box) and _tight < 5 and _goals_box.visible:
-		if _goals_box.get_combined_minimum_size().y <= get_viewport().get_visible_rect().size.y - GOALS_TOP - 10.0:
+		if _goals_box.get_combined_minimum_size().y <= get_viewport().get_visible_rect().size.y - (TOP_ABOVE if from_above else GOALS_TOP) - 10.0:
 			break
 		_tight += 1
 		for name in _call_buttons:
@@ -848,6 +848,8 @@ func _show_boxes() -> void:
 		top = maxf(TOP_ABOVE, right_taken + 12.0)
 		# The least of it, or it would lie over the whole height. Who is chosen goes first if there isn't room for both.
 		_goals_box.visible = from_above and (_counters_list.visible or _calls_box.visible) and (right_taken == 0.0 or top + _goals_box.get_combined_minimum_size().y <= _root.get_viewport_rect().size.y - 12.0)
+	elif from_above:                           # many calls: up, but only as far as they need
+		top = clampf(_root.get_viewport_rect().size.y - 12.0 - _goals_box.get_combined_minimum_size().y, TOP_ABOVE, GOALS_TOP)
 	_goals_box.offset_top = top
 	_goals_box.reset_size.call_deferred()
 

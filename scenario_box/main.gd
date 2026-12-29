@@ -7,7 +7,7 @@ const MINE := "user://scenario_box/mine"      # what the player builds
 const STUCK := 300.0       # seconds without a step while a battle loads, until we give up
 # What nobody needs before the main menu stands there. First what the Scenarios page asks for.
 const LATER := ["format/reader.gd", "format/checker.gd", "format/map_check.gd", "format/script.gd", "format/check_job.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd",
-	"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "game/dismount.gd", "game/surface.gd"]
+	"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "game/dismount.gd", "game/surface.gd", "format/atlas.gd", "format/photos.gd"]
 # What Gods Eye View consists of, apart from everything in the folders `EYE_IN`. It is half of what the mod loads, and nobody can open it
 # at the main menu. One that is missing here still works, but then it is loaded together with others in one picture.
 const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_view.gd", "game/marks.gd", "game/tags.gd", "game/spare.gd", "screens/editor/symbols.gd",
@@ -43,8 +43,18 @@ var health: RefCounted     # which parts an update of the game has switched off
 var dismount: RefCounted   # the line to Dismount, whose window a scenario can switch on. Null until `_ask_dismount`
 var radio: RefCounted      # the line to Defilade - Radio, which plays all our sound, and may not be there
 var manager: RefCounted    # the line to our mod manager, which may not be there
-var photos: RefCounted     # and pictures of them from above
-var atlas: RefCounted      # copies of the maps the player has seen, for the World Editor
+# Copies of the maps the player has seen, for the World Editor, and pictures of them from above. Both are made when somebody first asks.
+var atlas: RefCounted:
+	get:
+		if atlas == null:
+			atlas = _part("format/atlas.gd").new()
+		return atlas
+var photos: RefCounted:
+	get:
+		if photos == null:
+			photos = _part("format/photos.gd").new()
+			photos.atlas = atlas
+		return photos
 var words_list := {}
 var heard: RefCounted      # hands out everything that plays something
 var media: RefCounted      # sounds and pictures of the scenarios, looked through and ready
@@ -333,7 +343,7 @@ func _load_parts() -> bool:
 	words_list = api.load_json("format/words.json", {})
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/map_data.gd",
-			"screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd",
+			"screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd",
 			"format/media.gd", "format/language.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
 		if _part(path) == null:
 			return false
@@ -370,9 +380,6 @@ func _load_parts() -> bool:
 	library.saves = saves
 	diary = _part("care/diary.gd").new()
 	health = _part("care/health.gd").new()
-	atlas = _part("format/atlas.gd").new()
-	photos = _part("format/photos.gd").new()
-	photos.atlas = atlas
 	media = _part("format/media.gd").new()
 	settings = _part("settings.gd").new()
 	settings.writer = _part("format/writer.gd")
@@ -622,6 +629,7 @@ func _add_eye() -> void:
 	battle.above = eye.save
 	eye.log_line.connect(_note)
 	online.watch(eye)
+	online.eye.looks_down = func() -> bool: return _above() != null and _above().is_open()
 	online.eye.not_yours.connect(func() -> void: screens.tell_briefly(screens.look.say("eye.not_yours")))
 	screens.signs_there = func() -> Array: return _above().view.signs_there() if _above() != null and _above().view != null else []
 	eye_screen = _screen_for(eye)

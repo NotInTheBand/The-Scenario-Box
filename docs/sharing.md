@@ -20,7 +20,7 @@ All three lead to the same entry on the Scenarios page, and the same progress, b
 2. The Box looks through all of it before it asks anything: name, maker, version, what is in it, and what has changed since the version that is here. A big one takes seconds. The game goes on meanwhile, and **Stop** gives it up.
 3. **Add** or **Update**. The page opens with that scenario chosen.
 
-Copying the unpacked folder into `mods` works as before. If a scenario lies there still packed, or one folder too deep, the page says so and offers to add it from there.
+Copying the unpacked folder into `mods` works as before. If a scenario lies there still packed, or one folder too deep, the page says so and offers to add it from there. It says nothing if the same version is on the page already, because many leave the .zip beside its unpacked folder, and nothing about the Box's own download.
 
 | What it finds | What it says and offers |
 | --- | --- |
@@ -49,7 +49,7 @@ In `user://scenario_box`:
 | `adding/` | while one is being looked at. Emptied each time |
 | `shared/` | the files a maker made, and `<id>-picture.png`, the picture chosen for the page. `shared.json` remembers the last version of each pack and `maker.json` the maker's name |
 
-If the same id is in `mods` too, the one added here counts, unless the one in `mods` has a higher version.
+If the same id is in `mods` too, the one added here counts, unless the one in `mods` has a higher version. That goes by the folder's name. If that can't be an id, such as `camp-0.3`, it goes by id and maker in its `mod.json`.
 
 ## What a maker does
 

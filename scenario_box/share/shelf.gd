@@ -81,7 +81,7 @@ func places(from_mods: Array) -> Array:
 		added[id] = card("%s/added/%s" % [home, id])
 	var out := []
 	for place in from_mods:
-		var id: String = place.folder.trim_suffix("/").get_file()
+		var id := _twin_of(place.folder, added)
 		if added.has(id) and FileAccess.file_exists(place.folder.path_join("pack.json")):
 			if versions.compare(card(place.folder).version, added[id].version) <= 0:
 				continue
@@ -90,6 +90,19 @@ func places(from_mods: Array) -> Array:
 	for id in added:
 		out.append({"folder": "%s/added/%s" % [home, id], "name": added[id].name if added[id].name != "" else id, "added": {"before": before(id)}})
 	return out
+
+
+# Under which id the same scenario would lie among the added ones. A folder in mods may have a name that we can't give, such as camp-0.3.
+# Then its mod.json says it, and the maker has to be the same.
+func _twin_of(folder: String, added: Dictionary) -> String:
+	var at: String = folder.trim_suffix("/").get_file()
+	if load_part.call("send/parcel.gd").is_name(at):
+		return at
+	var c := card(folder)
+	for id in added:
+		if added[id].id == c.id and added[id].author.to_lower() == c.author.to_lower():
+			return id
+	return ""
 
 
 ## The version before this one, or "" if there is none. "?" if it doesn't say.
@@ -107,7 +120,9 @@ func is_added(folder: String) -> bool:
 
 
 ## Scenarios in the mods folders that don't work there yet: still packed, or one folder too deep. Gives their paths.
-func waiting(dirs: Array) -> Array:
+## `from_mods` as in `places`: whoever unpacks a .zip by hand often leaves it lying beside the folder, and nothing waits then.
+func waiting(dirs: Array, from_mods := []) -> Array:
+	var here_already := places(from_mods).map(func(place): return card(place.folder).merged({"at": place.folder.trim_suffix("/").get_file()}))
 	var out := []
 	var looked := 0
 	for d in dirs:
@@ -117,7 +132,7 @@ func waiting(dirs: Array) -> Array:
 		for n in dir.get_files():
 			if n.get_extension().to_lower() == "zip" and looked < MOST_WAITING:
 				looked += 1
-				if _is_scenario_zip(str(d).path_join(n)):
+				if _is_scenario_zip(str(d).path_join(n), here_already):
 					out.append(str(d).path_join(n))
 		for n in dir.get_directories():
 			var here: String = str(d).path_join(n)
@@ -125,18 +140,19 @@ func waiting(dirs: Array) -> Array:
 				continue
 			for inside in Array(DirAccess.get_directories_at(here)).slice(0, MOST_WAITING):
 				var one := here.path_join(inside)
-				if FileAccess.file_exists(one.path_join("pack.json")) and FileAccess.file_exists(one.path_join("mod.json")) and not _is_here(card(one)):
+				if FileAccess.file_exists(one.path_join("pack.json")) and FileAccess.file_exists(one.path_join("mod.json")) and not _is_here(card(one), here_already):
 					out.append(one)
 	return out
 
 
 # Looks only at the list and the one small file, and only again when the .zip was changed.
-func _is_scenario_zip(path: String) -> bool:
+func _is_scenario_zip(path: String, here_already: Array) -> bool:
 	var when := FileAccess.get_modified_time(path)
 	if _waiting_known.get(path, [0])[0] != when:
 		var cards := []
 		var zip = load_part.call("share/unzip.gd").new()
-		if zip.open(path):
+		# The packs inside of the Box's own download came with it.
+		if zip.open(path) and _box_in({"names": zip.names, "read": zip.bytes}) == "none":
 			for n in zip.names:
 				var mod: String = n.get_base_dir().path_join("mod.json")
 				if n.get_file() == "pack.json" and zip.names.get(mod, MOST_CARD + 1) <= MOST_CARD:
@@ -147,13 +163,12 @@ func _is_scenario_zip(path: String) -> bool:
 						break
 			zip.close()
 		_waiting_known[path] = [when, cards]
-	return _waiting_known[path][1].any(func(c): return not _is_here(c))
+	return _waiting_known[path][1].any(func(c): return not _is_here(c, here_already))
 
 
-func _is_here(c: Dictionary) -> bool:
-	return ids().any(func(id):
-		var has := card("%s/added/%s" % [home, id])
-		return (has.id == c.id or id == c.id) and load_part.call("share/versions.gd").compare(c.version, has.version) <= 0)
+func _is_here(c: Dictionary, here_already: Array) -> bool:
+	return here_already.any(func(has):
+		return (has.id == c.id or has.at == c.id) and load_part.call("share/versions.gd").compare(c.version, has.version) <= 0)
 
 
 # --- Looking at something new
@@ -246,7 +261,7 @@ func _unpacked(paths: Array) -> Dictionary:
 			if out.packs.size() >= MOST_PACKS or tried > MOST_TRIED:
 				out.wrong.append(_wrong(path, "too_many"))
 				break
-			var pack := _stage(from, root, str(path), "%d/%d" % [_turn, out.packs.size()])
+			var pack := _stage(from, root, str(path), "%d/%d" % [_turn, tried])
 			if pack.has("why"):
 				out.wrong.append(_wrong(path, pack.why, pack.get("with", {})))
 				continue
@@ -442,7 +457,7 @@ func _judge(pack: Dictionary, job: RefCounted) -> void:
 	if old.is_empty():
 		return
 	pack["had"] = {"version": old.version, "author": old.author, "place": old.place}
-	pack["to"] = old.at
+	pack["to"] = old.at if load_part.call("send/parcel.gd").is_name(old.at) else pack.id if not _is_taken(pack.id, "") else _name_beside(pack.id, "")
 	var way: int = versions.compare(pack.version, old.version)
 	if print_of(old.folder) == print_of(pack.folder):
 		pack.change = "same"
@@ -510,15 +525,19 @@ static func _prints(folder: String, inside: String, lines: Array, deep: int) -> 
 func add(pack: Dictionary, beside := false) -> String:
 	var id: String = pack.id
 	if beside:
-		var i := 2
-		while _is_taken("%s_%d" % [pack.id.left(44), i], pack.get("to", "")):
-			i += 1
-		id = "%s_%d" % [pack.id.left(44), i]
+		id = _name_beside(pack.id, pack.get("to", ""))
 	elif pack.has("to"):
 		id = pack.to
 	if not str(pack.folder).begins_with(home + "/adding/"):
 		return ""
 	return "%s/added/%s" % [home, id] if _swap_in(pack.folder, id) else ""
+
+
+func _name_beside(id: String, other: String) -> String:
+	var i := 2
+	while _is_taken("%s_%d" % [id.left(44), i], other):
+		i += 1
+	return "%s_%d" % [id.left(44), i]
 
 
 func _is_taken(id: String, other: String) -> bool:
@@ -528,25 +547,38 @@ func _is_taken(id: String, other: String) -> bool:
 # `from` takes the place of added/<id>, which goes to replaced/<id>.
 func _swap_in(from: String, id: String) -> bool:
 	var now := "%s/added/%s" % [home, id]
-	if DirAccess.dir_exists_absolute(now) and not _put_aside(id):
+	var was_here := DirAccess.dir_exists_absolute(now)
+	if was_here and not _put_aside(id):
 		return false
 	DirAccess.make_dir_recursive_absolute(home + "/added")
 	if DirAccess.rename_absolute(from, now) == OK:
 		return true
-	if DirAccess.dir_exists_absolute("%s/replaced/%s" % [home, id]) and not DirAccess.dir_exists_absolute(now):
-		DirAccess.rename_absolute("%s/replaced/%s" % [home, id], now)
+	if was_here and DirAccess.rename_absolute("%s/replaced/%s" % [home, id], now) == OK:
+		_undo_aside(id)
 	return false
 
 
+# The version before that one waits in adding/ until the next look, in case a program such as a virus scanner holds one of the folders.
 func _put_aside(id: String) -> bool:
-	_throw_away("replaced/" + id)
+	var before_it := "%s/replaced/%s" % [home, id]
+	_throw_away("adding/before/" + id)
+	DirAccess.make_dir_recursive_absolute(home + "/adding/before")
 	DirAccess.make_dir_recursive_absolute(home + "/replaced")
-	if DirAccess.rename_absolute("%s/added/%s" % [home, id], "%s/replaced/%s" % [home, id]) != OK:
+	if DirAccess.dir_exists_absolute(before_it) and DirAccess.rename_absolute(before_it, "%s/adding/before/%s" % [home, id]) != OK:
+		return false
+	if DirAccess.rename_absolute("%s/added/%s" % [home, id], before_it) != OK:
+		_undo_aside(id)
 		return false
 	var since := _since()
 	since[id] = Time.get_unix_time_from_system()
 	_write_since(since)
 	return true
+
+
+func _undo_aside(id: String) -> void:
+	var kept := "%s/adding/before/%s" % [home, id]
+	if DirAccess.dir_exists_absolute(kept):
+		DirAccess.rename_absolute(kept, "%s/replaced/%s" % [home, id])
 
 
 ## Off the shelf. `back` brings it back for some time.

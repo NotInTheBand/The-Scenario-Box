@@ -457,6 +457,74 @@ func test_with_the_mods_folder() -> void:
 	same(s.waiting([mods]), [], "then nothing waits any more")
 
 
+## Whoever unpacks by hand often leaves the .zip beside the folder. That was told at every opening of the page, for ever.
+func test_nothing_waits_that_is_there_already() -> void:
+	var s := shelf()
+	var mods := HERE + "/mods"
+	copy(made("camp", "0.5"), mods + "/camp")
+	var from_mods := [{"folder": mods + "/camp", "name": "Camp"}]
+	DirAccess.copy_absolute(zipped(made("camp", "0.5")), mods + "/camp-0.5.zip")
+	same(s.waiting([mods], from_mods), [], "a .zip beside its own unpacked folder")
+	same(s.waiting([mods]), [mods + "/camp-0.5.zip"], "without the folder it waits")
+	DirAccess.copy_absolute(zipped(made("camp", "0.6")), mods + "/camp-0.6.zip")
+	same(s.waiting([mods], from_mods), [mods + "/camp-0.6.zip"], "and so does a newer one")
+	copy(made("hill", "0.1"), mods + "/hill-0.1/hill")
+	same(s.waiting([mods], from_mods + [{"folder": mods + "/hill-0.1/hill", "name": "Hill"}]), [mods + "/camp-0.6.zip"], "one that works although it lies too deep")
+	remove(mods)
+	DirAccess.make_dir_recursive_absolute(mods)
+	raw_zip(mods + "/The Scenario Box.zip", [["scenario_box/mod.json", "{\"id\": \"scenario_box\"}"], ["scenario_box/main.gd", "x"]] + plain_pack("night", "scenario_box/examples/night/"))
+	same(s.waiting([mods]), [], "the Box's own download")
+
+
+## A folder in mods can be called anything. An update went to a place of the same name then, where nobody ever looked.
+func test_a_folder_in_mods_with_another_name() -> void:
+	for name in ["camp-0.5", "Camp", "camp (1)"]:
+		var s := shelf()
+		remove(HERE + "/box")
+		remove(HERE + "/mods")
+		var there: String = HERE + "/mods/" + name
+		copy(made("camp", "0.5"), there)
+		var from_mods := [{"folder": there, "name": "Camp"}]
+		var pack: Dictionary = s.look([zipped(made("camp", "0.6"))], from_mods, []).packs[0]
+		same(pack.change, "newer", "an update of the one in \"%s\"" % name)
+		same(s.add(pack), HERE + "/box/added/camp", "it lies where it is found")
+		same(s.places(from_mods).map(func(p): return p.folder), [HERE + "/box/added/camp"], "and it is the only one on the page")
+		same(s.look([zipped(made("camp", "0.6"))], from_mods, []).packs[0].change, "same", "then it is there")
+		change(there + "/mod.json", {"version": "0.7"})
+		same(s.places(from_mods).map(func(p): return p.folder), [there], "a newer one in mods counts, as always")
+		# Somebody else's with the same id stays where it is.
+		change(there + "/mod.json", {"version": "0.5"})
+		s.remove("camp")
+		s.add(s.look([zipped(made("camp", "0.1", "Bob"))], [], []).packs[0])
+		same(s.places(from_mods).size(), 2, "two makers, two scenarios")
+		s.add(s.look([zipped(made("camp", "0.6"))], from_mods, []).packs[0])
+		same([s.card(HERE + "/box/added/camp").author, s.card(HERE + "/box/added/camp_2").version, s.places(from_mods).size()], ["Bob", "0.6", 2], "the update goes beside Bob's")
+
+
+## "Nothing that you had was changed" has to be true when the disk says no.
+func test_a_failed_update_changes_nothing() -> void:
+	var s := shelf()
+	for v in ["0.1", "0.2"]:
+		s.add(s.look([zipped(made("camp", v))], [], []).packs[0])
+	var next: Dictionary = s.look([zipped(made("camp", "0.3"))], [], []).packs[0]
+	remove(next.folder)                                      # so that it can't be moved in
+	same(s.add(next), "", "it can't be added")
+	same([s.card(HERE + "/box/added/camp").version, s.before("camp")], ["0.2", "0.1"], "this one and the one before are as they were")
+	s.remove("camp")
+	next = s.look([zipped(made("camp", "0.3"))], [], []).packs[0]
+	remove(next.folder)
+	same([s.add(next), s.ids(), s.before("camp")], ["", [], "0.2"], "what was removed doesn't come back by itself")
+
+
+## A damaged download and its fresh one, dropped together.
+func test_nothing_of_a_damaged_one_gets_into_a_good_one() -> void:
+	raw_zip(HERE + "/broken.zip", plain_pack() + [["camp/text/old.json", "{}"], ["camp/text/x.json", "{}", {"crc": 5}]])
+	raw_zip(HERE + "/good.zip", plain_pack())
+	var found: Dictionary = shelf().look([HERE + "/broken.zip", HERE + "/good.zip"], [], [])
+	same([found.wrong.map(func(w): return w.why), found.packs.size()], [["damaged"], 1], "one is damaged, the other is good")
+	check(not FileAccess.file_exists(found.packs[0].folder + "/text/old.json"), "and holds only its own files")
+
+
 func test_what_is_missing_or_too_new() -> void:
 	var s := shelf()
 	var folder := made("camp", "0.3", "Ann", {"needs_box": "99.0", "pages": {"winter": 57}})

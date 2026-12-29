@@ -20,6 +20,7 @@ var poor := false                      # purses are never empty, unless a test w
 
 
 class Field extends RefCounted:
+	func inside(at: Vector3) -> Vector3: return Vector3(clampf(at.x, -988, 988), at.y, clampf(at.z, -988, 988))
 	func is_open() -> bool: return true
 
 
@@ -277,6 +278,44 @@ func test_dropping_out() -> void:
 	check(control.given.is_empty(), "the looks count from the beginning")
 	battle.go_on(1.1)
 	check(control.given == [1], "nobody waits for a right that was taken away")
+
+
+# What the screens need around it: calls for help, who changed something, and the way back up.
+func test_around_it() -> void:
+	var calls := {7: {"who": 7, "name": "Cleo", "at": [5.0, 6.0]}}
+	var by := []
+	m.others = func(_units: int) -> Dictionary: return {"here": 3, "calls": calls.values(), "muted": [{"who": 9, "name": "Loud"}]}
+	m.take_call = func(who: int, name_: String) -> Dictionary:
+		by.append(name_)
+		var one: Dictionary = calls.get(who, {})
+		calls.erase(who)
+		return one
+	var others: Dictionary = m.picture(true, 1).others
+	check(others.calls.size() == 1 and not others.has("muted") and m.picture().others.has("muted"), "everybody up there sees the calls, only the host whom they don't hear")
+	var got := ask(1, "call_go", {"who": 7.0})
+	check(got.ok and got.at == [5.0, 6.0] and by == ["Ann"], "she looks after it, under her name: %s" % [by])
+	check(ask(2, "call_go", {"who": 7}).code == "gone" and ask(2, "call_go", {"who": "x"}).code == "wrong", "the next one is too late")
+	check(d.changed_by.is_empty(), "nobody has changed anything yet")
+	act(1, SQUAD)
+	act(0, SQUAD)
+	act(2, {"a": "nonsense"})
+	check(d.changed_by.keys() == [1, 0], "who has changed something: %s" % [d.changed_by])
+	d.begin()
+	check(d.changed_by.is_empty(), "a new battle, nobody")
+	for at in [[99999, 0], [0, -1010]]:
+		var no := act(1, SQUAD.merged({"at": at}, true))
+		check(not no.ok and no.why.contains("outside"), "outside of the map: %s" % [no.why])
+	check(not act(1, {"a": "many", "actions": [SQUAD, SQUAD.merged({"at": [5000, 0]}, true)]}).ok and act(1, SQUAD.merged({"at": [998, -998]}, true)).ok, "also among several, but not at the edge")
+	var closed := []
+	m.told.connect(func(x): if x.m == "closed": closed.append(x))
+	m.own_side = func() -> String: return ""
+	m.leave(true)
+	m.open()
+	m.close("It's over.")
+	m.own_side = func() -> String: return "west"
+	m.open()
+	m.leave(true)
+	check(closed.map(func(x): return x.get("watch", false)) == [true, false, false], "a host without a team hears how to come back, if they left by themselves: %s" % [closed])
 
 
 # The host gives it away and has none themselves.

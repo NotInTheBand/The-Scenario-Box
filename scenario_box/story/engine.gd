@@ -435,7 +435,9 @@ func load_state(saved: Dictionary, who_is_here := false) -> void:
 	_dice.seed = int(all.dice[0])
 	_dice.state = int(all.dice[1])
 	_log = all.log
-	_heard = all.heard
+	# What was heard since setup() is about those who are here now. What was still waiting in the save may be about others.
+	var over := ["pace", "seat", "answer", "call", "skip"] if who_is_here else ["pace"]
+	_heard = all.heard.filter(func(message): return not message.get("m") in over) + _heard
 	_screens = all.screens
 	for key in ["dice", "log", "heard", "screens"]:
 		all.erase(key)

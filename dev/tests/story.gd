@@ -4379,3 +4379,24 @@ func test_an_answered_order_isnt_given_again() -> void:
 	q.e.load_state(JSON.parse_string(JSON.stringify(p.e.save())))
 	q.run(1)
 	same(q.orders("send").size(), 1, "an order under way is given again")
+
+
+func test_who_leaves_before_a_save_goes_on() -> void:
+	var both := {"one": "player", "two": "player"}
+	var p := play({}, {"seats": both}).run(20)
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(p.e.save()))
+	# As battle.gd does it: setup, what was heard while the battle was made ready, then load_state.
+	var q := play({}, {"seats": both, "host": "one"})
+	q.e.hear({"m": "seat", "seat": "two", "state": "empty"})
+	q.e.load_state(kept, true)
+	q.run(1)
+	same(q.e._m.seats.two, "empty", "the engine knows that they are gone")
+	var last: Array = q.orders("owner").filter(func(m): return m.group == "more").map(func(m): return [m.who, m.get("seat", "")])
+	same(last.slice(-1), [["player", "one"]], "and whoever stands in leads their men")
+	# The other way round: somebody left just before it was saved, and is here again now.
+	p.e.hear({"m": "seat", "seat": "two", "state": "empty"})
+	kept = JSON.parse_string(JSON.stringify(p.e.save()))
+	q = play({}, {"seats": both, "host": "one"})
+	q.e.load_state(kept, true)
+	q.run(1)
+	same(q.e._m.seats.two, "player", "who left the match before doesn't count for this one")

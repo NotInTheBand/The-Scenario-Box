@@ -596,7 +596,7 @@ func _eye_for_others(before: Dictionary) -> void:
 	v.eye.who = [_has_it(1, "Oskar", {"me": true, "parts": ["units", "effects"], "limits": LITTLE}), _has_it(2, "Tariq", {"parts": ["units"], "limits": {}})]
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("23e-eye-guest-limits")
-	_check("with limits a guest reads what there is, how often and how much", _shows("Oskar (you), only what the maker") and _shows("Smoke, at most 2 times") and _shows("Send a squad (") and _shows("only in certain places") and _shows("Infantry 60, Supplies 10 (2.5 more each minute, at most 40)") or "--long" in OS.get_cmdline_user_args())
+	_check("with limits a guest reads what there is, how often and how much", _shows("Oskar (you), only what the maker") and _shows("Smoke, at most 2 times") and _shows(": Send a squad") and _shows("only in certain places") and _shows("Infantry 60, Supplies 10 (2.5 more each minute, at most 40)") or "--long" in OS.get_cmdline_user_args())
 	_check("not all that Gods Eye View could do", not _shows(words["together.eye.does.units"]) and not _shows(words["together.eye.does.effects"]))
 	_check("and that there are some, if they can't be read here", _shows("Tariq: Units. The maker of this mission sets limits") or "--long" in OS.get_cmdline_user_args())
 	_nothing_cut()

@@ -933,7 +933,7 @@ func _said(message: Dictionary) -> void:
 			# The game's own page has the password and who may stay. Our button leads back here.
 			screens.close_together()
 			menu.give_back()
-		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "from_start", "who_picks", "ready_mark", "eye_parts", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
+		"find", "open", "choose", "join", "leave_lobby", "invite", "say", "sit", "cast", "level", "from_start", "who_picks", "ready_mark", "eye_parts", "eye_who", "eye_answer", "start_together", "go_in", "remove", "get", "get_not", "get_media", "compare_mods":
 			if message.m == "level":
 				_pick_level(online.room.pack, online.room.scenario, _reader_for(online.room.pack), message.level)
 			online.hear(message)

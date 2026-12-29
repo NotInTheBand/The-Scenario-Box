@@ -44,6 +44,7 @@ var _ended := false                  # the story came to its end, so nobody wond
 var _why := ""                       # why it is over, for the window that opens afterwards
 var _stopped := false                # the host has had enough of waiting for the others
 var _here := false                   # the host knows that this computer is in the battle
+var person_of: Callable              # (the battle's number for somebody) -> how the lobby knows them, 0 for nobody
 var _plays := {}                     # the scenario of somebody else's battle, until the mods that play along have heard of it
 
 
@@ -51,7 +52,7 @@ var _plays := {}                     # the scenario of somebody else's battle, u
 func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, open_pack_: Callable, mine_with: Callable, version: String) -> bool:
 	var parts := {}
 	for path in ["game/lobby.gd", "game/joined.gd", "online/room.gd", "online/cast.gd", "online/same.gd", "online/story.gd", "online/gods_eye.gd", "online/notes.gd", "online/carrier.gd", "game/wire.gd", "send/parcel.gd", "send/letters.gd", "send/giver.gd",
-			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "format/check_job.gd", "manager/link.gd"]:
+			"send/taker.gd", "send/steam_line.gd", "gods_eye/agreement.gd", "gods_eye/rights.gd", "online/way_switch.gd", "format/check_job.gd", "manager/link.gd"]:
 		parts[path] = load_part.call(path)
 		if not parts[path] is GDScript:
 			return false
@@ -111,6 +112,8 @@ func setup(load_part: Callable, battle_: Node, words_list: Dictionary, store_, o
 	room.eye.lobby = lobby
 	room.eye.known = parts["gods_eye/rights.gd"].PARTS
 	room.eye_of = parts["gods_eye/rights.gd"].allowed
+	room.eye_role = parts["gods_eye/rights.gd"].of_role
+	room.others_too = parts["online/way_switch.gd"].ON
 	room.manager = parts["manager/link.gd"]
 	room.page_of = func(id: String) -> int: return page_of.call(id)
 	room.open_pack = open_pack
@@ -229,9 +232,13 @@ func host_name() -> String:
 	return room.host_name()
 
 
-## Whether the host may use Gods Eye View in this match: for gods_eye/rights.gd.
-func eye_rights() -> Dictionary:
-	return room.eye_rights()
+## Whether somebody may use Gods Eye View in this match, 0 for whoever sits here, otherwise the battle's number for them: for
+## gods_eye/rights.gd. A number that nobody has gets nothing, never what the one who sits here has.
+func eye_rights(who := 0) -> Dictionary:
+	if who == 0:
+		return room.eye_rights()
+	var id: int = person_of.call(who) if person_of.is_valid() else 0
+	return room.eye_rights(id) if id > 0 else {"why": "They aren't in this battle.", "may": [], "can_ask": false}
 
 
 ## The host asks everybody in the battle for it.
@@ -280,6 +287,13 @@ func hear(message: Dictionary) -> void:
 			room.set_ready(message.on, message.get("eye", false), message.get("to"))
 		"eye_parts":
 			room.want_eye(message.parts)
+		"eye_who":
+			if message.has("seat"):
+				room.give_eye_to_role(str(message.seat), message.get("on") == true)
+			else:
+				var not_now: String = room.give_eye(int(message.get("number", -1)), message.get("on") == true)
+				if not_now != "":
+					window.emit({"m": "note", "text": not_now})
 		"eye_answer":
 			room.answer_eye(message.yes, message.get("to"))
 		"start_together":
@@ -308,7 +322,7 @@ func watch(mode: Node) -> void:
 	mode.others = eye.others
 	mode.take_call = eye.take_call
 	mode.mute = eye.mute
-	eye.agreed = func() -> bool: return is_host() and mode.rights != null and mode.rights.now().on
+	eye.agreed = func() -> bool: return is_host() and room.eye_is_on()
 	eye.called.connect(mode.hear_call)
 	mode.showed.connect(func(on: bool) -> void: eye.showed(on, mode.used))
 	if battle.has_signal("reins_changed"):

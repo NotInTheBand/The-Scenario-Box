@@ -1,16 +1,20 @@
 extends CanvasLayer
-## Why nothing is heard, and what to do about it: Defilade - Radio, which plays all our sound, is missing, off, too old or didn't
-## start. It keeps nobody from playing. Keeps the keys and the mouse until it is closed.
+## What is wrong with a mod that the Box requires, and what to do about it: Defilade - Radio, which plays all our sound, or Dismount
+## (`of`) is missing, off, too old or didn't start. It keeps nobody from playing. Keeps the keys and the mouse until it is closed.
 
 signal closed
 signal report
 
 ## How many steps each has, with the mod manager and by hand: "radio.<trouble>.manager.1" and so on in text/en.json.
-const STEPS := {"missing": [3, 3], "off": [2, 2], "old": [3, 3], "broken": [2, 3]}
+const STEPS := {
+	"radio": {"missing": [3, 3], "off": [2, 2], "old": [3, 3], "broken": [2, 3]},
+	"dismount": {"missing": [3, 3], "off": [2, 1], "broken": [2, 3]},
+}
 
 var look: RefCounted
-var trouble := "missing"     # see `trouble` in game/radio.gd
-var version := ""            # of the Radio that is there, "" if nobody knows
+var of := "radio"            # or "dismount"
+var trouble := "missing"     # see `trouble` in game/radio.gd and game/dismount.gd
+var version := ""            # of the one that is there, "" if nobody knows
 var address := ""            # its page, "" while it has none
 var folder := ""             # where mods lie
 
@@ -30,8 +34,8 @@ func _ready() -> void:
 	var all: VBoxContainer = look.column(12)
 	all.custom_minimum_size.x = 1000
 	pane.add_child(all)
-	all.add_child(look.label(look.say("radio.%s.title" % trouble), 28, look.INK, 700))
-	all.add_child(look.paragraph(look.say("radio.%s.about" % trouble, {"version": version if version != "" else "?"}), 4, 16, look.SOFT))
+	all.add_child(look.label(look.say("%s.%s.title" % [of, trouble]), 28, look.INK, 700))
+	all.add_child(look.paragraph(look.say("%s.%s.about" % [of, trouble], {"version": version if version != "" else "?"}), 4, 16, look.SOFT))
 	all.add_child(look.rule())
 	# Larger text needs more room than a small window has. Then the steps can be scrolled, and the buttons stay.
 	_rows = look.scroll()
@@ -41,9 +45,9 @@ func _ready() -> void:
 	both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_child(both)
 	for i in 2:
-		both.add_child(_way(["manager", "hand"][i], STEPS[trouble][i]))
+		both.add_child(_way(["manager", "hand"][i], STEPS[of][trouble][i]))
 	all.add_child(look.gap(4))
-	all.add_child(look.paragraph(look.say("radio.stays"), 2, 15, look.SOFT))
+	all.add_child(look.paragraph(look.say(of + ".stays"), 2, 15, look.SOFT))
 	all.add_child(look.gap(2))
 	var foot: HBoxContainer = look.row(14)
 	foot.alignment = BoxContainer.ALIGNMENT_END
@@ -80,7 +84,7 @@ func _way(way: String, steps: int) -> VBoxContainer:
 		var number: Label = look.label("%d." % i, 16, look.ACCENT, 700)
 		number.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		one.add_child(number)
-		one.add_child(look.paragraph(look.say("radio.%s.%s.%d" % [trouble, way, i]), 6, 16, look.INK))
+		one.add_child(look.paragraph(look.say("%s.%s.%s.%d" % [of, trouble, way, i]), 6, 16, look.INK))
 		out.add_child(one)
 	return out
 

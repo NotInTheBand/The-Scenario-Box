@@ -2080,6 +2080,10 @@ Optional. What a mission wishes of the player's radio, the mod Defilade - Radio.
 
 An example: `"radio": {"take_over": true, "hide_widget": false, "station": "night", "name": "Night watch", "dial": 54.5}`
 
+## Who sits in a vehicle
+
+Optional, off unless it says `"dismount": true`. Players then have the window of the mod Dismount: who sits where in the vehicles they lead, and buttons to let men out one by one or all at once. Otherwise neither the window nor its key does anything while the scenario runs. Never build a goal that needs it: without that mod the mission plays on, and men get out by the game's own keys.
+
 ## Gods Eye View
 
 Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.

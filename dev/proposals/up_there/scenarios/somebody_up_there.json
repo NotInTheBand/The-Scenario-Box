@@ -379,8 +379,7 @@
         "units",
         "control",
         "messages"
-      ],
-      "host": true
+      ]
     }
   },
   "values": {

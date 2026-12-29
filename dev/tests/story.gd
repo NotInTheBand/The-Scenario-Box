@@ -1971,6 +1971,21 @@ func test_orders_to_nobody() -> void:
 	same(p.ran("x"), 1, "gave_up")
 
 
+## A patrol goes round and round for as long as there is one, and somebody who comes later can still be waited for.
+func test_a_round_ends_with_its_group() -> void:
+	var round_ := {"when": {"any": [{"arrived": "them"}, {"gave_up": "them"}]}, "repeat": {"rest": "0:02"}, "do": [{"order": "them", "do": "move", "place": "hill", "and_wait": true}, {"order": "them", "do": "move", "place": "farm"}]}
+	var p := play({"events": {"a": {"when": {"after": "0:01"}, "do": [{"order": "them", "do": "move", "place": "farm"}]}, "round": round_, "gone": {"when": {"after": "0:40"}, "do": [{"remove": "them"}]}}})
+	p.run(39)
+	var before: int = p.ran("round")
+	check(before > 3, "it goes round: %d" % before)
+	p.run(60)
+	check(p.ran("round") <= before + 2, "and ends with them: %d, then %d" % [before, p.ran("round")])
+	p = play({"events": {"first": {"when": {"after": "0:01"}, "do": [{"order": "late", "do": "move", "place": "farm"}]},
+		"try": {"when": {"gave_up": "late"}, "do": [{"order": "late", "do": "move", "place": "farm"}], "repeat": {"rest": "0:02"}}}})
+	p.run(20)
+	check(p.ran("try") > 5, "whoever waits may still come: %d" % p.ran("try"))
+
+
 func test_sending_a_group() -> void:
 	var p := play({"groups": {"late": {"side": "east", "units": ["rifles"], "at": "hill", "waits": true, "order": {"do": "attack", "place": "farm"}, "owner": "ai"}},
 		"events": {"e": {"when": {"after": "0:01"}, "do": [{"send": "late"}, {"send": "late"}, {"card": "x"}]}, "here": {"when": {"alive": "late"}, "do": []}}})

@@ -1,0 +1,504 @@
+extends RefCounted
+## The side of Gods Eye View that lies beside the battle: the one door for changes, for everybody who has the mode. It asks
+## whether this person may do that now, does it, writes down what takes it back, and answers. It knows no window and no line:
+## who asks is a number that somebody else has made sure of (0: whoever sits at the battle's own window). A helper of that
+## person, such as an AI program, comes with its name instead. docs/gods-eye.md, "Several people".
+
+const OWN := 0
+const MOST_LOG := 60
+const ENDS_RIDES := ["order", "own", "players", "board", "join", "split", "remove"]      # whoever is still riding in belongs to them then
+
+signal told(who: int, message: Dictionary)      # for one person at another window: closed, note
+
+var mode                                  # gods_eye/mode.gd
+var history
+var log := []                             # {"t", "text"}: what everybody with the mode reads
+var acting = OWN                          # who is changing something at this moment
+var name_of := func(who: int) -> String: return "Player %d" % (who + 1)
+var is_leader := func(who: int) -> bool: return who == OWN
+var seat_of_person := func(_who: int) -> String: return ""       # for everybody but OWN
+var by_number := func(_number: int): return null                 # a number that is the same on every computer -> the man or vehicle
+var clean := func(text: String, most: int) -> String: return text.left(most)      # parcel.shown
+
+var _actions: GDScript
+var _in := {}                             # who has it open at another window
+var _busy := false
+var _without := {}                        # who -> looks in a row at which they had no right to it
+var _asked := {}                          # who -> the step about which they were asked whether to take it back all the same
+
+
+func setup(mode_, actions: GDScript, history_) -> void:
+	mode = mode_
+	_actions = actions
+	history = history_
+	history.groups_now = _groups_now.bind(mode)
+	history.newest = _newest.bind(mode)
+
+
+# Without `self`, or desk and history would hold each other for ever.
+static func _groups_now(m) -> Dictionary:
+	return m.units.numbers_now() if m.units != null and m.units.has_method("numbers_now") else {}
+
+
+static func _newest(one: String, m) -> String:
+	return m.units.hand.newest(one) if m.units != null and m.units.get("hand") != null else one
+
+
+## A new battle.
+func begin() -> void:
+	history.begin()
+	_asked = {}
+	_without = {}
+	log = []
+
+
+func is_busy() -> bool:
+	return _busy
+
+
+## Whether anybody has the mode open.
+func anyone() -> bool:
+	return mode.is_open() or not _in.is_empty()
+
+
+func is_in(who: int) -> bool:
+	return mode.is_open() if who == OWN else _in.has(who)
+
+
+# --- Requests from a window ----------------------------------------------------------------------
+
+## A request, as another window sends it: "in", "out", "act", "undo", "redo", "take_back", "fits", "idle", "why_not". Everything in
+## `with` may be anything. Always an answer: {"ok": true, ...} or {"ok": false, "code", "why"}.
+func hear(who: int, what: String, with: Dictionary) -> Dictionary:
+	if what == "out":
+		go_out(who)
+		return {"ok": true}
+	if mode.battle.is_ != mode.battle.Is.RUNNING:
+		return _no("There is no battle now.", "over")
+	var may := rights_of(who)
+	if not may.on:
+		go_out(who, str(may.get("why", "")))
+		return _no(str(may.get("why", "")), "not_yours")
+	if what == "in":
+		if who != OWN and not _in.has(who):
+			_in[who] = true
+			mode.set_process(true)
+			mode.showed.emit(true)
+		return {"ok": true, "may": may.may}
+	if not is_in(who):
+		return _no("Gods Eye View isn't open.", "not_yours")
+	match what:
+		"act":
+			var action = with.get("action")
+			var wrong: String = _actions.wrong(action)
+			if wrong == "" and who != OWN:
+				wrong = _actions.not_from_outside(action, mode.battle.scenario())
+			if wrong != "":
+				return _no(wrong, "wrong")
+			return _outside(act(who, action if who == OWN else _taken_in(action)))
+		"undo", "redo":
+			return _outside(turn(who, what == "redo", _whole(with.get("step")), with.get("anyway") == true))
+		"take_back":
+			if not is_leader.call(who):
+				return _no("Only the host can take back what somebody else did.", "not_yours")
+			return _outside(take_back_step(who, _whole(with.get("step")), with.get("anyway") == true))
+		"fits":
+			if mode.units == null or not "units" in may.may or not _actions.is_list(with.get("units")) or not with.get("side") is String or not _actions.is_point(with.get("at")) \
+					or not mode.battle.scenario().get("sides", {}).has(with.side):
+				return _no("There is no such question.", "wrong")
+			return {"ok": true, "fits": mode.units.fits(with.units, with.side, with.at)}
+		"idle":
+			return {"ok": true, "idle": mode.units.idle()} if mode.units != null and "units" in may.may else _no("There is no such question.", "wrong")
+		"why_not":
+			var n = with.get("event")
+			if mode.story == null or not n is String or not mode.story.events_of_the_scenario().has(n):
+				return _no("This trigger isn't there any more.", "gone")
+			return {"ok": true, "why_not": mode.story.why_not(n)}
+	return _no("There is no such question.", "no_door")
+
+
+static func _whole(v) -> int:
+	return int(v) if (v is int or v is float) and is_finite(v) and absf(v) < 1e9 else 0
+
+
+# What another window hears. Whatever takes a step back stays here: a changed copy of it would be a way around every check.
+static func _outside(done: Dictionary) -> Dictionary:
+	var out := {"ok": done.ok, "text": done.get("text", ""), "why": done.get("why", ""), "made": done.get("made", [])}
+	for key in ["code", "since", "step", "partly"]:
+		if done.has(key):
+			out[key] = done[key]
+	if not done.ok and not out.has("code"):
+		out["code"] = "no"
+	return out
+
+
+# The numbers that are the same everywhere become the battle's own, and texts lose what nobody can see.
+func _taken_in(x, key := ""):
+	if x is Dictionary:
+		var out := {}
+		for k in x:
+			out[k] = _taken_in(x[k], k)
+		return out
+	if x is Array:
+		return x.map(func(v): return _taken_in(v, key))
+	if x is String and x.begins_with("@") and key in ["who", "vehicle"]:
+		var number: String = x.substr(1)
+		var one = by_number.call(int(number)) if number.is_valid_int() and number.length() < 10 else null
+		return mode.units.hand.number(one) if is_instance_valid(one) and mode.units != null else "#0"
+	if x is String and not key in ["who", "vehicle", "units"]:
+		return clean.call(x, 600)
+	return x
+
+
+## Somebody leaves the view, or can't have it open now. `why` is for them. What they led stays as it is.
+func go_out(who: int, why := "") -> void:
+	if who == OWN:
+		return mode.close(why)
+	_asked.erase(who)
+	if not _in.erase(who):
+		return
+	if why != "":
+		told.emit(who, {"m": "closed", "why": why})
+	mode.showed.emit(anyone())
+	mode.set_process(anyone())
+
+
+func all_out(why := "") -> void:
+	for who in _in.keys():
+		go_out(who, why)
+
+
+## Somebody has the mode no longer, for good: it was taken from them, or they have left. What they led goes back at once. What
+## they placed stays, and so do their steps, in case they come back.
+func lost(who: int, why := "") -> void:
+	go_out(who, why)
+	_without.erase(who)
+	if _leads():
+		mode.control.give_back_from(who)
+
+
+func _leads() -> bool:
+	return mode.control != null and not mode.off.has("control") and mode.control.has_method("give_back_from")
+
+
+## Asked once a second, also while the view is closed: whoever has no right to it any more leaves it at once. What they led goes
+## back a moment later, because somebody who comes into the battle may only be counted as agreed after a look or two.
+func look_at_rights() -> void:
+	var holders: Array = mode.control.holders() if _leads() else []
+	for who in _in.keys() + holders.filter(func(x): return not _in.has(x)):
+		var may := rights_of(who)
+		if may.on:
+			_without.erase(who)
+			continue
+		if who != OWN:                       # the mode sees to that itself
+			go_out(who, str(may.get("why", "")))
+		_without[who] = _without.get(who, 0) + 1
+		if _without[who] >= 3:
+			_without.erase(who)
+			if who in holders:
+				mode.control.give_back_from(who)
+
+
+## Asked anew each time, so that nobody's yes outlives them.
+func rights_of(who) -> Dictionary:
+	if who is String or who == OWN:
+		return mode._rights()
+	if mode.rights == null or mode.rights.get_method_argument_count("now") == 0:
+		return {"on": false, "why": "Only the host can use Gods Eye View in this battle.", "may": [], "alone": false}
+	var may: Dictionary = mode.rights.now(who)
+	return may.merged({"alone": false}, true)
+
+
+## The seat of somebody, and their side. "" if they have none.
+func seat_of(who) -> String:
+	return str(mode.battle._start.get("seat", "")) if who is String or who == OWN else seat_of_person.call(who)
+
+
+func side_of(who) -> String:
+	return str(mode.battle.scenario().get("seats", {}).get(seat_of(who), {}).get("side", ""))
+
+
+## For everybody who has it open.
+func note_all(message: Dictionary) -> void:
+	for who in _in:
+		told.emit(who, message)
+	if mode.is_open():
+		mode.told.emit(message)
+
+
+## A line for whoever gave an order, wherever they sit.
+func note(who, message: Dictionary) -> void:
+	if who is int and who != OWN:
+		if _in.has(who):
+			told.emit(who, message)
+	else:
+		mode.told.emit(message)
+
+
+# --- Changes: the one door -------------------------------------------------------------------------
+
+## Does one thing. {"ok": true, "made", "text", "undo"} or {"ok": false, "code", "why"}.
+func act(who, action: Dictionary) -> Dictionary:
+	if not (mode.is_open() if who is String else is_in(who)):
+		return _no("Gods Eye View isn't open.", "not_yours")
+	if _busy:                      # a part has to use its own functions, or taking back would lose track
+		return _no("Something else is being changed.", "busy")
+	var wrong: String = _actions.wrong(action)
+	if wrong != "":
+		return _no(wrong, "wrong")
+	var may := rights_of(who)
+	if not may.on:
+		go_out(OWN if who is String else who, str(may.get("why", "")))
+		return _no(str(may.get("why", "")), "not_yours")
+	for right in _actions.rights_for(action):
+		if not right in may.may:
+			return _no("This battle doesn't allow that.", "not_yours")
+	if not who is String:
+		_asked.erase(who)
+	_begin(who)
+	var done := _many(action, may) if action.a == "many" else _one(action, may)
+	_end()
+	if done.ok and mode.battle.is_adopted() and mode.skirmish != null:
+		mode._say_aloud(action)
+	if done.ok or done.get("partly", false):
+		_write_down(done, who)
+		if not who is String:
+			done["step"] = history.did(who, action, done.get("made", []), done.get("undo"), done.get("text", ""))
+			mode.acted.emit(action)
+		mode._diary(action if done.ok else {"a": "many", "actions": action.actions.slice(0, done.good)}, done, _tag(who))
+	return done
+
+
+func _begin(who) -> void:
+	_busy = true
+	acting = who
+
+
+func _end() -> void:
+	_busy = false
+	acting = OWN
+
+
+# How the diary (keep.gd) tells people apart.
+static func _tag(who) -> String:
+	return who if who is String else "" if who == OWN else str(who)
+
+
+func _name(who) -> String:
+	return who if who is String else "" if who == OWN else clean.call(name_of.call(who), 40)
+
+
+func _one(action: Dictionary, may := {}) -> Dictionary:
+	if action.a == "time":
+		return mode.pause(action.paused) if may.get("alone", false) else _no("With other players the battle can't be paused.")
+	var n: String = _actions.LIST[action.a].part
+	if mode.get(n) == null or mode.off.has(n):
+		return _no(mode.off.get(n, "This part isn't there."))
+	var units = mode.units if mode.units != null and not mode.off.has("units") else null
+	if action.a in ["order", "clear_queue", "unqueue", "own", "players"] and units != null and not mode.off.has("control"):
+		var parts: Array = units.apart(action)
+		if not parts.is_empty():
+			return _both(parts, may)
+		var later = units.after_the_ride(action)
+		if later != null:
+			return later
+	var rides: Array = units.take_over(action.get("who", []) + [action.get("vehicle", "")]) if action.a in ENDS_RIDES and units != null else []
+	var part = mode.get(n)
+	var done = part.call("act_" + action.a, action) if part.has_method("act_" + action.a) else null
+	if not rides.is_empty() and (not done is Dictionary or not done.get("ok", false)):
+		units.ride_on(rides)
+	if not done is Dictionary:
+		return _no("This doesn't work yet.")
+	if done.get("ok", false):
+		if not rides.is_empty():
+			done["ended"] = rides.map(func(x): return x[3])       # for a kept scenario
+		mode.battle.nudge()
+		if acting is String or acting == OWN:
+			mode.touched(action.get("who", []))
+	return done
+
+
+# The same for those who ride in and for the others. If the others can't do it, nobody does.
+func _both(parts: Array, may: Dictionary) -> Dictionary:
+	var done := _one(parts[-1], may)
+	if parts.size() == 1 or not done.get("ok", false):
+		return done
+	var more := _one(parts[0], may)
+	if not more.get("ok", false):
+		return done
+	for key in ["made", "undo", "ended"]:
+		if done.get(key) is Array or more.get(key) is Array:
+			done[key] = (more[key] if more.get(key) is Array else []) + (done[key] if done.get(key) is Array else [])
+	done["text"] = ". ".join([done.get("text", ""), more.get("text", "")].filter(func(x): return x != ""))
+	return done
+
+
+# What came before a failure stays, and can be taken back like the whole.
+func _many(action: Dictionary, may: Dictionary) -> Dictionary:
+	var undo = []
+	var made := []
+	var ended := []
+	var good := 0
+	var why := ""
+	for x in action.actions:
+		var done := _one(x, may)
+		if not done.ok:
+			why = done.why
+			break
+		good += 1
+		made.append_array(done.get("made", []))
+		ended.append_array(done.get("ended", []))
+		if done.get("undo") is Array:
+			undo = done.undo + undo
+	if good == 0:
+		return _no(why)
+	return {"ok": why == "", "partly": why != "", "good": good, "why": why, "made": made, "undo": undo, "ended": ended, "text": action.get("text", "%d changes" % good)}
+
+
+static func _no(why: String, code := "no") -> Dictionary:
+	return {"ok": false, "why": why, "code": code}
+
+
+# For the log that everybody with the mode reads.
+func _write_down(done: Dictionary, who) -> void:
+	if done.get("text", "") != "":
+		mode.was_used()
+		_say_in_log(done.text, who)
+	mode.look_soon()
+
+
+func _say_in_log(text: String, who) -> void:
+	var name_ := _name(who)
+	log.append({"t": mode.battle.time(), "text": text if name_ == "" else "%s: %s" % [name_, text]})
+	log = log.slice(-MOST_LOG)
+
+
+# --- Taking back ------------------------------------------------------------------------------------
+
+## The texts of what this person would take back and do again: {"undo", "redo", "undo_step", "redo_step"}.
+func steps_of(who: int) -> Dictionary:
+	var back: Dictionary = history.next(who)
+	var forth: Dictionary = history.next(who, true)
+	return {"undo": back.get("text", ""), "redo": forth.get("text", ""), "undo_step": back.get("n", 0), "redo_step": forth.get("n", 0)}
+
+
+## The own last step. With `step` only if it is still that one. If somebody else has changed the same thing since, the first
+## answer says who, and nothing is done without `anyway`. That a second press means it is asked here, too, for windows that
+## don't send it: whoever was asked about a step and does nothing else in between has said so.
+func turn(who: int, again := false, step := 0, anyway := false) -> Dictionary:
+	var one: Dictionary = history.next(who, again)
+	if one.is_empty():
+		return _no("There is nothing to do again." if again else "There is nothing to take back.", "gone")
+	if step != 0 and one.n != step:
+		return _no("That isn't your last step any more.", "gone")
+	return _turn_round(who, one, anyway or step == 0 and _asked.get(who, 0) == one.n)
+
+
+## Any step, whoever did it. For the leader of the battle.
+func take_back_step(who: int, step: int, anyway := false) -> Dictionary:
+	var one: Dictionary = history.step(step)
+	if one.is_empty() or one.undone:
+		return _no("That can't be taken back any more.", "gone")
+	return _turn_round(who, one, anyway)
+
+
+func _turn_round(by: int, one: Dictionary, anyway: bool) -> Dictionary:
+	if not is_in(by) or _busy:
+		return _no("Gods Eye View isn't open.", "not_yours")
+	var again: bool = one.undone
+	var may := rights_of(by)
+	if not may.on or one.back.any(func(x): return _actions.rights_for(x, not again).any(func(right): return not right in may.may)):
+		return _no("This battle doesn't allow that.", "not_yours")
+	var since: Array = history.since(one).filter(func(x): return x.who != by)
+	if not since.is_empty() and not anyway:
+		_asked[by] = one.n
+		var names := since.map(func(x): return "The host" if x.who == OWN else _name(x.who))
+		return _no("%s changed this after you. Once more does it all the same." % " and ".join(names), "no").merged({"step": one.n, "since": since.map(func(x): return {"who": x.who, "thing": x.thing, "what": x.what})})
+	_asked.erase(by)
+	_begin(by)
+	var got := _do_all(one.back, may)
+	_end()
+	mode.look_soon()
+	var out := _after(got, one.text, "Done again: %s" if again else "Taken back: %s")
+	if not got.rest.is_empty() and not one.tried:
+		if got.good == 0:
+			history.left_over(one.n, got.rest)
+			return _no("%s Make room and try it again." % got.why)
+		history.turned_round(one.n, got.turned, by, not since.is_empty())
+		history.rest_of(one, got.rest)
+	elif got.good == 0:
+		history.left_over(one.n, [])
+		return _no(got.why if again else "That can't be taken back any more. " + got.why, "gone")
+	else:
+		history.turned_round(one.n, got.turned, by, not since.is_empty())
+	_say_in_log(out.text, by)
+	if one.action.is_empty():            # the rest of a step that the diary has already
+		pass
+	elif by == one.who:
+		mode._diary({"a": "redo" if again else "undo"}, out, _tag(by))
+	elif mode.keep != null and not mode.off.has("keep"):
+		mode.keep.took_back(one.action, _tag(one.who))
+	return out
+
+
+## For a helper, which remembers its steps itself: does `actions`, as `act` gave them in `undo`.
+func take_back(actions: Array, text: String, action: Dictionary) -> Dictionary:
+	if not mode.is_open() or _busy:
+		return _no("Gods Eye View isn't open.", "not_yours")
+	if actions.is_empty():
+		return _no("There is nothing to take back.", "gone")
+	var may := rights_of(OWN)
+	if not may.on or actions.any(func(x): return _actions.rights_for(x, true).any(func(right): return not right in may.may)):
+		return _no("This battle doesn't allow that.", "not_yours")
+	_begin("")
+	var got := _do_all(actions, may)
+	_end()
+	mode.look_soon()
+	if got.good == 0:
+		return _no(("%s Make room and try it again." if not got.rest.is_empty() else "%s") % got.why)
+	var out := _after(got, text, "Taken back: %s")
+	_say_in_log(out.text, OWN)
+	if mode.keep != null and not mode.off.has("keep"):
+		mode.keep.took_back(action)
+	return out
+
+
+func _after(got: Dictionary, text: String, say: String) -> Dictionary:
+	return {"ok": true, "why": got.why, "text": say % text, "made": got.made}
+
+
+# What takes something back is made of the same actions, and says itself how it is taken back in turn: `turned`. `rest` is what may
+# work in a moment, and what builds on it.
+func _do_all(actions: Array, may: Dictionary) -> Dictionary:
+	var out := {"good": 0, "why": "", "turned": [], "made": [], "rest": []}
+	var answers := _one_by_one(actions, may)
+	for i in answers.size():
+		var done: Dictionary = answers[i]
+		if done.ok:
+			out.good += 1
+			out.made.append_array(done.get("made", []))
+			if done.get("undo") is Array:
+				out.turned = done.undo + out.turned
+			continue
+		if done.get("later", false) or not out.rest.is_empty():
+			out.rest.append(actions[i])
+		if out.why == "":
+			out.why = done.why                 # the battle went on, and some of it may be gone
+	return out
+
+
+# The answers of all of them. What only tells groups something goes in one go as far as it stands together.
+func _one_by_one(actions: Array, may: Dictionary) -> Array:
+	var out := []
+	var together := []
+	for x in actions + [null]:
+		if x != null and mode.control != null and not mode.off.has("control") and _actions.LIST[x.a].part == "control":
+			together.append(x)
+			continue
+		if not together.is_empty():
+			var now := together
+			out.append_array(mode.control.at_once(func() -> Array: return now.map(func(y): return _one(y, may))))
+			together = []
+		if x != null:
+			out.append(_one(x, may))
+	return out

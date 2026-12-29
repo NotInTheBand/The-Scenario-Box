@@ -67,6 +67,7 @@ class Battle extends Node:
 	func about(n) -> Dictionary: return {"men": men.get(n, 8), "vehicles": 0, "men_at_start": 8, "vehicles_at_start": 0}
 	func seat_of(n) -> String: return seats.get(n, "")
 	func is_anothers(n: String) -> bool: return n == "theirs"
+	func seat_is_taken(_n: String) -> bool: return true
 	func aim_ai(n: String, to: Vector3) -> void: aims[n] = [to.x, to.z]
 	func middle_of(n: String) -> Vector3: return Vector3(at[n][0], 0, at[n][1]) if at.has(n) else Vector3.INF
 	func place_at(n: String) -> Vector3: return Vector3(s.places[n].at[0], 0, s.places[n].at[1])
@@ -102,6 +103,7 @@ class Mode extends Node:
 	var story
 	var units
 	var inside := false
+	var desk                   # battle_desk.gd, only where there is more than one
 	var own_side := func() -> String: return "west"
 	func is_inside() -> bool: return inside
 	func engine(): return battle.e
@@ -380,7 +382,7 @@ func test_many_at_once() -> void:
 # Somebody took back their yes, so the host can't give anything back any more.
 func test_giving_all_back() -> void:
 	var before := [b.owners.a, b.owners.theirs, b.owners.told, b.owners.foe]
-	check(not c.holds_something(), "nothing yet")
+	check(c.holders().is_empty(), "nothing yet")
 	act({"a": "players", "who": ["a", "c"], "on": false})
 	act({"a": "own", "who": ["a"], "owner": "frozen"})
 	act({"a": "own", "who": ["foe"], "owner": "frozen"})
@@ -389,16 +391,72 @@ func test_giving_all_back() -> void:
 	act({"a": "side_ai", "side": "west", "on": true})
 	pass_time(1)
 	c.load_state(JSON.parse_string(JSON.stringify(c.save())))
-	check(c.holds_something(), "it is kept, also in a saved battle")
-	c.give_all_back()
+	check(not c.holders().is_empty(), "it is kept, also in a saved battle")
+	c.give_back_from(0)
 	pass_time(1)
 	same([b.owners.a, b.owners.theirs, b.owners.told], before.slice(0, 3), "led as before")
 	same([c.about("a").players, c.about("c").players, c.side("west").ai], [true, true, false], "players may lead them, and the AI has let go")
 	same(b.owners.foe, "frozen", "what no player led stays")
-	check(not c.holds_something(), "nothing is left")
+	check(c.holders().is_empty(), "nothing is left")
 	act({"a": "own", "who": ["a"], "owner": "frozen"})
 	undo(act({"a": "own", "who": ["a"], "owner": "ai"}))
-	check(act({"a": "own", "who": ["a"], "owner": "player"}).ok and not c.holds_something(), "what the host gave back by hand isn't kept in mind")
+	check(act({"a": "own", "who": ["a"], "owner": "player"}).ok and c.holders().is_empty(), "what the host gave back by hand isn't kept in mind")
+
+
+# Who is changing something, and who hears what.
+class Desk extends RefCounted:
+	var acting = 0
+	var said := []
+	func seat_of(who) -> String: return {0: "one", 1: "two", 2: "them"}.get(who, "")
+	func note(who, message: Dictionary) -> void: said.append([who, message.text])
+
+
+func test_words_for_every_order_around_a_unit() -> void:
+	for how in ["attack", "hold", "move", "search", "patrol", "withdraw"]:
+		check(c._in_words({"do": how, "place": "eye_near_a"}, false).contains("\""), "a sentence for " + how)
+
+
+func test_several_people() -> void:
+	var desk := Desk.new()
+	mode.desk = desk
+	desk.acting = 1
+	act({"a": "own", "who": ["a"], "owner": "frozen"})
+	act({"a": "order", "who": ["theirs"], "do": "move", "at": [100, 0]})
+	act({"a": "order", "who": ["theirs"], "do": "move", "at": [200, 0], "queue": true})
+	desk.acting = 2
+	act({"a": "own", "who": ["c"], "owner": "frozen"})
+	act({"a": "side_ai", "side": "east", "on": true})
+	desk.acting = 0
+	var them := c.holders() as Array
+	them.sort()
+	same(them, [1, 2], "two of them hold something, and the host nothing")
+	b.player_ordered.emit("theirs")
+	check(desk.said.size() == 1 and desk.said[0][0] == 1 and notes.is_empty(), "the one whose plan is off hears of it: %s" % [desk.said])
+	c.give_back_from(1)
+	pass_time(1)
+	same([b.owners.a, b.owners.c, c.side("east").ai], ["player", "frozen", true], "the first one has lost it, and what the second one said counts on")
+	desk.acting = 2
+	act({"a": "own", "who": ["a"], "owner": "frozen"})
+	desk.acting = 0
+	act({"a": "own", "who": ["a"], "owner": "ai"})
+	desk.acting = 2
+	c.give_back_from(2)
+	desk.acting = 0
+	pass_time(1)
+	same([b.owners.a, c.side("east").ai], ["ai", false], "the host's later word counts, and the AI lets go of that side")
+	same(c.holders(), [0], "only the host is left")
+
+
+# The AI of a side leaves other players theirs. Who counts as another one depends on who asked for it.
+func test_the_ai_for_somebody_else() -> void:
+	var desk := Desk.new()
+	mode.desk = desk
+	b.seats.merge({"a": "one", "theirs": "two"}, true)
+	desk.acting = 1
+	act({"a": "side_ai", "side": "west", "on": true})
+	desk.acting = 0
+	pass_time(3)
+	same([b.owners.a, b.owners.theirs], ["player", "ai"], "their own group goes to the AI, the host's doesn't, also with the next looks")
 
 
 func test_saving() -> void:
@@ -424,10 +482,10 @@ func test_a_damaged_save() -> void:
 			{"of": {"a": 3, "c": {"now": 1}, "nobody": good.of.a}, "ai": {"foe": {"kind": "goals"}}, "side": {"west": 4, "north": "goals"}, "by_hand": {"a": "x"}, "taken": {"a": []}},
 			{"of": {"a": good.of.a.merged({"queue": [{"do": "wait"}]}, true), "c": good.of.a.merged({"queue": ["x"]}, true)}}]:
 		c.load_state(wrong)
-		same([c.holds_something(), c.save().of, c.save().ai], [false, {}, {}], "nothing of it is taken: %s" % str(wrong).left(60))
+		same([not c.holders().is_empty(), c.save().of, c.save().ai], [false, {}, {}], "nothing of it is taken: %s" % str(wrong).left(60))
 		pass_time(1)
 	c.load_state(good)
-	check(c.holds_something(), "a good one is")
+	check(not c.holders().is_empty(), "a good one is")
 
 
 func test_beside_each_other() -> void:

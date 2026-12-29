@@ -62,12 +62,16 @@ func setup(mode_) -> void:
 # A side with nobody left has lost after ten seconds. If the host took them away, that waits until the host goes down again:
 # often others are to come in their place. The engine asks only while nobody is left.
 func _may_yet_come(side: String) -> bool:
-	if not mode.is_open():
+	if not (mode.is_open() if mode.get("desk") == null else mode.desk.anyone()):
 		_took_from.clear()
 	if not _took_from.has(side):
 		return false
 	if battle.time() - _took_from[side] > 5.0:
-		mode.told.emit({"m": "note", "text": "The players have nobody left. Place somebody for them before you go back, or they lose"})
+		var message := {"m": "note", "text": "The players have nobody left. Place somebody for them before you go back, or they lose"}
+		if mode.get("desk") == null:
+			mode.told.emit(message)
+		else:
+			mode.desk.note_all(message)
 	_took_from[side] = battle.time()
 	return true
 
@@ -403,6 +407,15 @@ func about(n: String) -> Dictionary:
 			out.people[hand.number(battle._people[n_])] = battle.words(battle.scenario().people[n_].get("name", ""))
 	if field.has_fog() and on[0].team != field.own_team():
 		out["seen"] = on.any(field.is_shown)
+	return out
+
+
+## "#412" -> its group, for everybody on the field.
+func numbers_now() -> Dictionary:
+	var out := {}
+	for n in battle._groups:
+		for u in _of(n):
+			out[hand.number(u)] = n
 	return out
 
 
@@ -796,10 +809,11 @@ func _seat(entry: Dictionary, wanted: String) -> void:
 		entry["seat"] = seat
 
 
-## Whose a group of this side becomes: the player's that is wanted, or else the host's own, or somebody's on that side. "" for nobody's.
+## Whose a group of this side becomes: the player's that is wanted, or else the own one of whoever does this, or somebody's on that side. "" for nobody's.
 func seat_for(side: String, wanted := "") -> String:
 	var seats: Dictionary = battle.scenario().get("seats", {})
-	for n in [wanted, str(battle._start.get("seat", ""))] + battle._start.get("others", []) + seats.keys():
+	var own: String = str(battle._start.get("seat", "")) if mode.get("desk") == null else mode.desk.seat_of(mode.desk.acting)
+	for n in [wanted, own, str(battle._start.get("seat", ""))] + battle._start.get("others", []) + seats.keys():
 		if seats.has(n) and seats[n].side == side:
 			return n
 	return ""

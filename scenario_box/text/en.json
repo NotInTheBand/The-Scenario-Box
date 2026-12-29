@@ -3741,6 +3741,8 @@
   "eye.set.empty": "Nobody is on {number}. Choose units and press Ctrl+{number}.",
   "eye.key.sets": "Ctrl + 1 to 9",
   "eye.key.sets.does": "Keep the chosen on a number. Alt and the number chooses them",
+  "eye.key.chat": "Enter",
+  "eye.key.chat.does": "With nothing in hand: write in the chat",
   "eye.key.enter": "Enter",
   "eye.key.enter.does": "Like a click, where the mouse or the white cross points",
   "eye.wait": "Wait {seconds} s",

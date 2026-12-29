@@ -3234,6 +3234,8 @@
   "eye.set.empty": "Auf {number} ist niemand. Wähle Einheiten und drücke Strg+{number}.",
   "eye.key.sets": "Strg + 1 bis 9",
   "eye.key.sets.does": "Die Auswahl auf einer Zahl merken. Alt und die Zahl wählt sie wieder aus",
+  "eye.key.chat": "Enter",
+  "eye.key.chat.does": "Mit nichts in der Hand: im Chat schreiben",
   "eye.key.enter": "Enter",
   "eye.key.enter.does": "Wie ein Klick dort, wohin die Maus oder das weiße Kreuz zeigt",
   "eye.wait": "{seconds} s warten",

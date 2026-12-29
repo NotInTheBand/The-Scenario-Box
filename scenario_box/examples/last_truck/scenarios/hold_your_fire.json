@@ -807,7 +807,10 @@
       "do": [
         { "countdown": "train_left", "for": "2:30" },
         { "finish": "hold_line" },
+        { "finish": "last_attack" },
         { "start": "to_the_farm" },
+        { "card": "@hold_your_fire.fall_back.card", "sub": "@hold_your_fire.fall_back.card_sub" },
+        { "show": "train_left", "text": "@hold_your_fire.farm_left", "like": "time" },
         { "talk": "fall_back" }
       ],
       "note": "The last thing that nobody else can do for the player. Whoever only watches loses here"
@@ -820,7 +823,7 @@
     "too_late": {
       "folder": "Endings",
       "when": { "all": [{ "started": "to_the_farm" }, { "not": { "done": "to_the_farm" } }, { "ran_out": "train_left" }] },
-      "do": [{ "fail": "to_the_farm" }, { "fail": "last_attack" }, { "end": "lost", "why": "@hold_your_fire.too_late" }]
+      "do": [{ "fail": "to_the_farm" }, { "end": "lost", "why": "@hold_your_fire.too_late" }]
     },
     "it_is_over": {
       "folder": "Endings",
@@ -857,7 +860,6 @@
         { "set": "held_out", "to": true },
         { "cancel": "last_attack" },
         { "talk": "trains_gone" },
-        { "finish": "last_attack" },
         {
           "each": { "of": "east" },
           "as": "g",

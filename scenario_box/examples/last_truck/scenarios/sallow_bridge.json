@@ -69,8 +69,10 @@
     "far_farm": { "at": [330, -20], "radius": 40 },
     "column_near": { "at": [300, 3], "radius": 15 },
     "column_start": { "at": [530, 7], "radius": 15 },
-    "column_near_way": { "path": [[300, 3], [160, 0], [0, 0], [-300, 0], [-430, 0]] },
-    "column_way": { "path": [[530, 7], [330, 2], [160, 0], [0, 0], [-300, 0], [-430, 0]] },
+    "column_near_way": { "path": [[300, 3], [160, 0], [0, 0], [-300, 0], [-540, 0]] },
+    "column_way": { "path": [[530, 7], [330, 2], [160, 0], [0, 0], [-300, 0], [-540, 0]] },
+    "out_west": { "at": [-520, 0], "radius": 35 },
+    "way_out": { "at": [-140, 0], "radius": 20 },
     "road_home": { "at": [-300, 0], "radius": 40 },
     "far_road": { "at": [490, 10], "radius": 30 },
     "far_wood": { "at": [440, -120], "radius": 30 },
@@ -411,6 +413,22 @@
       "when": { "any": [{ "enters": "village", "who": "column_3" }, { "gone": "column_3" }] },
       "do": [{ "use": "truck_is_through", "truck": "column_3" }]
     },
+    "first_truck_is_out": {
+      "folder": "Counting the trucks",
+      "when": { "enters": "out_west", "who": "column_1" },
+      "do": [{ "remove": "column_1" }],
+      "note": "At the edge of the map they are gone from the battle. Otherwise all three would stand on the road until the end"
+    },
+    "second_truck_is_out": {
+      "folder": "Counting the trucks",
+      "when": { "enters": "out_west", "who": "column_2" },
+      "do": [{ "remove": "column_2" }]
+    },
+    "third_truck_is_out": {
+      "folder": "Counting the trucks",
+      "when": { "enters": "out_west", "who": "column_3" },
+      "do": [{ "remove": "column_3" }]
+    },
     "scouts_come": {
       "folder": "A choice",
       "when": { "after": "1:00" },
@@ -637,9 +655,13 @@
         { "hide": "village_left" },
         { "set": "leaving", "to": true },
         { "start": "go_home" },
-        { "talk": "leave" },
+        { "card": "@sallow_bridge.leave.card", "sub": "@sallow_bridge.leave.card_sub", "for": "0:08" },
         { "countdown": "road_left", "for": "5:00" },
         { "show": "road_left", "text": "@sallow_bridge.road_left", "like": "time" },
+        { "mark": "@sallow_bridge.mark.way", "place": "way_out", "ink": "blue" },
+        { "mark": "@sallow_bridge.mark.out", "place": "road_home", "ink": "blue" },
+        { "look": "road_home", "text": "@sallow_bridge.look.out" },
+        { "talk": "leave" },
         {
           "each": { "of": "east" },
           "as": "g",
@@ -721,12 +743,12 @@
     },
     "still_there": {
       "folder": "The way home",
-      "when": { "all": [{ "after": "1:45", "since": "time_to_go" }, { "enters": "west_bank", "who": "lantern" }] },
-      "do": [{ "talk": "still_there" }]
+      "when": { "all": [{ "after": "1:00", "since": "time_to_go" }, { "enters": "west_bank", "who": "lantern", "at_least": 6 }] },
+      "do": [{ "talk": "still_there" }, { "look": "road_home", "text": "@sallow_bridge.look.out" }]
     },
     "on_the_road": {
       "folder": "The way home",
-      "when": { "after": "0:45", "since": "time_to_go" },
+      "when": { "all": [{ "after": "0:45", "since": "time_to_go" }, { "not": { "enters": "west_bank", "who": "lantern", "at_least": 6 } }] },
       "do": [{ "talk": "on_the_road" }]
     },
     "in_the_village": {

@@ -34,6 +34,8 @@ var field: RefCounted                     # game/field.gd of this window
 var load_part: Callable
 var words_list := {}
 var settings: RefCounted
+var alone := Callable()                    # whether nobody else is in this battle, so that it may be paused from here
+var _paused := false                       # by us
 var home := ""
 var key := func() -> String: return ""
 var own_side := func() -> String: return _mine.get("side", "")      # the side of whoever sits here, "" without a team
@@ -278,6 +280,7 @@ func leave(all := false) -> void:
 
 func _go_out() -> void:
 	_inside = false
+	_pause(false)
 	if view != null and not off.has("view"):
 		view.close()
 
@@ -295,6 +298,7 @@ func close(why := "") -> void:
 	_open = false
 	if _inside:
 		_go_out()
+	_pause(false)
 	if view != null and view.has_method("hands_off"):
 		view.hands_off(false)
 	_window = false
@@ -366,8 +370,23 @@ func _act(message: Dictionary) -> void:
 		wrong = "This battle doesn't allow that."
 	if wrong != "":
 		return _did(message, {"ok": false, "why": wrong})
+	if action.a == "time" and _is_alone():
+		_pause(action.paused)
+		return _did(message, {"ok": true})
 	_again = {}
 	_ask("eye.act", {"action": for_the_battle(action)}, message)
+
+
+# The battle is this player's own, in the second program. The game has it stand still together with this window.
+func _is_alone() -> bool:
+	return alone.is_valid() and alone.call()
+
+
+func _pause(on: bool) -> void:
+	if on != _paused:
+		_paused = on
+		get_tree().paused = on
+		_next_picture = 0.0
 
 
 # Ctrl+Z means the step whose name stands on the button. If more steps are on their way, that name is old, and the battle takes
@@ -590,7 +609,7 @@ func _tell_picture(anew: bool) -> void:
 	_next_picture = PICTURE_EVERY
 	_anew = false
 	_picture = _pieces.join(_parts, units.where)
-	_picture.merge({"own_side": own_side.call(), "chosen": _chosen, "undo": _mine.undo.get("text", ""), "redo": _mine.redo.get("text", ""), "alone": _mine.alone, "inside": _inside, "window": _window, "meanwhile": meanwhile,
+	_picture.merge({"own_side": own_side.call(), "chosen": _chosen, "undo": _mine.undo.get("text", ""), "redo": _mine.redo.get("text", ""), "alone": _mine.alone or _is_alone(), "paused": _paused, "inside": _inside, "window": _window, "meanwhile": meanwhile,
 		"rights": {"on": _mine.on, "why": _mine.why, "may": _mine.may, "alone": _mine.alone, "leader": _mine.get("leader", false)}, "kinds": units.cards()}, true)
 	_picture.off.merge(off)
 	var message := {"m": "picture", "picture": _picture, "anew": anew}

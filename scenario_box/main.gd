@@ -603,6 +603,7 @@ func _add_far_eye() -> void:
 	var way = online.joining.window
 	far_eye = script.new()
 	far_eye.settings = settings
+	far_eye.alone = func() -> bool: return battle.is_ == battle.Is.APART
 	far_eye.home = api.mod_dir
 	far_eye.key = _eye_key
 	far_eye.number_of = func(unit) -> int: return way.wire.number_of(unit) if way.wire != null else 0

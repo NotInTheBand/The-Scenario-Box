@@ -5368,6 +5368,7 @@ func _role_from_above(other: String) -> void:
 	var god: String = desk.chosen[0] if not desk.chosen.is_empty() else ""
 	ok("one button makes a role from above: %s" % [mission.entry(god)], mission.is_above(god) and mission.entry(god).gods_eye == "yes" and mission.about(god) == say("seat.above_small"))
 	ok("nothing is wrong with it: %s" % [w.found.filter(func(f: Dictionary) -> bool: return str(f.get("id", "")) == god)], not w.found.any(func(f: Dictionary) -> bool: return str(f.get("id", "")) == god))
+	ok("the examples in grey are ones for somebody from above", w.find_children("about", "TextEdit", true, false).any(func(field: TextEdit) -> bool: return field.placeholder_text == say("seat.about_hint_above")))
 	await t.shot("61-role-from-above")
 	await t.push(say("mission.gods_eye.some"))
 	await t._wait(0.2)

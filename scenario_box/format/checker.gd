@@ -615,11 +615,22 @@ func _eye_limits(at: String, eye: Dictionary, seat: String) -> void:
 			paid[x] = true
 			runs_out = true
 		runs_out = runs_out or ["most", "rest", "places"].any(func(f): return e.has(f))
+	if not _s.has("wiped_out") and can.values().any(_brings_for_players.bind(seat)):
+		_say("remark", at, "New men can be brought in here, but the battle is still lost 10 seconds after the players have nobody left to lead. Write \"wiped_out\": \"goes_on\" in the scenario if help may still come, and let an event say when it is lost.")
 	for n in resources:
 		if not paid.has(n):
 			_say("remark", "%s.resources.%s" % [at, str(n).left(60)], "Nothing costs this.")
 	if not runs_out and not can.is_empty():
 		_say("remark", at, "Nothing here ever runs out: no price, no \"most\", no \"rest\" and no \"places\".")
+
+
+# Whether this brings men to a side that people lead.
+func _brings_for_players(e, seat: String) -> bool:
+	if not e is Dictionary or not _is(e.get("do"), "bring"):
+		return false
+	var said = e.get("side", _entry(_part("seats"), seat).get("side", "") if seat != "" else "")
+	var sides: Array = said if said is Array else [said] if said is String and said != "" else _part("sides").keys()
+	return sides.any(func(side) -> bool: return side is String and _part("sides").has(side) and _is(_entry(_part("sides"), side).get("led_by"), "players"))
 
 
 func _eye_resource(at: String, n, e: Dictionary) -> void:

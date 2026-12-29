@@ -442,6 +442,8 @@ What can be done has one entry for each kind of help. The same kind can stand th
 - Enemies at least keeps new men from appearing in the middle of a fight.
 - Who leads them decides whose the new men are: whoever sent them, the AI, or another role, for each area by itself.
 
+If help may still come after the last soldier of the players has fallen, choose It goes on under When the players have nobody left, with nothing chosen. Then a trigger has to say when the mission is lost.
+
 A help that isn't in the list is a button of your own: a trigger that waits for a call from this role, takes the price away and does the rest.
 
 ## Easy, normal and hard

@@ -2170,8 +2170,8 @@ Instead of `"yes"` or a list, `gods_eye` can be an object with limits, in a scen
 | `bring` | Bring in men and vehicles. | `for_each`, `places`, `enemy_at_least`, `units`, `side`, `led_by` |
 | `order` | Give orders. | `for_each`, `side` |
 | `move` | Set somebody down somewhere else. | `for_each`, `places`, `enemy_at_least`, `side` |
-| `heal` | Heal somebody. | `for_each`, `side` |
-| `refill` | Fill up ammunition. | `for_each`, `side` |
+| `heal` | Heal somebody. Their magazines are full again, too. | `for_each`, `side` |
+| `refill` | Bring new men and vehicles for those a group has lost. A price for each man or vehicle counts those who come. | `for_each`, `side` |
 | `remove` | Take somebody off the field. | `for_each`, `side` |
 | `smoke` | Smoke at a spot. | `places`, `enemy_at_least`, `for` |
 | `explode` | An explosion at a spot. | `places`, `enemy_at_least`, `size` |

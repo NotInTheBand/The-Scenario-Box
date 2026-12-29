@@ -1718,6 +1718,7 @@ func _limited(limits: Dictionary) -> Array:
 	o[0].scenarios.ridge["values"] = o[0].scenarios.ridge.get("values", {}).merged({"men_left": {"type": "number", "start": 60, "least": 0, "most": 60}})
 	o[0].scenarios.ridge["places"] = o[0].scenarios.ridge.get("places", {}).merged({"ridge_top": {"at": [0, 0], "radius": 50}})
 	o[0].scenarios.ridge["gods_eye"] = "no"
+	o[0].scenarios.ridge["wiped_out"] = "goes_on"
 	_changed(o[0], "seats.god", {"name": "God", "gods_eye": limits})
 	return o
 
@@ -1753,6 +1754,18 @@ func test_limits_from_above() -> void:
 	o = _limited(LIMITS.duplicate(true))
 	_changed(o[0], "events.ticking", {"do": [{"countdown": "men_left", "for": "0:30"}]})
 	check(o[0].found.any(func(f): return f.text.contains("can't be a countdown, too")), "no countdown: %s" % [o[0].found.map(func(f): return f.text)])
+	# Men who can still be sent don't keep a battle going by themselves.
+	var about_help := func(all: Array) -> bool: return all[0].found.any(func(f): return f.level == "remark" and f.text.contains("if help may still come"))
+	o = _limited(LIMITS.duplicate(true))
+	check(not about_help.call(o), "it goes on")
+	o[0].scenarios.ridge.erase("wiped_out")
+	_changed(o[0], "minutes", 5)
+	check(about_help.call(o), "lost although somebody could still send men")
+	var only_theirs: Dictionary = LIMITS.duplicate(true)
+	only_theirs.can.erase("squads")
+	only_theirs.can.tanks.side = "east"
+	_changed(o[0], "seats.god.gods_eye", only_theirs)
+	check(not about_help.call(o), "not for men of the enemy")
 	# One resource, two roles: it comes back once.
 	o = _limited(LIMITS.duplicate(true))
 	var more: Dictionary = LIMITS.duplicate(true)

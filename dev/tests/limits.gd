@@ -11,6 +11,7 @@ const L := {
 		"mines": {"do": "lay_mines", "count": 12, "costs": {"supplies": 5}},
 		"well": {"do": "heal", "costs": {"supplies": 2}, "for_each": "man"},
 		"lead": {"do": "order"},
+		"fresh": {"do": "refill", "costs": {"infantry": 1}, "for_each": "man"},
 	},
 }
 const SIZES := {"rifles": [8, 0], "mg": [4, 0], "tank": [0, 1]}
@@ -50,7 +51,7 @@ func _count(units: Array) -> Dictionary:
 
 
 func _bill(action: Dictionary, own := "west") -> Dictionary:
-	return limits.bill(L, action, own, _count, func(who: Array) -> Dictionary: return {"men": 5 * who.size(), "vehicles": 0, "sides": who.map(func(n: String) -> String: return n.get_slice("_", 0))})
+	return limits.bill(L, action, own, _count, func(who: Array) -> Dictionary: return {"men": 5 * who.size(), "vehicles": 0, "lost": {"men": 3 * who.size(), "vehicles": 0}, "sides": who.map(func(n: String) -> String: return n.get_slice("_", 0))})
 
 
 func _place(units: Array, side := "west", more := {}) -> Dictionary:
@@ -75,6 +76,7 @@ func test_what_it_costs() -> void:
 	same(_bill(_place(["tank"], "east")).price, {"supplies": 40}, "a tank, by the piece, and nothing of what costs 0")
 	same(_bill(_place(["tank:3"])).times, {"tanks": 3}, "three tanks are three")
 	same(_bill({"a": "heal", "who": ["west_1", "west_2"]}).price, {"supplies": 20}, "for each man helped")
+	same(_bill({"a": "refill", "who": ["west_1", "west_2"]}).price, {"infantry": 6}, "for each man who comes, not for those who stand there")
 	same(_bill({"a": "order", "who": ["west_1"], "do": "hold"}).price, {}, "orders cost nothing here")
 	var many := _bill({"a": "many", "actions": [_place(["rifles"]), _place(["mg"]), {"a": "heal", "who": ["west_1"]}]})
 	same([many.price, many.times], [{"infantry": 12, "supplies": 10}, {"squads": 2, "well": 1}], "several at once are paid together")

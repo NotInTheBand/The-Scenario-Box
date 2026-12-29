@@ -4497,7 +4497,7 @@
   "map.hint.limits": "Was jemand dort oben kann und was es kostet.",
   "map.limits.about": "Für Missionen, in denen es gerade darum geht, von oben zu führen: nur so viele Männer, nur so viele Granaten. Wer diese Grenzen hat, kann nur das, was hier steht. Alles andere gibt es für ihn nicht.",
   "map.limits.whose": "Für wen",
-  "map.limits.scenario": "Den Host oder wer allein spielt",
+  "map.limits.scenario": "Den Host",
   "map.limits.now_free": "Keine Grenzen: Alles Eingeschaltete ist frei, so oft man will.",
   "map.limits.now_no": "Hier gibt es noch kein Gods Eye View. Grenzen schalten es ein.",
   "map.limits.begin": "Beginnen mit",

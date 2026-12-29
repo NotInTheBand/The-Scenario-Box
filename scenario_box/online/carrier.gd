@@ -23,6 +23,7 @@ const AGAIN := 2.0                   # seconds until a guest asks again
 const MOST_WAITING := 4000           # messages of one player from one moment to the next
 
 var wire                             # game/wire.gd
+var spent := Callable()              # (peer, bytes): hears how much goes to a player, for the limit of all of ours (way_battle.gd)
 var mods                             # game/companions.gd
 var present: Callable                # () -> {Steam number: seat}, who is in the battle, on the host
 var name_of: Callable                # (Steam number) -> name
@@ -128,6 +129,8 @@ func send(id: String, who: int, bytes: PackedByteArray, sure: bool) -> bool:
 			l.out -= bytes.size()
 			l.sends -= 1.0
 			wire.send(peer, PackedByteArray([DATA | (SURE if sure else 0), i, l.open[i]]) + bytes, sure)
+			if spent.is_valid():
+				spent.call(peer, bytes.size() + 3)
 			return true
 	return false
 

@@ -8,6 +8,8 @@ const LOWEST := 4.0             # metres. Where not even that has room, there is
 const APART := 0.75             # of both reaches: neighbours meet at their feet
 const TRIES := 60               # spots for each hill
 const EDGE := 20.0
+const STAYS := 0.65             # so much of a hill's height has to be there in the end. The check complains below 0.6
+const LAPS := 4
 
 var map_data: RefCounted
 
@@ -72,7 +74,39 @@ func roll(map: Dictionary, survey: Dictionary, how: Dictionary) -> Array:
 		if top > 0.0:
 			made["top"] = roundi(top)
 		out.append(made)
-	return out
+	return _as_it_stands(out, land, survey, half, map)
+
+
+# A road over a hill cuts in, and the narrower the hill, the deeper. So look at the land with all of them on it: whichever
+# doesn't get as high as it says is made lower, or left out if hardly anything stays of it. The check asks the same.
+func _as_it_stands(made: Array, land: Dictionary, survey: Dictionary, half: float, map: Dictionary) -> Array:
+	for lap in LAPS:
+		var all: Dictionary = land.hills.duplicate()
+		for i in made.size():
+			all["rolled_%d" % i] = made[i]
+		var shape: RefCounted = map_data.relief.new()
+		if not shape.make(land.merged({"hills": all}, true), survey, half, map):
+			return []
+		if shape.left_out > 0:
+			made = made.slice(0, maxi(0, made.size() - shape.left_out))
+			continue
+		var good := []
+		var as_said := true
+		for hill: Dictionary in made:
+			var line: PackedVector2Array = map_data.points_of("country.hills", hill)
+			var got := 0.0
+			for i in line.size():
+				got = maxf(got, maxf(shape.at(line[i]), shape.at((line[i] + line[maxi(i - 1, 0)]) * 0.5)))
+			if got >= hill.height * STAYS:
+				good.append(hill)
+				continue
+			as_said = false
+			if got >= LOWEST and lap < LAPS - 1:
+				good.append(hill.merged({"height": floori(got)}, true))
+		made = good
+		if as_said:
+			break
+	return made
 
 
 # How high a hill can be at each spot before something beside it that has to stay flat cuts into it: a relief of one hill

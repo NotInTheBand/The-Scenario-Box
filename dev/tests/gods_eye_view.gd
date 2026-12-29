@@ -87,6 +87,8 @@ class Battle extends Node:
 
 
 class Mode extends Node:
+	var own := ""
+	var own_side := func() -> String: return own
 	var battle := Battle.new()
 	var field: RefCounted
 	var units = null
@@ -116,6 +118,10 @@ func _initialize() -> void:
 	view = load(HOME + "game/live_view.gd").new()
 	mode.add_child(view)
 	_check("it is ready", view.setup(mode) and view.missing().is_empty())
+	mode.own = "east"
+	_check("whoever leads the second side of a scenario still sees their own men in our colour", view._own_first() == ["east", "west"])
+	mode.own = ""
+	_check("and without a team the order of the scenario stays", view._own_first() == ["west", "east"])
 	view.said.connect(func(m): said.append(m))
 
 	_check("it opens", view.open() == "" and view._eye.current)

@@ -4326,3 +4326,22 @@ func test_men_who_are_opened_later() -> void:
 	var shut := play({"groups": {"more": {"side": "west", "units": ["mg"], "at": "farm", "seat": "two", "owner": "story"}}, "events": {"e": {"when": {"after": "0:40"}, "do": [{"may_lead": "more", "on": false}]}}}).run(3)
 	shut.f.men("us", 0)
 	check(shut.run(15).e.ended(), "not if the step shuts them")
+
+
+## `players: true` without a seat, or a step that hands men over: they keep the players in the battle like any others.
+func test_men_without_a_role_keep_players_in_the_battle() -> void:
+	var more := {"side": "west", "units": ["mg"], "at": "farm"}
+	var everybodys := {"groups": {"more": more.merged({"owner": "player", "players": true})}}
+	var may_be_taken := {"groups": {"more": more.merged({"owner": "story", "players": true})}}
+	var handed := {"groups": {"more": more.merged({"owner": "story"})}, "events": {"e": {"when": {"after": "0:02"}, "do": [{"owner": "more", "to": "player", "seat": "two"}]}}}
+	var later := {"groups": {"more": more.merged({"owner": "story"})}, "events": {"e": {"when": {"after": "0:40"}, "do": [{"owner": "more", "to": "player", "seat": "two"}]}}}
+	for x in [["everybody's", everybodys], ["everybody may take them", may_be_taken], ["handed over", handed], ["handed over later", later]]:
+		var p := play(x[1]).run(5)
+		p.f.men("us", 0)
+		check(not p.run(60).e.ended(), "%s: they still lead somebody" % x[0])
+		p.f.men("more", 0)
+		same(p.run(15).shown("end").map(func(m): return m.ending), ["lost"], "%s: and then nobody" % x[0])
+	# As before: men of the story, on the field or still to come, keep nobody in the battle.
+	var allies := play({"groups": {"more": more.merged({"owner": "story"}), "late": more.merged({"owner": "story", "waits": true})}, "events": {"e": {"when": {"after": "5:00"}, "do": [{"send": "late"}]}}}).run(5)
+	allies.f.men("us", 0)
+	same(allies.run(15).shown("end").map(func(m): return m.ending), ["lost"], "only the story's men are left")

@@ -3402,6 +3402,10 @@ func _is_wiped_out(side: String) -> bool:
 	var by_side: bool = ours.is_empty()
 	if by_side:
 		ours = _m.groups.keys().filter(func(n): return s.groups[n].side == side)
+	else:
+		# Men without a role can be theirs all the same: open to everybody on this side, or handed over by a step.
+		ours = ours + _side_groups(side).filter(func(n): return not s.groups[n].has("seat") and (_m.groups[n].owner == "player" or _players_may(n) \
+			or _m.groups[n]["is"] == "waits" or _strength(n) > 0))
 	var gone: bool = not ours.is_empty()
 	var doubtful := []
 	for n in ours:
@@ -3424,7 +3428,7 @@ func _is_wiped_out(side: String) -> bool:
 	if gone and not doubtful.is_empty():
 		if left.hope_at < 0.0 or _m.t - left.hope_at >= 0.999:
 			left.hope_at = _m.t
-			left.hope = _any_to_come(doubtful)
+			left.hope = _any_to_come(doubtful, not by_side)
 		gone = not left.hope
 	if not gone:
 		left.wiped = -1.0
@@ -3441,13 +3445,15 @@ func _is_wiped_out(side: String) -> bool:
 
 # --- What can still happen
 
-## Whether an event may still send one of these groups, or hand it to a player.
-func _any_to_come(groups: Array) -> bool:
+## Whether an event may still send one of these groups, or hand it to a player. `to_lead`: men without a role, who come for
+## the story or the AI, don't count unless an event may hand them over.
+func _any_to_come(groups: Array, to_lead := false) -> bool:
 	var can := _what_can_happen()
 	return can.has("anything") or groups.any(func(n):
+		var led: bool = can.has("lead " + n) or can.has("lead $")
 		if _m.groups[n]["is"] == "here" and _strength(n) > 0:
-			return can.has("lead " + n) or can.has("lead $")
-		return _may_come(can, n))
+			return led
+		return _may_come(can, n) and (led or not to_lead or _seat_of_group(n) != "" or _m.groups[n].owner == "player" or _players_may(n)))
 
 
 ## What the events may still do, as "send column" or "said bridge_taken". It starts with nothing and adds what

@@ -8,9 +8,12 @@ const AGAIN := 1.0                   # seconds until it knocks again
 const LATE := 5.0                    # an older request isn't done any more after the line broke
 const GIVE_UP := 30.0                # seconds without a line after which nobody can say what became of a request
 const LONG_WAIT := 1.5               # seconds after which a request counts as slow
+const REST := 1.0                    # seconds until something is tried again for which the battle was too busy
 const MOST_OPEN := 64
+const MOST_CARED := 64
 const FROM_BATTLE := 512 * 1024      # bytes of one message
 const MOST_TOGETHER := 4000
+const MOST_KNOWN := 500
 
 signal opened                        # the battle can be reached. The boards come anew
 signal closed(why: String)           # it can't. "" while it tries again by itself
@@ -31,10 +34,15 @@ var _heard := []                     # packets since the last tick
 var _of := 0                         # the number of the battle, 0 before the first welcome
 var _token := PackedByteArray()
 var _count := 0
-var _open := {}                      # n -> {"what", "with", "done", "age", "sent"}
+var _open := {}                      # n -> {"what", "with", "done", "age", "sent", "busy"}. `sent`: its number on the line, 0 before that
+var _sent := 0                       # counts those. Something that is tried again gets a new one, so the order stays
+var _as := {}                        # n -> its number on the line, for `has_in`
+var _done := 0                       # the last one on the line that was done
+var _rest := 0.0                     # seconds until those that found the battle busy go again. All others wait behind them
 var _soon := []                      # [done, answer]: answers that are ready
 var _down := 0.0                     # seconds without a line
 var _wants := {}
+var _cares := {}                     # board -> keys
 var _boards := {}
 var _in := {}                        # board -> [last request that is in it, those before it that aren't]
 var _shut := {}                      # boards that we may not see
@@ -83,8 +91,8 @@ func ask(what: String, with := {}, done := Callable()) -> int:
 	if not why.is_empty():
 		_soon.append([done, why])
 		return _count
-	_open[_count] = {"what": what, "with": with.duplicate(true), "done": done, "age": 0.0, "sent": false}
-	if _line != null:
+	_open[_count] = {"what": what, "with": with.duplicate(true), "done": done, "age": 0.0, "sent": 0, "busy": false}
+	if _line != null and _rest <= 0.0:
 		_send(_count)
 	return _count
 
@@ -97,6 +105,7 @@ func want(board: String, on := true) -> void:
 		_wants[board] = true
 	else:
 		_wants.erase(board)
+		_cares.erase(board)
 		_boards.erase(board)
 		_in.erase(board)
 		_shut.erase(board)
@@ -104,12 +113,22 @@ func want(board: String, on := true) -> void:
 		_line.put(line_script.FIRST, {"m": "want", "board": board, "on": on})
 
 
+## Which entries of a board come first when the line is slow, instead of those from before. For a board that is wanted, 64 at most.
+func care(board: String, keys: Array) -> void:
+	var now := keys.filter(func(x): return x is String).slice(0, MOST_CARED)
+	if not _wants.has(board) or _cares.get(board, []) == now:
+		return
+	_cares[board] = now
+	if _line != null:
+		_line.put(line_script.FIRST, {"m": "care", "board": board, "keys": now})
+
+
 ## Everything on it, as last heard. Only for reading.
 func board(name: String) -> Dictionary:
 	return _boards.get(name, {})
 
 
-## Whether this board has come at all since the line stands.
+## Whether all of this board has come since the line stands. A large one comes in parts.
 func has_board(name: String) -> bool:
 	return _in.has(name)
 
@@ -121,7 +140,10 @@ func may_see(board_: String) -> bool:
 
 ## Whether what a request did is on this board already.
 func has_in(board_: String, n: int) -> bool:
-	return _in.has(board_) and n <= _in[board_][0] and not n in _in[board_][1]
+	if not _in.has(board_) or n > _count or _open.has(n) and _open[n].sent == 0:
+		return false
+	var as_: int = _as.get(n, 0)         # 0: it never went out, or long ago
+	return as_ <= _in[board_][0] and not as_ in _in[board_][1]
 
 
 func hint(what: String, with := {}) -> void:
@@ -145,6 +167,10 @@ func tick(seconds: float) -> void:
 		return
 	for n in _open:
 		_open[n].age += seconds
+	if _rest > 0.0:
+		_rest -= seconds
+		if _rest <= 0.0:
+			_try_again()
 	if _battle != null:
 		_tick_near()
 	else:
@@ -243,7 +269,7 @@ func _packet(b: PackedByteArray) -> void:
 func _opened(battle: int) -> void:
 	if _of != 0 and _of != battle:           # another battle than the one they were for
 		for n in _open.keys():
-			if _open[n].sent:
+			if _open.has(n) and (_open[n].sent > 0 or _open[n].busy):
 				_finish(n, _no("over", "The battle is over."))
 	_of = battle
 	_down = 0.0
@@ -252,18 +278,72 @@ func _opened(battle: int) -> void:
 	_shut = {}
 	for board_ in _wants:
 		_line.put(line_script.FIRST, {"m": "want", "board": board_, "on": true})
-	for n in _open:
+		if _cares.has(board_):
+			_line.put(line_script.FIRST, {"m": "care", "board": board_, "keys": _cares[board_]})
+	var before := _open.keys().filter(func(n): return _open[n].sent > 0)
+	before.sort_custom(func(a, b): return _open[a].sent < _open[b].sent)
+	for n in before:
 		_send(n)
+	_send_new()
 	opened.emit()
+
+
+func _send_new() -> void:
+	if _line == null or _rest > 0.0:
+		return
+	for n in _open:
+		if _open[n].sent == 0:
+			_send(n)
+
+
+# The battle was too busy for these and did nothing. They go again once, before all that was asked meanwhile. But an order must not
+# come after a newer one, so whoever asked hears "busy" if a later one has gone through, or may have.
+func _try_again() -> void:
+	var last := _done
+	for o in _open.values():
+		last = maxi(last, o.sent)
+	for n in _open.keys():
+		if _open.has(n) and _open[n].busy:
+			_open[n].busy = false
+			if _open[n].was < last or _open[n].age > LATE:
+				_finish(n, _open[n].said)
+	_send_new()
+
+
+func _hear_answer(on_line: int, said: Dictionary) -> void:
+	for n in _open:
+		var o: Dictionary = _open[n]
+		if o.sent != on_line or on_line == 0:
+			continue
+		if said.ok:
+			_done = maxi(_done, on_line)
+		if said.get("code") == "busy" and not o.has("was"):
+			o.merge({"was": on_line, "said": said})
+			o.busy = true
+			o.sent = 0
+			if _rest <= 0.0:
+				_rest = REST
+		else:
+			_finish(n, said)
+		return
 
 
 func _send(n: int) -> void:
 	var o: Dictionary = _open[n]
-	var message := {"m": "ask", "n": n, "got": _open.keys()[0], "what": o.what, "with": o.with}
+	if o.sent == 0:
+		_sent += 1
+		o.sent = _sent
+		_as[n] = _sent
+		if _as.size() > MOST_KNOWN:
+			_as.erase(_as.keys()[0])
+	var got: int = o.sent                # the battle may forget its answers to all before this one
+	for x in _open.values():
+		if x.sent > 0:
+			got = mini(got, x.sent)
+	var message := {"m": "ask", "n": o.sent, "got": got, "what": o.what, "with": o.with}
 	if o.age > LATE:
 		message["old"] = true
 	_line.put(line_script.FIRST, message)
-	o.sent = true
 
 
 func _hear(message: Dictionary) -> void:
@@ -271,8 +351,8 @@ func _hear(message: Dictionary) -> void:
 		"answer":
 			var n := int(message.n) if message.get("n") is float or message.get("n") is int else 0
 			var said = message.get("answer")
-			if _open.has(n) and said is Dictionary and said.get("ok") is bool:
-				_finish(n, said)
+			if said is Dictionary and said.get("ok") is bool:
+				_hear_answer(n, said)
 		"board":
 			_hear_board(message)
 		"news", "hint":
@@ -284,7 +364,7 @@ func _hear(message: Dictionary) -> void:
 
 func _hear_board(message: Dictionary) -> void:
 	var name = message.get("board")
-	if not name is String or not _wants.has(name) or not (message.get("n") is float or message.get("n") is int):
+	if not name is String or not _wants.has(name):
 		return
 	var now: Dictionary = _boards.get_or_add(name, {})
 	var keys := {}
@@ -306,7 +386,8 @@ func _hear_board(message: Dictionary) -> void:
 			now[key] = set_[key].duplicate() if set_[key] is Dictionary else set_[key]
 		keys[key] = true
 	var but = message.get("but", [])
-	_in[name] = [int(message.n), but.map(func(x): return int(x) if x is float or x is int else 0) if but is Array else []]
+	if message.get("n") is float or message.get("n") is int:       # otherwise more of it is still to come
+		_in[name] = [int(message.n), but.map(func(x): return int(x) if x is float or x is int else 0) if but is Array else []]
 	if message.get("may") == false:
 		_shut[name] = true
 	else:
@@ -331,7 +412,7 @@ func _give_up() -> void:
 	for n in _open.keys():
 		if not _open.has(n):
 			continue
-		if not _open[n].sent and _open[n].age > LATE:
+		if _open[n].sent == 0 and _open[n].age > LATE:
 			_finish(n, _no("lost", "The battle can't be reached, so this wasn't done."))
 		elif _down > GIVE_UP:
 			_finish(n, _no("lost", "The connection broke. Look whether it was done."))
@@ -347,6 +428,7 @@ func _over(why: String) -> void:
 	_boards = {}
 	_in = {}
 	_shut = {}
+	_rest = 0.0
 	for n in _open:
 		_soon.append([_open[n].done, _no("over", "The battle is over.")])
 	_open = {}

@@ -39,7 +39,7 @@ func begin() -> void:
 
 ## The limits for this person or helper, or {}: then nothing here counts.
 func of(who) -> Dictionary:
-	return _limits.of(_mode.battle.scenario(), _mode.desk.seat_of(who)) if _limits != null else {}
+	return _limits.of(_mode.battle.scenario(), _seat_of(who)) if _limits != null else {}
 
 
 ## What comes back each minute, by battle time. A resource comes back once, however many roles name it.
@@ -66,7 +66,7 @@ func look(who, action: Dictionary) -> Dictionary:
 		return {"why": "", "action": action, "free": true}
 	_numbers = null
 	var l := of(who)
-	var role: String = _limits.pool(_mode.battle.scenario(), _mode.desk.seat_of(who))
+	var role: String = _limits.pool(_mode.battle.scenario(), _seat_of(who))
 	var side := _side_of(who)
 	var bill: Dictionary = _limits.bill(l, action, side, _mode.units.count, _about)
 	var has := {}
@@ -160,7 +160,7 @@ func mine(who) -> Dictionary:
 	var l := of(who)
 	if l.is_empty():
 		return {}
-	var role: String = _limits.pool(_mode.battle.scenario(), _mode.desk.seat_of(who))
+	var role: String = _limits.pool(_mode.battle.scenario(), _seat_of(who))
 	var out := {"resources": {}, "can": {}}
 	for resource in l.get("resources", {}):
 		out.resources[resource] = _has(resource)
@@ -196,9 +196,16 @@ func load_state(saved: Dictionary) -> void:
 
 # --- What only the battle knows -----------------------------------------------------------------
 
+# In whose place somebody does something. Mostly their own, but a host who stands in for somebody has what is left to that role.
+func _seat_of(who) -> String:
+	var seat := str(_mode.desk.rights_of(who).get("seat", ""))
+	return seat if seat != "" else _mode.desk.seat_of(who)
+
+
 # The side for which somebody does something. Alone there may be no roles.
 func _side_of(who) -> String:
-	return _mode.own_side.call() if (who is String or who == 0) and _mode.desk.seat_of(who) == "" else _mode.desk.side_of(who)
+	var seat := _seat_of(who)
+	return _mode.own_side.call() if (who is String or who == 0) and seat == "" else str(_mode.battle.scenario().get("seats", {}).get(seat, {}).get("side", ""))
 
 
 func _has(resource: String) -> float:
@@ -247,7 +254,7 @@ func _may_order(n: String, who, role: String, side: String) -> bool:
 		return true
 	var g: Dictionary = _mode.battle.scenario().get("groups", {}).get(n, {})
 	var seat: String = _mode.battle.seat_of(n)
-	return side != "" and g.get("side") == side and _mode.battle.about(n).get("owner") == "player" and seat in ["", _mode.desk.seat_of(who)]
+	return side != "" and g.get("side") == side and _mode.battle.about(n).get("owner") == "player" and seat in ["", _seat_of(who)]
 
 
 # Where something is brought, set down or thrown. Everything else may be done anywhere.
@@ -281,11 +288,12 @@ func _enemy_within(metres: float, spot: Vector2, side: String) -> bool:
 func _brought_for(to: String, one: Dictionary, who) -> Dictionary:
 	var out := one.duplicate()
 	var seats: Dictionary = _mode.battle.scenario().get("seats", {})
-	var seat: String = _mode.desk.seat_of(who) if to == "me" else to
+	var seat: String = _seat_of(who) if to == "me" else to
+	var stands_in: bool = to == "me" and seat != _mode.desk.seat_of(who)      # nobody has that role, so others would get them
 	out.erase("owner")
 	if to == "ai":
 		out["owner"] = "ai"
-	elif seats.get(seat, {}).get("side", "") == one.side or to == "me" and seat == "" and _side_of(who) == one.side:
+	elif not stands_in and seats.get(seat, {}).get("side", "") == one.side or to == "me" and seat == "" and _side_of(who) == one.side:
 		out["owner"] = "player"
 		if seat != "":
 			out["seat"] = seat

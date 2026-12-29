@@ -454,6 +454,11 @@ func load_state(saved: Dictionary, who_is_here := false) -> void:
 			all[key].merge(_m[key])
 	_m = _whole(all)
 	_m.runs = _m.runs.filter(func(run): return _events_.has(run.event))
+	# The host may have taken a talk away while it was said or waited for its turn. The save doesn't know its lines any more.
+	_m.queue = _m.queue.filter(func(q): return _part("talks").has(q.talk))
+	for key in ["speaking", "ask"]:
+		if _m[key] != null and not _part("talks").has(_m[key].talk):
+			_m[key] = null
 	_answers.clear()
 	_known.clear()
 	_run_asks.clear()

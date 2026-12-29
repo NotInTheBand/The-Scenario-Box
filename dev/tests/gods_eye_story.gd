@@ -823,3 +823,29 @@ func test_a_long_pause_can_be_saved() -> void:
 	var story = part("gods_eye/live_story.gd").new()
 	story.start(part, fresh[1], words)
 	same(story.check_saved(state.live, fresh[1].live_source())[1], "", "a good save")
+
+
+## A message is still being said (or waits for its turn) when the host deletes its trigger and saves.
+func test_a_message_outlives_its_trigger_in_a_save() -> void:
+	var quick: GDScript = part("gods_eye/quick.gd")
+	var o := begun()
+	var did := act(o, quick.action({"when": {"in": "0:01"}, "do": [{"say": "Hold on", "from": "Mercer", "to": "west"}], "again": null}, {}))
+	check(did.ok, str(did))
+	var talk: String = o[0].scenario().events[did.made[0]]["do"][1].talk
+	o[1].run(2)
+	check(act(o, {"a": "trigger", "name": did.made[0], "event": null}).ok, "the trigger is taken away")
+	var state: Dictionary = JSON.parse_string(JSON.stringify(o[1].story.save()))
+	check(talk in str([state.speaking, state.queue]), "its message is still on its way")
+	var fresh := begun()
+	var story = part("gods_eye/live_story.gd").new()
+	story.start(part, fresh[1], words, func(kind := "group") -> String: return "eye_%s_90" % kind)
+	var got: Array = story.check_saved(state.live, fresh[1].live_source())
+	same(got[1], "", "a good save")
+	state.live = got[0]
+	fresh[1].story.live_from_save(got[0])
+	fresh[1].story.load_state(state)
+	fresh[1].run(8)                        # script errors here count as failures
+	check(not talk in str([fresh[1].story.save().speaking, fresh[1].story.save().queue]), "it is over some time")
+	check(act([story, fresh[1]], {"a": "say", "text": "Still there?", "to": "west"}).ok, "said")
+	fresh[1].run(20)
+	check(fresh[1].of("line").any(func(m): return m.say == "Still there?"), "and people can speak after it")

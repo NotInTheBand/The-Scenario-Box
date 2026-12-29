@@ -64,13 +64,13 @@ func is_above(role: String) -> bool:
 
 
 # The maker made it for whoever hosts.
-func _is_hosts(role: String) -> bool:
+func is_hosts(role: String) -> bool:
 	return is_same(_seats.get(role, {}).get("host"), true)
 
 
 ## Whether this person may take the role by themselves. The host can give away more than that.
 func is_open_to(role: String, id: int, host: int) -> bool:
-	return id == host or not _is_hosts(role) and (others_above or not has_eye(role))
+	return id == host or not is_hosts(role) and (others_above or not has_eye(role))
 
 
 ## The side on which somebody without a role, or above all of them, watches: `wished` if somebody plays there, otherwise the first where somebody does.
@@ -162,16 +162,16 @@ func look(people: Dictionary, host: int, time: float) -> void:
 
 
 # On the side with the fewest people, so that two who come to play against each other don't end up together. The host gets the
-# one made for the host.
+# one made for the host, unless it has Gods Eye View: that one is only offered to them, like to everybody.
 func _first_free(for_host: bool) -> String:
 	if for_host:
 		for n in _seats:
-			if _is_hosts(n) and not roles.has(n):
+			if is_hosts(n) and not has_eye(n) and not roles.has(n):
 				return n
 	var best := ""
 	var least := MOST_PLAYERS
 	for n in _seats:
-		if has_eye(n) or _is_hosts(n):
+		if has_eye(n) or is_hosts(n):
 			continue
 		var there := roles.keys().filter(func(r): return not is_above(r) and team_of(r) == team_of(n)).size()
 		if not roles.has(n) and there < least:
@@ -217,7 +217,7 @@ func give(id: int, role: String) -> bool:
 	elif other != 0:
 		# They stay with their side if it has another role. If not, `look` finds one.
 		for n in _seats:
-			if not roles.has(n) and not has_eye(n) and not _is_hosts(n) and not is_above(role) and team_of(n) == team_of(role) and has_room(n):
+			if not roles.has(n) and not has_eye(n) and not is_hosts(n) and not is_above(role) and team_of(n) == team_of(role) and has_room(n):
 				_put(n, other, {})
 				break
 	return true
@@ -263,7 +263,7 @@ func turn() -> void:
 
 # Whoever changes the battle from above does so in the next round, too, and what is the host's stays the host's.
 func _stays(role: String) -> bool:
-	return has_eye(role) or _is_hosts(role)
+	return has_eye(role) or is_hosts(role)
 
 
 # The roles that somebody has, or `all`, for each side that has any roles, in the order of the scenario.

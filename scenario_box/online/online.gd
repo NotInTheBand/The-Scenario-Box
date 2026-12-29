@@ -417,7 +417,7 @@ func _eye_is_lost(id: int) -> void:
 	var desk = _desk()
 	var who: int = number_in_battle.call(id) if id > 0 and number_in_battle.is_valid() else 0
 	if desk != null and who > 0:
-		desk.lost(who, "The host has taken Gods Eye View back for now.")
+		desk.lost(who, "The host has taken Gods Eye View back for now. What you placed stays.")
 
 
 ## For the closing screen: the names of all who changed the battle from above. [] if it was nobody but the host.

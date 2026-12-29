@@ -81,6 +81,7 @@ var _looks := false                   # one of my own packs is being checked
 var _looked_for := []                 # what my own packs were searched for last, and the one that was found
 var _match_open := false
 var _mods_seen := ""
+var _received_for := {}               # {"print", "folder"} of `_received_with`, looked up once for each scenario
 var _print_of := {}                   # id -> {folder: fingerprint} of my packs, for this lobby
 var _version_of := {}                 # folder -> its version in words
 var _mods_sent := {}
@@ -305,6 +306,7 @@ func _forget() -> void:
 	_match_open = false
 	_mods_seen = ""
 	_print_of = {}
+	_received_for = {}
 	_next = 0.0
 
 
@@ -445,17 +447,21 @@ func _look_at_mine() -> void:
 	# Without a connection nothing can come, but the right scenario may be here already.
 	if state == "" and not _line_open:
 		var own := _own_with(lobby.mark("sbx_print"))
+		if own == "":
+			own = _received_with(lobby.mark("sbx_print"))
 		if [wanted, own] != _looked_for:
 			_looked_for = [wanted, own]
 			_find_own(own)
 		state = "checking" if _looks else "ready" if scenario != "" else "missing"
 	elif state == "ready":
+		_received_for = {}             # it may have come just now
 		pack = taker.folder
 		scenario = taker.parcel.scenario
 	else:
 		pack = ""
 		scenario = ""
 		_looked_for = []
+		_received_for = {}
 		_looks = false
 	if pack == "":
 		_reader = null
@@ -480,6 +486,19 @@ func _own_with(short: String) -> String:
 	return ""
 
 
+# The same among what came from hosts, "" if it isn't there. Somebody who got it here and dropped out comes back with that.
+# Its files are read anew, because the folder's name alone proves nothing.
+func _received_with(short: String) -> String:
+	if _received_for.get("print") != short:
+		_received_for = {"print": short, "folder": ""}
+		for e in taker.store.list():
+			if e.key == short and e.id == lobby.mark("sbx_id"):
+				var r = open_pack.call(e.folder)
+				if r != null and not r.scenarios.is_empty() and parcels.list_of(r, r.scenarios.keys()[0]).print.left(16) == short:
+					_received_for.folder = e.folder
+	return _received_for.folder
+
+
 # Fingerprints of my packs with the id that the lobby names.
 func _own(id := "") -> Dictionary:
 	if id == "":
@@ -501,6 +520,7 @@ func _own(id := "") -> Dictionary:
 func look_anew() -> void:
 	if role == "guest" and view().question.get("state") == "missing":
 		_print_of = {}
+		_received_for = {}
 		_looked_for = []
 		_next = 0.0
 
@@ -554,6 +574,7 @@ func _hear_note(from: int, message: Dictionary) -> void:
 # My packs by fingerprint, for the taker. They may have changed since the last offer.
 func _have() -> Dictionary:
 	_print_of = {}
+	_received_for = {}
 	var have := {}
 	var own := _own()
 	for folder in own:
@@ -990,7 +1011,7 @@ func _who_in_view() -> Array:
 		var side: String = named.get(id, {}).get("side", "")
 		var plays: Dictionary = _host_plays() if id == lobby.host() else {"how": "against" if side != "" else "above" if seat_of(id) == "" and not _roles.is_empty() or cast.is_above(seat_of(id)) else "with", "side_name": parcels.shown(side.capitalize(), 30)}
 		out.append({"number": number_of(id), "name": name_of(id), "me": id == lobby.me(), "host": id == lobby.host(), "on": counts.has(id) and not id in off, "named": named.has(id),
-			"parts": named.get(id, {}).get("parts", []), "how": plays.how, "side_name": plays.side_name})
+			"parts": named.get(id, {}).get("parts", []), "how": plays.how, "side_name": plays.side_name, "role": _role_name(seat_of(id)) if seat_of(id) != "" else ""})
 	return out
 
 
@@ -1078,6 +1099,7 @@ func match_over() -> void:
 func listed(rows: Array) -> Array:
 	if role == "":
 		_print_of = {}
+		_received_for = {}
 	var out := []
 	for r in rows:
 		var m: Dictionary = r.marks
@@ -1118,7 +1140,7 @@ func view() -> Dictionary:
 		out.people.append(_person(id))
 	for r in _roles:
 		var id: int = cast.roles.get(r.seat, {}).get("id", 0)
-		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
+		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0, "for_host": cast.is_hosts(r.seat),
 			"full": not cast.has_room(r.seat, lobby.me()) or not cast.is_open_to(r.seat, lobby.me(), lobby.host()), "choices": r.choices if out.saved.is_empty() else [], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}, true))
 	out.by_host = cast.by_host
 	out.eye = _eye_view()

@@ -954,6 +954,8 @@ func show(message: Dictionary) -> bool:
 				_talk.show_notice(look.say("eye.card", {"text": card}), look.ACCENT, float(message.get("seconds", 5)))
 			else:
 				_talk.show_card(card, _words(message.get("sub", ""), names.merged(_table(message.get("with")))), float(message.get("seconds", 5)))
+				if _eye != null:
+					_eye.title_is_up(float(message.get("seconds", 5)))
 		"achievement":
 			_achieved(message)
 		"line":

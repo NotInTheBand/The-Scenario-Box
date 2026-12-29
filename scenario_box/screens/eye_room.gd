@@ -136,7 +136,8 @@ static func only_host(eye: Dictionary) -> bool:
 # Whoever plays against somebody and sees everybody, said in the colour of a warning.
 static func _see(look_: RefCounted, box: Control, named: Array) -> void:
 	for w in named.filter(func(w): return w.how in ["against", "above"] and not w.me):
-		box.add_child(look_.paragraph(look_.say("together.eye.they_" + w.how, {"who": look_.plain(w.name, 40), "side": w.side_name}), 6, 14, look_.WARN if w.how == "against" else look_.SOFT))
+		var role: String = look_.plain(str(w.get("role", "")), 40) if w.how == "above" else ""
+		box.add_child(look_.paragraph(look_.say("together.eye.they_" + w.how + ("" if role == "" else ".role"), {"who": look_.plain(w.name, 40), "side": w.side_name, "role": role}), 6, 14, look_.WARN if w.how == "against" else look_.SOFT))
 
 
 ## Who would have it, for whoever has to agree: what each may do, if that isn't the same for all, and what matters about them.
@@ -155,13 +156,19 @@ static func instead(look_: RefCounted, box: Control, eye: Dictionary, host_name:
 		box.add_child(look_.paragraph(look_.say("together.eye.instead", {"host": host_name}), 6, 14, look_.SOFT))
 
 
-## What somebody who joined reads, above everything else.
-## Whether the player here is the only one who has it, by a role that is about nothing else. Then they read about the role first.
-func comes_after_role(v: Dictionary, shown: Dictionary) -> bool:
+## Whether the player here is the only one who has it, by a role that is about nothing else. Nobody asks them whether they want
+## it without: they would take another role.
+func is_all_mine(v: Dictionary) -> bool:
 	var named: Array = v.eye.get("who", []).filter(func(w): return w.named)
-	return shown.get("mine", false) and shown.get("above", false) and named.size() == 1 and named[0].me and not v.eye.get("refused", false)
+	return named.size() == 1 and named[0].me and v.seats.any(func(s): return s.get("mine", false) and s.get("above", false))
 
 
+## Then they read about the role first.
+func comes_after_role(v: Dictionary, shown: Dictionary) -> bool:
+	return shown.get("mine", false) and is_all_mine(v) and not v.eye.get("refused", false)
+
+
+## What somebody who joined reads, above everything else.
 func guest(box: Control, v: Dictionary) -> void:
 	var eye: Dictionary = v.eye
 	if eye.on.is_empty() or v.running or eye.in_match == "off":
@@ -224,7 +231,10 @@ func guest(box: Control, v: Dictionary) -> void:
 ## What matters most for fairness: whether the one above everybody also plays against somebody.
 static func plays(look_: RefCounted, eye: Dictionary, host_name: String) -> Label:
 	var how: String = eye.get("plays", {}).get("how", "with")
-	return look_.paragraph(look_.say({"against": "together.eye.against", "above": "together.eye.master"}.get(how, "together.eye.sees"), {"host": host_name, "side": eye.get("plays", {}).get("side_name", "")}), 6, 14, look_.WARN if how == "against" else look_.SOFT)
+	var role := ""
+	for w in eye.get("who", []):
+		role = look_.plain(str(w.get("role", "")), 40) if w.host else role
+	return look_.paragraph(look_.say({"against": "together.eye.against", "above": "together.eye.master" if role == "" else "together.eye.master.role"}.get(how, "together.eye.sees"), {"role": role, "host": host_name, "side": eye.get("plays", {}).get("side_name", "")}), 6, 14, look_.WARN if how == "against" else look_.SOFT)
 
 
 ## Said in a row beside the name of somebody.

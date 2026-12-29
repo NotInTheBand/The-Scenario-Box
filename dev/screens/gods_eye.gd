@@ -653,6 +653,9 @@ func _question() -> void:
 	move_child(screens, 0)
 	screens.use_settings(stage.settings)
 	panel.keys_elsewhere = screens.answers_with_keys
+	for seat in ["above", "first"]:
+		screens.begin_scenario({"data": {"title": "x", "seats": {"above": {"name": "Umpire"}, "first": {"side": "west"}}}, "people": {}, "seat": seat, "alone": false, "host": true})
+		_check("the goals are called theirs only for a role without a side: " + seat, screens._talk._goals_title.text.to_lower() == words["goals.theirs" if seat == "above" else "goals.title"].to_lower())
 	screens.begin_scenario({"data": {"title": "x", "goals": {"hold": {"text": "Hold the bridge"}}}, "people": {}, "seat": "first", "alone": false, "host": true})
 	screens.show({"m": "goal", "goal": "hold", "state": "open", "text": "Hold the bridge"})
 	screens.show({"m": "mark", "mark": 1, "text": "The convoy is at the mill"})

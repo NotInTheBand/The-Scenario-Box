@@ -20,11 +20,11 @@ const DO := {
 	"heal": {"actions": ["heal"], "part": "units"},
 	"refill": {"actions": ["refill"], "part": "units"},
 	"remove": {"actions": ["remove"], "part": "units"},
-	"say": {"actions": ["say"], "part": "messages"},
 	"smoke": {"step": ["for"], "part": "effects"},
 	"explode": {"step": ["size"], "part": "effects"},
 	"fire": {"step": ["size", "for"], "part": "effects"},
 	"lay_mines": {"step": ["count", "side"], "part": "effects"},
+	"say": {"actions": ["say"], "part": "messages"},
 }
 ## What an action may carry with limits. `owner` is there for the screen's sake and doesn't count: `led_by` decides.
 const MAY_CARRY := {
@@ -57,6 +57,19 @@ static func parts(limits: Dictionary) -> Array:
 		var part: String = DO.get(str(_can(limits)[name].get("do")), {}).get("part", "")
 		if part != "" and not part in out:
 			out.append(part)
+	return out
+
+
+## What comes back in each minute of battle, for the whole scenario: {resource: number}. A resource is one number of the mission, so it
+## comes back once, however many roles name it. If they say different amounts, the largest counts.
+static func each_minute(scenario: Dictionary) -> Dictionary:
+	var out := {}
+	for whose in [scenario] + scenario.get("seats", {}).values():
+		var said = whose.get("gods_eye")
+		for resource in said.get("resources", {}) if said is Dictionary else {}:
+			var by := float(said.resources[resource].get("each_minute", 0))
+			if by > 0.0:
+				out[resource] = maxf(by, out.get(resource, 0.0))
 	return out
 
 

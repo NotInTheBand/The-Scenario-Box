@@ -44,6 +44,10 @@ func role_of(id: int) -> String:
 	return ""
 
 
+func side_of(role: String) -> String:
+	return str(_seats.get(role, {}).get("side", ""))
+
+
 func team_of(role: String) -> int:
 	return _teams.get(str(_seats.get(role, {}).get("side", "")), 0)
 

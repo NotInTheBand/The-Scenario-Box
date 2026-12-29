@@ -26,13 +26,23 @@ static func allowed(scenario: Dictionary) -> Array:
 	return PARTS.duplicate() if said is String and said == "yes" else []
 
 
+## What a role has by itself (`gods_eye` in `seats`), whatever the scenario lets the host do. Mostly nothing.
+static func of_role(scenario: Dictionary, seat: String) -> Array:
+	var role = scenario.get("seats", {}).get(seat, {})
+	return allowed(role) if role is Dictionary and role.has("gods_eye") else []
+
+
+## `who`: the person who would like to do something, by the number that the battle gave them (online/way_battle.gd),
+## the same when they come back. 0 is whoever sits here.
+## The battle asks it for each request, at the moment in which it is carried out. In a window without the battle it only says
+## what to show.
 ## {"on", "why": for the player if it is off, "may": parts, "alone", "can_ask": the others could be asked now, "commander": an
 ## AI program may lead units, too, "can_ask_commander": the others could be asked about that}
-func now() -> Dictionary:
+func now(who := 0) -> Dictionary:
 	var out := {"on": false, "why": "", "may": [], "alone": true, "can_ask": false, "commander": false, "can_ask_commander": false}
 	var skirmish = _mode.get("skirmish") if _mode != null else null
 	if skirmish != null and skirmish.is_here():
-		out.why = skirmish.why()
+		out.why = skirmish.why() if who == 0 else "In a skirmish only the host can use Gods Eye View."
 		out.on = out.why == ""
 		out.may = PARTS.duplicate() if out.on else []
 		out.alone = alone.call()
@@ -47,12 +57,15 @@ func now() -> Dictionary:
 	var can_ask := false
 	if online != null and online.is_playing():
 		out.alone = false
-		var there: Dictionary = online.eye_rights()
+		var there: Dictionary = online.eye_rights(who)
 		out.why = there.why
-		out.can_ask = there.can_ask and not may.is_empty()
+		out.can_ask = there.can_ask and not (may.is_empty() and there.get("of_role", []).is_empty())
 		agreed = "commander" in there.may
 		can_ask = not agreed and there.get("can_ask_more", false) and "units" in may and "control" in may
-		may = may.filter(func(p): return p in there.may)
+		var maker: Array = there.get("of_role", [])             # a role made for it can have more than the scenario lets the host do
+		may = (may if maker.is_empty() else maker).filter(func(p): return p in there.may)
+	elif who != 0:
+		out.why = "Nobody else is in this battle."
 	elif not alone.call():
 		out.alone = false
 		out.why = "Gods Eye View needs a yes from everybody in this match, and without the lobby nobody can give or take it back."

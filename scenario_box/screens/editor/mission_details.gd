@@ -189,10 +189,19 @@ func _gods_eye(s: Dictionary) -> void:
 		return
 	var now: Variant = s.get("gods_eye", "yes")
 	var some: bool = now is Array
-	_tall(say("mission.gods_eye"), parts.choice([["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["no", say("mission.gods_eye.no")]], "some" if some else now, func(to: String) -> void:
-		if (to == "some") != some or not some and to != now:
+	_tall(say("mission.gods_eye"), parts.choice([["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["limits", say("mission.gods_eye.limits")], ["no", say("mission.gods_eye.no")]], "some" if some else "limits" if now is Dictionary else now, func(to: String) -> void:
+		if to == "limits":
+			_to_limits("")
+		elif (to == "some") != some or not some and to != now:
 			desk.edits.set_part(["gods_eye"], null if to == "yes" else to if to == "no" else parts_.keys())))
 	_eye_parts(now if some else [], some, func(next: Array) -> void: desk.edits.set_part(["gods_eye"], next if not next.is_empty() else "no"))
+
+
+# They have a page of their own. Without any yet, it offers ready-made ones.
+func _to_limits(seat: String) -> void:
+	desk.choose([])
+	desk.take_layer("limits")
+	window._mission_sheet.page("limits").show_for(seat)
 
 
 func _eye_parts(now: Array, shown: bool, done: Callable) -> void:
@@ -207,10 +216,12 @@ func _eye_parts(now: Array, shown: bool, done: Callable) -> void:
 # Whether a role can change the battle from above. One on no side can do nothing else, so there it can't be off.
 func _eye_of_role(e: Dictionary, above: bool) -> void:
 	var now: Variant = e.get("gods_eye")
-	var is_now: String = "some" if now is Array else "yes" if now != null else "no"
-	var ways := [["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")]]
+	var is_now: String = "some" if now is Array else "limits" if now is Dictionary else "yes" if now != null else "no"
+	var ways := [["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["limits", say("mission.gods_eye.limits")]]
 	_tall(say("seat.gods_eye"), parts.choice(ways if above else [["no", say("mission.gods_eye.no")]] + ways, is_now, func(to: String) -> void:
-		if to != is_now:
+		if to == "limits":
+			_to_limits(mission.name_of(_id))
+		elif to != is_now:
 			_change({"gods_eye": mission.words.gods_eye.parts.keys() if to == "some" else to if to == "yes" else null})))
 	_eye_parts(now if now is Array else [], now is Array, func(next: Array) -> void:
 		if next.is_empty() and above:

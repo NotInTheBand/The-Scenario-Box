@@ -56,13 +56,23 @@ class Battle extends Node:
 		begun += 1
 		told.emit({"m": "loading", "part": "works", "share": 0.6})
 		if not stuck: told.emit({"m": "ready"})
-	func hear(message: Dictionary) -> void: heard.append(message)
+	var again := true
+	func can_again() -> bool: return again
+	func hear(message: Dictionary) -> void:
+		heard.append(message)
+		if message.m == "again":
+			told.emit({"m": "line", "say": "of the last battle"})
+			if stuck: return
+			for m in [{"m": "left", "then": "again"}, {"m": "loading", "part": "works", "share": 0.6}, {"m": "ready"}]:
+				told.emit(m)
 	func may_save() -> bool: return saves
 	func scenario() -> Dictionary: return {"seats": {"boss": {"side": "blue"}}}
 
 ## The window as a guest (game/joined.gd).
 class Guest extends Node:
 	var in_story := []
+	var anew := 0
+	func begin_anew() -> void: anew += 1
 	func hear(message: Dictionary) -> bool: return message.m == "ruins"
 	func where(what: String, n: String): return [what, n]
 	func leave() -> void: pass
@@ -79,7 +89,7 @@ func _load(path: String) -> GDScript:
 
 func _init() -> void:
 	OS.add_logger(_catcher)
-	for test in ["_talk", "_stranger", "_early", "_strange", "_silent", "_stuck", "_ahead"]:
+	for test in ["_talk", "_stranger", "_early", "_strange", "_silent", "_stuck", "_again", "_broken", "_ahead"]:
 		var had := _catcher.errors.size()
 		call(test)
 		for e in _catcher.errors.slice(had):
@@ -250,6 +260,101 @@ func _stuck() -> void:
 	_run(p, 200.0)
 	_is(_kinds(p) == ["loading", "problem"], "but not for ever: %s" % [_kinds(p)])
 	_drop(p)
+
+
+# "Play again" in the program that is running already, and every way on which it can't be done there.
+func _again() -> void:
+	var p := _pair()
+	var slow := [0]
+	var otherwise := func() -> void: slow[0] += 1
+	p.there.prepare({"seal": p.here.way.seal(), "start": {"seat": "boss"}})
+	p.battle.second.window = true
+	p.here.start()
+	p.here.again({"m": "again"}, otherwise)
+	_run(p)
+	_is(p.battle.heard.is_empty(), "while it is still set up, nothing begins anew")
+	p.battle.saves = true
+	p.battle.ticked.emit(50.0)
+	_run(p, 0.5)
+	p.here.hear({"m": "save"}, {"said": [{"text": "old"}]})
+	_run(p, 0.5)
+	p.told.clear()
+	p.ticks.clear()
+	p.here.again({"m": "again", "level": "hard", "fresh": true}, otherwise)
+	p.here.again({"m": "again"}, otherwise)
+	_run(p)
+	_is(p.battle.heard.filter(func(m): return m.m == "again") == [{"m": "again", "level": "hard"}], "it is asked once, with the level: %s" % [p.battle.heard])
+	_is(_kinds(p) == ["left", "loading", "ready"], "the screens hear nothing more of the last battle, and then the new one: %s" % [_kinds(p)])
+	_is(p.battle.begun == 1 and p.here.guest.anew == 1 and p.here.time == 0.0 and p.there.way.windows().size() == 1, "the same program and the same window, which has cleared up")
+	_is(p.battle.said_so_far.call().is_empty(), "nothing said in the last battle gets into a save of this one")
+	p.battle.ticked.emit(0.1)
+	_run(p, 0.5)
+	_is(p.ticks == [0.1] and p.here.may_save, "the time begins anew, and it may be saved: %s" % [p.ticks])
+	# It can't be done over there.
+	p.told.clear()
+	p.battle.again = false
+	p.here.again({"m": "again"}, otherwise)
+	_run(p)
+	_is(slow[0] == 1 and _kinds(p).is_empty(), "then it goes the slow way, once: %s, %s" % [slow, _kinds(p)])
+	_drop(p)
+	# It doesn't answer, or says nothing of a new beginning.
+	p = _pair()
+	p.there.prepare({"seal": p.here.way.seal(), "start": {}})
+	p.battle.second.window = true
+	p.here.start()
+	_run(p)
+	p.battle.stuck = true
+	p.told.clear()
+	p.here.again({"m": "again"}, otherwise)
+	_run(p, 10.0)
+	_is(slow[0] == 1, "it gets its time")
+	_run(p, 10.0)
+	_is(slow[0] == 2 and _kinds(p).is_empty(), "and then it goes the slow way, without a word about it: %s, %s" % [slow, _kinds(p)])
+	_drop(p)
+	# The player leaves meanwhile.
+	p = _pair()
+	p.there.prepare({"seal": p.here.way.seal(), "start": {}})
+	p.battle.second.window = true
+	p.here.start()
+	_run(p)
+	p.battle.stuck = true
+	p.here.again({"m": "again"}, otherwise)
+	p.here.leave()
+	p.here._guest_told({"m": "left"})
+	_run(p, 30.0)
+	_is(slow[0] == 2, "whoever leaves doesn't get a new battle: %s" % [slow])
+	_drop(p)
+
+
+# The line breaks and comes back. What was on its way is lost with it, and has to come all the same, once and in order.
+func _broken() -> void:
+	for how in ["for a moment", "with news on its way", "for long"]:
+		var p := _pair()
+		p.there.prepare({"seal": p.here.way.seal(), "start": {"seat": "boss"}})
+		p.battle.second.window = true
+		p.here.start()
+		_run(p)
+		p.told.clear()
+		p.battle.told.emit({"m": "line", "say": "0"})
+		_run(p, 0.5)
+		p.battle.told.emit({"m": "line", "say": "1"})
+		if how != "for a moment":
+			p.there._process(0.05)
+			for w in p.wires:
+				w.on_way = []
+		for w in p.wires:
+			w.works = false
+		for i in 3:
+			p.battle.told.emit({"m": "line", "say": str(2 + i)})
+			_run(p, 20.0 if how == "for long" else 1.0)
+		for w in p.wires:
+			w.works = true
+		p.battle.told.emit({"m": "line", "say": "5"})
+		_run(p, 5.0)
+		p.battle.told.emit({"m": "end"})
+		_run(p, 1.0)
+		_is(p.told.map(func(m): return m.get("say", m.m)) == ["0", "1", "2", "3", "4", "5", "end"], "nothing is missing after the line was gone %s: %s" % [how, p.told])
+		_drop(p)
 
 
 # A second program that never says a word.

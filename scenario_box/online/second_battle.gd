@@ -6,8 +6,9 @@ extends Node
 
 signal left_alone()                 # the window doesn't come back: this program has nobody left
 
-const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace", "music_ran", "seat"]     # what battle.gd may hear from there
+const FROM_WINDOW := ["begin", "save", "answer", "skip", "call", "pace", "music_ran", "seat", "again"]     # what battle.gd may hear from there
 const ALONE := 270.0                 # seconds without the player's window, then this program ends. The game does it after four minutes, if nobody at all is linked
+const MOST_SENT := 500               # words that are kept for a window whose line broke
 const CLOCK := 0.1                   # seconds between two words about the time
 
 var battle                           # battle.gd
@@ -26,7 +27,9 @@ var _good := false                   # the scenario could be read
 var _without := 0.0
 var _here := false                   # the window is there, and the battle has begun to be set up
 var _begun := false                  # and everybody else is in, or isn't waited for any longer
-var _kept := []                      # what was said before the window was there
+var _sent := []                      # what was said last, [number, message] each, for a window that comes, or comes back
+var _n := 0
+var _follows := false                # the window has got everything until now, so it gets what comes
 var _waits := false
 var _next := 0.0
 var _may_save := false
@@ -66,6 +69,7 @@ func _own_window() -> Dictionary:
 func battle_begins(way_, _scenario: Dictionary) -> void:
 	way_.door("battle", _asked)
 	if match_ != null:
+		match_.send = _say
 		match_.begin_battle(way_, null)
 
 
@@ -125,7 +129,7 @@ func _process(seconds: float) -> void:
 		if signs != null:
 			signs.begin(battle.scenario())
 		if carrier != null:
-			carrier.begin(battle.companions.wanted(battle.scenario()).keys(), false)
+			carrier.begin(battle.companions.wanted(battle.scenario()).keys(), false, true)
 		joining.begin_battle(battle.scenario(), _who_is, false, {"seal": _seal, "who": _own_window})
 	if not _here:
 		return
@@ -149,13 +153,11 @@ func _process(seconds: float) -> void:
 			battle.begin_second()
 
 
-# A line to the window stands, for the first time or once more.
+# A line to the window stands, for the first time or once more. What was on its way when the old one broke is lost, and only the window
+# knows what it has. So it asks ("battle.since"), and until then it gets nothing.
 func _came(who: int) -> void:
-	if who != _window():
-		return
-	for message in _kept:
-		way.tell(who, "battle.told", message)
-	_kept = []
+	if who == _window():
+		_follows = false
 
 
 # The number of the player's own window, 0 while it isn't there.
@@ -172,14 +174,36 @@ func _told(message: Dictionary) -> void:
 		return                         # the window knows it before we do
 	if signs != null:
 		message = signs.dress(message)
+	if message.get("m") == "left" and message.get("then") == "again":
+		_begin_anew()
 	message = _plain(message)
 	if message.get("m") == "end" and was_helped.is_valid() and was_helped.call():
 		message["helped"] = true
-	var who := _window()
-	if who == 0:
-		_kept.append(message)
-	else:
-		way.tell(who, "battle.told", message)
+	_say(message)
+
+
+func _say(message: Dictionary) -> void:
+	_n += 1
+	_sent.append([_n, message])
+	if _sent.size() > MOST_SENT:
+		_sent.pop_front()
+	if _follows:
+		_send(_sent[-1])
+
+
+func _send(one: Array) -> void:
+	way.tell(_window(), "battle.told", {"n": one[0], "told": one[1]})
+
+
+# The battle begins once more on the same ground. The way, its seal and the window's place on it stay.
+func _begin_anew() -> void:
+	_said = []
+	_next = 0.0
+	_may_save = false
+	if signs != null:
+		signs.begin(battle.scenario())
+	if carrier != null:                  # it ended with the last battle, and the mods talk from the moment on at which they are asked
+		carrier.begin(battle.companions.wanted(battle.scenario()).keys(), false, true)
 
 
 # Colours and points of the engine don't go over the way as they are. Nothing that a screen reads has any, but a list in a save may.
@@ -220,6 +244,14 @@ func _asked(who: Dictionary, what: String, with: Dictionary, _ticket) -> Diction
 			if match_ != null:
 				match_.take(with)
 			return {"ok": true}
+		"battle.since":
+			if not (with.get("n") is int or with.get("n") is float):
+				return way.no("wrong", "The battle doesn't know this.")
+			_follows = true
+			for one in _sent:
+				if one[0] > with.n:
+					_send(one)
+			return {"ok": true}
 		"battle.called":
 			if eye != null:
 				eye.hear_call(with)
@@ -233,6 +265,10 @@ func _asked(who: Dictionary, what: String, with: Dictionary, _ticket) -> Diction
 				for x in _said:              # they came as text
 					if x.get("colour") is String:
 						x["colour"] = Color.from_string(x.colour, Color.WHITE)
+			if message.m == "again":
+				if match_ != null or not battle.can_again():
+					return way.no("later", "It can't begin anew here now.")
+				message = {"m": "again"}.merged({"level": message.level} if message.get("level") is String else {})
 			battle.hear(message)
 			return {"ok": true}
 	return way.no("wrong", "The battle doesn't know this.")

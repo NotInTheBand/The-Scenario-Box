@@ -31,8 +31,7 @@ var way                              # mod_way.gd, while the way between windows
 func setup(battle_: Node) -> void:
 	battle = battle_
 	_saves = battle.saves
-	# The reader is large and comes later, so it is asked for when somebody joins.
-	_is_id = func(id) -> bool: return battle.load_part.call("format/reader.gd").is_mod_id(id)
+	_is_id = func(id) -> bool: return battle.load_part.call("format/reader.gd").is_mod_id(id)       # nobody needs the reader before the main menu
 
 
 ## From now on other mods find us, those that are there already and those that come later.
@@ -298,6 +297,7 @@ func ready(s: Dictionary, about: Dictionary, states := {}, parts := {}) -> Strin
 	_ready_now = {}
 	if way != null:
 		way.begin(mods.keys(), parts)
+	var mine := _in                      # another one belongs to a later battle, also if the mods are the same
 	for id in mods:
 		var one = _all.get(id)
 		if not _is_there(one):
@@ -309,6 +309,8 @@ func ready(s: Dictionary, about: Dictionary, states := {}, parts := {}) -> Strin
 		all["state"] = states[id].duplicate(true) if states.has(id) else {}
 		all["carried"] = about.get("carried", {}).get(id, {}).duplicate(true)
 		var why = await _call(id, "battle_ready", [all])
+		if not is_same(_in, mine):           # over, or begun anew, while it was at it
+			return ""
 		if why is String and why != "":
 			return why.left(400)
 		if is_same(_in.get(id), one):
@@ -330,12 +332,13 @@ func guest_ready(s: Dictionary, about: Dictionary) -> Array:
 			out.append("This scenario plays with the mod \"%s\", which isn't there or is off. You won't see what it adds." % id)
 		elif one.has_method("guest_ready"):
 			_in[id] = one
+	var mine := _in                      # as in `ready`
 	for id in _in.keys():
 		var one = _in.get(id)
 		var all := about.duplicate(true)
 		all["data"] = mods[id].duplicate(true)
 		var why = await _call(id, "guest_ready", [all])
-		if not is_same(_in.get(id), one):    # out of the match meanwhile
+		if not is_same(_in, mine) or not is_same(_in.get(id), one):    # out of the match meanwhile, or in the next battle
 			return []
 		if why is String and why != "":
 			out.append(why.left(400))

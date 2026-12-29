@@ -73,13 +73,19 @@ class Battle extends Node:
 		_engine = RefCounted.new()
 		var why: String = await companions.ready(S, {"seat": "boss", "window": false, "leader": true}, {}, parts)
 		told.emit({"m": "ready"} if why == "" else {"m": "problem", "text": why})
-	func hear(_message: Dictionary) -> void: pass
+	func can_again() -> bool: return true
+	func hear(message: Dictionary) -> void:
+		if message.m == "again":             # `_again` in battle.gd
+			companions.left()
+			told.emit({"m": "left", "then": "again"})
+			begin_second()
 	func may_save() -> bool: return true
 	func scenario() -> Dictionary: return S
 	func time() -> float: return 0.0
 	func why_not_to(_scenario: String, _carry := {}) -> String: return ""
 
 class Guest extends Node:
+	func begin_anew() -> void: pass
 	func hear(_message: Dictionary) -> bool: return false
 	func leave() -> void: pass
 
@@ -94,6 +100,7 @@ class Shop extends RefCounted:
 	var no := ""
 	var bag := 5.0
 	var page := 3.0
+	var thinks: Array = []               # signals: how long guest_ready or battle_ready takes, one after the other
 	func can_be_apart() -> bool: return true
 	func battle_ready(a: Dictionary) -> String:
 		about = a
@@ -104,6 +111,10 @@ class Shop extends RefCounted:
 		about = a
 		ran.append("window")
 		door.want("shop", "bags")
+		if not thinks.is_empty():
+			var until: Array = thinks.pop_front()
+			while until.is_empty():
+				await Engine.get_main_loop().process_frame
 		return ""
 	func battle_left() -> void: ran.append("left")
 	func joined(who: int, seat: String, _name: String) -> void: ran.append("joined %d %s" % [who, seat])
@@ -257,6 +268,50 @@ func test_both_halves() -> void:
 	await _run(p)
 	check(there.came_ == [[1, "up"]] and here.came_ == [[0, "down"]], "it arrives: %s %s" % [there.came_, here.came_])
 	check(here.door.players("shop") == [{"who": 0, "seat": "", "name": ""}] and here.door.names() == {}, "who is there")
+	_drop(p)
+
+
+# "Play again" in the same program: both halves hear that the last battle is over, and then talk as in the first one.
+func test_again() -> void:
+	var p := _pair()
+	p.window.start()
+	await _run(p, 5.0)
+	for i in 2:
+		p.there.ran.clear()
+		p.here.ran.clear()
+		p.here.news.clear()
+		p.there.bag = 5.0
+		p.home.companions.left()             # `_hear_apart` in battle.gd
+		p.window.again({"m": "again"}, func() -> void: check(false, "it needs no new program"))
+		await _run(p, 5.0)
+		check(p.there.ran == ["gone", "left", "battle", "joined 1 boss"] and p.here.ran == ["gone", "left", "window", "joined 0 "], "both leave and come back: %s, %s" % [p.there.ran, p.here.ran])
+		var got := []
+		p.here.door.ask("shop", "buy", {"n": 2.0}, func(a): got.append(a.ok))
+		await _run(p)
+		check(got == [true] and p.here.door.board("shop", "bags").boss.n == 3.0 and p.here.news == [["sold", {"n": 2.0}]], "a request, the board and news: %s %s %s" % [got, p.here.door.board("shop", "bags"), p.here.news])
+		check(p.here.door.send("shop", 0, "up".to_utf8_buffer()), "the older way")
+		await _run(p)
+		check(p.there.came_.size() == i + 1, "and it arrives")
+	_drop(p)
+
+
+# The window's half still thinks about the last battle when the next one begins. Its answer to that one says nothing about this.
+func test_again_while_it_thinks() -> void:
+	var p := _pair()
+	var first := []
+	var second := []
+	p.here.thinks = [first, second]
+	p.window.start()
+	await _run(p, 3.0)
+	p.home.companions.left()
+	p.window.again({"m": "again"}, func() -> void: check(false, "it needs no new program"))
+	await _run(p, 3.0)
+	first.append(true)
+	await _run(p, 3.0)
+	check(p.here.ran == ["window", "left", "window"], "the answer from before doesn't count: %s" % [p.here.ran])
+	second.append(true)
+	await _run(p, 3.0)
+	check(p.here.ran == ["window", "left", "window", "joined 0 "], "its own does: %s" % [p.here.ran])
 	_drop(p)
 
 

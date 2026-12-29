@@ -453,7 +453,8 @@ func _packet(peer: int, b: PackedByteArray) -> void:
 # one gets in, whatever it knows. It may come back itself, also over a new connection.
 func _is_beside(peer: int, token: String, secret: PackedByteArray, here: Dictionary) -> bool:
 	if not beside.get("seal") is String or beside.seal == "" or line_script.seal_of(secret) != beside.seal:
-		_note("Somebody else than the player's own window tried to get into this battle. They were refused.")
+		# It may be a friend who came back sooner than the list of people knows. They go on knocking and get in then.
+		_note("Somebody knocked who isn't the player's own window and isn't on the list of this battle yet. They have to wait until they are.")
 		return false
 	if _beside_token != "" and _beside_token != token:
 		_note("A second window tried to get into this battle. It was refused.")

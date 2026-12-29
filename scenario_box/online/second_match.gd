@@ -29,6 +29,7 @@ var _facts := {}
 var battle                           # battle.gd
 var eye                              # gods_eye/mode.gd, null without it
 var signs                            # online/gods_eye.gd, only for what the others don't have in their files
+var send := func(_message: Dictionary) -> void: pass    # to the host's window, in one row with what battle.gd says (second_battle.gd)
 var people := {}                     # number as text -> {"seat", "side", "name", "team", "in", "leader", "eye", "seal"}
 var _calls := {}
 var _age := 0.0
@@ -183,9 +184,7 @@ func mute(who: int, on: bool) -> void:
 
 
 func say(message: Dictionary) -> void:
-	var who: int = way.number_of(leader())
-	if who > 0:
-		way.tell(who, "battle.told", message)
+	send.call(message)
 
 
 func tick_battle(seconds: float) -> void:

@@ -295,7 +295,9 @@ func _add_played(into: VBoxContainer, played: Array) -> void:
 			sides[one.side] = look.column(5)
 			sides[one.side].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			columns.add_child(sides[one.side])
-			if results.size() > 1:
+			if one.side == "":
+				sides[""].add_child(look.paragraph(look.say("end.from_above"), 1, 15, look.SOFT, 640))
+			elif results.size() > 1:
 				var won: bool = results.get(one.side) == "won"
 				sides[one.side].add_child(look.paragraph(one.side_name + "   ·   " + look.say("end.won" if won else "end.lost"), 1, 15, look.GOLD if won else look.SOFT, 640))
 		var row: HBoxContainer = look.row(12)

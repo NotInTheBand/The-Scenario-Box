@@ -1298,12 +1298,12 @@ func on_no_side() -> bool:
 # For them: who has won.
 func _who_won(message: Dictionary) -> String:
 	var results := _table(message.get("results"))
+	if results.size() < 2:                 # people lead one side only
+		return look.say("end.players_won" if message.get("result") == "won" else "end.players_lost")
 	for one in results:
 		if results[one] == "won":
-			return look.say("end.side_won", {side = str(one).capitalize()})
-	if results.size() == 1:
-		return look.say("end.side_lost", {side = str(results.keys()[0]).capitalize()})
-	return look.say("end.nobody") if results.size() > 1 else ""
+			return look.say("end.side_won", {side = _name_of_side(str(one))})
+	return look.say("end.nobody")
 
 
 ## [ending, whether it is won], for the player at this computer. Where people lead two sides, "won" for one is "lost" for the other.
@@ -1326,17 +1326,17 @@ func _end(message: Dictionary) -> void:
 	var against: bool = _table(message.get("results")).size() > 1
 	var nobody: bool = against and not "won" in _table(message.results).values()
 	var declared := _table(_table(data.get("endings")).get(name))
+	var neither := on_no_side()
 	var goals := []
 	var states := _table(message.get("goals"))
 	var known := _table(data.get("goals"))
 	for goal in known:
 		# A goal the player never heard of stays a secret.
-		if states.has(goal) and (not against or str(_table(known[goal]).get("side", "")) == _side()):
+		if states.has(goal) and (not against or neither or str(_table(known[goal]).get("side", "")) == _side()):
 			goals.append({text = _words(_table(known[goal]).get("text", "")), state = str(states[goal]), optional = _table(known[goal]).get("optional", false) == true})
 	for goal in _talk._goals.values():
 		if not known.has(goal.goal) and states.has(goal.goal):
 			goals.append({text = goal.text, state = str(states[goal.goal]), optional = goal.optional})
-	var neither := on_no_side()
 	var shown := {
 		result = "over" if neither else "won" if won else "lost", scenario = _words(data.get("title", "")),
 		title = _words(declared.title, message.get("with")) if declared.has("title") else look.say("end.won" if won else "end.nobody" if nobody else "end.lost"),
@@ -1577,6 +1577,12 @@ func nothing_loads() -> void:
 
 func _side() -> String:
 	return str(_table(_table(_table(_play.get("data")).get("seats")).get(_play.get("seat", ""))).get("side", ""))
+
+
+# As the maker calls it.
+func _name_of_side(side: String) -> String:
+	var called := _words(_table(_table(_table(_play.get("data")).get("sides")).get(side)).get("name", ""))
+	return called if called != "" else side.capitalize()
 
 
 func _colour(side: Variant) -> Color:

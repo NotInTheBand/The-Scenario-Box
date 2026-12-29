@@ -1826,6 +1826,12 @@ func _notes_below() -> void:
 		_talk.below = maxf(_eye.high if _eye != null else 0.0, maxf(_taken, bar) - _talk.NOTICE_TOP)
 
 
+## The same at the lower edge of the middle: what people say and ask makes way.
+func bottom_is_taken(up_to: float) -> void:
+	if _talk != null:
+		_talk.taken_below = up_to
+
+
 ## While somebody looks from above (Gods Eye View), the goals would lie over the battle.
 func cover_goals(yes: bool) -> void:
 	if _talk != null and _talk.covered != yes:

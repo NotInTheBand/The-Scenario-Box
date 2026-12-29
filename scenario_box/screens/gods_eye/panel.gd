@@ -8,6 +8,7 @@ extends CanvasLayer
 
 signal covers_goals(yes: bool)         # the host is in the view from above, so the players' list of goals is in the way
 signal covers_top(down_to: float)      # how far down something of ours stands at the top of the middle, or 0
+signal covers_bottom(up_to: float)     # the same at its lower edge
 signal wants_list()                    # the leader wants to see who has Gods Eye View
 signal said(message: Dictionary)       # for mode.hear: act, chosen, hold, go, keys, hands, meanwhile, inside, window, close
 
@@ -179,6 +180,7 @@ func _show_desk(on: bool) -> void:
 		desk = null
 		covers_goals.emit(false)
 		covers_top.emit(0.0)
+		covers_bottom.emit(0.0)
 
 
 func _show_second(on: bool) -> void:

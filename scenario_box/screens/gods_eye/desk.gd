@@ -88,6 +88,7 @@ func _ready() -> void:
 		_high.minimum_size_changed.connect(func() -> void:
 			var high := _high.get_combined_minimum_size().y
 			panel.covers_top.emit(TOP + GAP * 2 + high if high > 0.0 else 0.0))
+		_low.resized.connect(func() -> void: panel.covers_bottom.emit(_low.size.y + GAP * 2))
 	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()
@@ -359,6 +360,9 @@ func _process(seconds: float) -> void:
 	if _mission_in <= 0.0:
 		_mission_in = 0.2
 		_show_mission()
+		_room_for_first()
+		if not flat:                       # also for a battle that began after us
+			panel.covers_bottom.emit(_low.size.y + GAP * 2)
 	if _did_left > 0.0:
 		_did_left -= seconds
 		if _did_left <= 0.0:
@@ -578,6 +582,8 @@ func _next_step(chosen_ones: bool) -> String:
 func _room_for_first() -> void:
 	if _first != null:
 		var room: float = size.y - GAP * 2.0 - chosen.lowest()
+		if not _first.small:               # its lines only find their height once they are on the screen
+			_first.high = _first.get_combined_minimum_size().y
 		_first.small = room <= maxf(_first.high, 1.0)
 		_first.visible = room > _first.get_combined_minimum_size().y
 	if _corner != null:

@@ -35,6 +35,7 @@ var _led := {}                       # id -> {"units", "wait": [seconds, seconds
 var _full := {}                      # id -> seconds for which more has been waiting for them than fits into a note
 var _said := 0.0                     # on a guest: seconds until they may read it again
 var _reins := {}                     # on a guest: {"men", "vehicles"}
+var _theirs := {}                    # on a guest: number of a unit -> true, the same list for the colours
 var _calls := {}                     # on the host: id -> {"who", "name", "role", "at", "ago"}, only the last one of each
 var _called := {}                    # id -> seconds until they can call again. On a guest there is only 0, for themselves
 var _muted := {}                     # id -> true, for this battle
@@ -43,7 +44,7 @@ var _muted := {}                     # id -> true, for this battle
 ## A battle begins. `scenario`: as in the file, the same for everybody.
 func begin(scenario: Dictionary) -> void:
 	end()
-	_written = {"places": scenario.get("places", {}).duplicate(true), "people": scenario.get("people", {}).duplicate()}
+	_written = {"places": scenario.get("places", {}).duplicate(true), "people": scenario.get("people", {}).duplicate(), "colours": scenario.get("colours")}
 
 
 func end() -> void:
@@ -57,6 +58,9 @@ func end() -> void:
 	_full = {}
 	_said = 0.0
 	_reins = {}
+	_theirs = {}
+	if battle != null and battle.get("shades") != null and not (story != null and story.tells()):
+		battle.shades.let_go()
 	_calls = {}
 	_called = {}
 	_muted = {}
@@ -227,6 +231,9 @@ func hear(message: Dictionary) -> bool:
 	if message.m != "reins":
 		return false
 	_reins = {"men": in_full(message.get("men", "")), "vehicles": in_full(message.get("vehicles", ""))}
+	_theirs = {}
+	for i in _reins.men + _reins.vehicles:
+		_theirs[i] = true
 	return true
 
 
@@ -234,6 +241,8 @@ func hear(message: Dictionary) -> bool:
 func tick_guest(seconds: float) -> void:
 	_pass(seconds)
 	_said -= seconds
+	if battle.get("shades") != null and _written.get("colours") != "by_side":
+		battle.shades.tick(seconds, func(u) -> bool: return _theirs.has(battle.reins.number(u)))
 	if _reins.is_empty() or _reins.men.is_empty() and _reins.vehicles.is_empty():
 		return
 	var reins = battle.get("reins")

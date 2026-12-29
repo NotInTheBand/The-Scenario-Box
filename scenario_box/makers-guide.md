@@ -421,6 +421,29 @@ Everybody who plays together on a side earns it together. Between sides, only th
 
 Players see it on the screen when they earn it, again when the battle is over, and at any time on the Scenarios page. Playing from the editor earns nothing, so you can try as often as you like.
 
+## Limits from above
+<!-- here: limits -->
+
+Usually Gods Eye View is free: whoever has it can do as much as they like. With limits it becomes a game of its own: sixty men to send, and three places that call for them. Whoever has limits can do only what stands on this page, for the price that stands beside it. Looking around is always free.
+
+First choose for whom they are, at the top: the host, or a role that leads from above. If you have no such role yet, make one under Player roles with **Somebody who leads from above**. Limits for a role don't change what the host may do. If only this role should have Gods Eye View, press the button that says so.
+
+Then begin with one of the ready-made sets, and change its numbers. Nobody has tried them in the game yet.
+
+- **Only infantry, 60 men**: once all of them are sent, nobody else comes. That makes players careful.
+- **Supplies that come back**: a little more each minute, up to a limit. That makes them quick.
+- **A few strong helps**: artillery, smoke and healing, each a few times and with a wait after it.
+
+What it costs has the numbers that run out. They are ordinary values, so a trigger can add twenty men when a bridge is held, or ask whether fewer than ten are left, and a text can show the number.
+
+What can be done has one entry for each kind of help. The same kind can stand there twice, so that a squad costs 10 and a tank 40.
+
+- Only inside takes one or more areas. Without it players can set a squad down behind the enemy, and then nobody defends any more.
+- Enemies at least keeps new men from appearing in the middle of a fight.
+- Who leads them decides whose the new men are: whoever sent them, the AI, or another role, for each area by itself.
+
+A help that isn't in the list is a button of your own: a trigger that waits for a call from this role, takes the price away and does the rest.
+
 ## Easy, normal and hard
 <!-- here: difficulty -->
 

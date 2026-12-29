@@ -1752,6 +1752,12 @@ func test_limits_from_above() -> void:
 	o = _limited(LIMITS.duplicate(true))
 	_changed(o[0], "events.ticking", {"do": [{"countdown": "men_left", "for": "0:30"}]})
 	check(o[0].found.any(func(f): return f.text.contains("can't be a countdown, too")), "no countdown: %s" % [o[0].found.map(func(f): return f.text)])
+	# One resource, two roles: it comes back once.
+	o = _limited(LIMITS.duplicate(true))
+	var more: Dictionary = LIMITS.duplicate(true)
+	more.resources.men_left.each_minute = 4
+	_changed(o[0], "seats.other_god", {"name": "Another", "gods_eye": more})
+	same(o[0].found.filter(func(f): return f.text.contains("the larger number counts")).map(func(f): return f.where), ["seats.god.gods_eye.resources.men_left.each_minute"], "said once, at the smaller one")
 	# The same for the scenario. Its own role has a side, so it can be left out.
 	o = _limited(LIMITS.duplicate(true))
 	var own: Dictionary = LIMITS.duplicate(true)

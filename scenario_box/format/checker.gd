@@ -630,6 +630,13 @@ func _eye_resource(at: String, n, e: Dictionary) -> void:
 		_known(at + ".sign", e.sign, _as_set(fields.sign.kind.split("|")), "sign")
 	if e.has("each_minute"):
 		_eye_number(at, e, "each_minute", fields, false)
+		# The resource is one number, so it comes back once. Two amounts leave a maker wondering which one it is.
+		for whose in [_s] + _part("seats").values():
+			var eye = whose.get("gods_eye") if whose is Dictionary else null
+			var other = eye.resources.get(n) if eye is Dictionary and eye.get("resources") is Dictionary else null
+			if other is Dictionary and _is_number(other.get("each_minute")) and _is_number(e.each_minute) and other.each_minute > e.each_minute:
+				_say("remark", at + ".each_minute", "Another role says %s for the same resource. It comes back once for all of them, and the larger number counts." % str(other.each_minute).left(12))
+				break
 	if _known(at, n, _part("values"), "value"):
 		var v := _entry(_part("values"), n)
 		if not _is(v.get("type"), "number"):

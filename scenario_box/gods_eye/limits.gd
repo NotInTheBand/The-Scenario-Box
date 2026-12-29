@@ -60,6 +60,19 @@ static func parts(limits: Dictionary) -> Array:
 	return out
 
 
+## What comes back in each minute of battle, for the whole scenario: {resource: number}. A resource is one number of the mission, so it
+## comes back once, however many roles name it. If they say different amounts, the largest counts.
+static func each_minute(scenario: Dictionary) -> Dictionary:
+	var out := {}
+	for whose in [scenario] + scenario.get("seats", {}).values():
+		var said = whose.get("gods_eye")
+		for resource in said.get("resources", {}) if said is Dictionary else {}:
+			var by := float(said.resources[resource].get("each_minute", 0))
+			if by > 0.0:
+				out[resource] = maxf(by, out.get(resource, 0.0))
+	return out
+
+
 ## What an action comes to. {"why": "" or a word, "lines": one for each thing done, "price": {resource: number}, "times": {entry: number}}
 ## A line: {"entry", "times", "price", "at": [x, z] or null}. For `many` all of it together: all of it is done, or nothing.
 ## `own_side`: of the role, "" without one.

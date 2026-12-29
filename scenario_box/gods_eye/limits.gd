@@ -117,7 +117,8 @@ static func lacks(limits: Dictionary, asked: Dictionary, has: Dictionary, uses: 
 ## brings or helps.
 static func price(limits: Dictionary, entry: String, men := 0, vehicles := 0, times := 1) -> Dictionary:
 	var e: Dictionary = _can(limits).get(entry, {})
-	var by: int = {"man": men, "vehicle": vehicles}.get(str(e.get("for_each", "time")), times)
+	# A price for each man counts a vehicle as one, too, and the other way round, or it would be free.
+	var by: int = men + vehicles if e.get("for_each") in ["man", "vehicle"] else times
 	var out := {}
 	for resource in e.get("costs", {}):
 		if int(e.costs[resource]) * by > 0:
@@ -230,7 +231,7 @@ static func _effect(limits: Dictionary, action: Dictionary, own_side: String):
 		var word := str(_can(limits)[name].get("do"))
 		if not DO.get(word, {}).has("step") or not step.has(word):
 			continue
-		if step[word] is Array and step[word].size() == 2 and _is_same(step, step_for(limits, name, step[word], own_side)):
+		if step[word] is Array and step[word].size() == 2 and step[word].all(func(x) -> bool: return x is int or x is float) and _is_same(step, step_for(limits, name, step[word], own_side)):
 			return [{"entry": name, "times": 1, "price": price(limits, name), "at": step[word]}]
 		why = "extras"
 	return why

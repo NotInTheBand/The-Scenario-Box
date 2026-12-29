@@ -725,7 +725,7 @@ func _by_us(how: String, with: Array) -> Array:
 	return made
 
 
-## For a match with others: units come only from the story and from whoever may use Gods Eye View. Not
+## For a match with others, before the story places anybody: units come only from it and from whoever may use Gods Eye View. Not
 ## in a battle alone, because the game's own saves don't know this part. False if this version of the game has it differently.
 func only_we_place() -> bool:
 	var sb = _stage()
@@ -750,6 +750,9 @@ func only_we_place() -> bool:
 		if one.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			ours.set(one.name, sb.hand.get(one.name))
 	sb.hand = ours
+	for units in sb.units:          # the story hasn't placed anybody yet, so whoever stands there isn't from us
+		if not units.is_empty():
+			sb.hand.remove(units.duplicate())
 	return true
 
 
@@ -1740,6 +1743,7 @@ func clear() -> void:
 	_take_marks()
 	old.name = "SandboxGone"
 	old.queue_free()
+	var only_us: bool = old.get("hand") != null and old.hand.get("our_turn") is bool
 	g.sandbox = null
 	g.cfg.forget_sandbox_spawns()
 	g.cfg.sandbox_armies = _no_armies()
@@ -1756,6 +1760,8 @@ func clear() -> void:
 	sb.setup(g)
 	_give_save_key(sb, keys[0])
 	_give_save_key(sb.get("_marks"), keys[1])
+	if only_us:
+		only_we_place()
 	g._spawn_round()
 	hide_tools()
 	await frames(5)

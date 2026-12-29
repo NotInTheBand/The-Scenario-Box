@@ -228,6 +228,15 @@ func test_dry_runs_follow_new_names() -> void:
 	same(m.renamed_in_dry_run({"gone": ["guard", "x"]}, "people", "guard", "z").gone, ["z", "x"], "who died before")
 	same(m.renamed_in_dry_run(plan, "endings", "guard", "z").expect.ending, "z", "an ending")
 	same(m.renamed_in_dry_run(plan, "talks", "guard", "t").answers, {"t": 1, "call": 2}, "a talk, in its place")
+	var paid := {"then": [{"at": "1:00", "above": "guard", "by": "guard", "units": ["guard"], "place": "guard", "side": "guard", "as": "guard"}, {"at": "2:00", "above": "guard", "group": "guard"}]}
+	for part in [["seats", "by"], ["unit_types", "units"], ["places", "place"], ["sides", "side"], ["groups", "group"]]:
+		var after: Dictionary = m.renamed_in_dry_run(paid, part[0], "guard", "new")
+		var changed := []
+		for i in 2:
+			for field in after.then[i]:
+				if after.then[i][field] != paid.then[i][field]:
+					changed.append(field)
+		same(changed, [part[1]], "from above, %s" % part[0])
 	for bad_plan in [{}, {"then": 3, "expect": [], "answers": "x"}, {"then": [null, []], "expect": {"ran": 4, "ending": []}}]:
 		same(m.renamed_in_dry_run(bad_plan, "events", "a", "b"), bad_plan, "a damaged one stays as it is")
 

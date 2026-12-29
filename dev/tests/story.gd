@@ -1789,6 +1789,107 @@ func test_dismount() -> void:
 		check(found.is_empty() == x[1], "dismount %s in a scenario: %s" % [x[0], found])
 
 
+# What costs something from above, in a dry run: [the lines of the plan, what is said about its shape].
+const PAID_ABOVE := {
+	"resources": {"supplies": {"name": "Supplies", "each_minute": 20}},
+	"can": {
+		"squads": {"do": "bring", "units": ["rifles", "mg"], "side": "west", "costs": {"supplies": 2}, "for_each": "man", "places": ["camp", "ridge"], "led_by": {"camp": "commander", "ridge": "me"}, "enemy_at_least": 50},
+		"trucks": {"do": "bring", "units": ["truck"], "side": "west", "led_by": "ai", "most": 1},
+		"smoke": {"do": "smoke", "for": "0:25", "costs": {"supplies": 5}, "rest": "1:00"},
+		"lead": {"do": "order"}, "well": {"do": "heal", "costs": {"supplies": 1}, "for_each": "man"}, "fill": {"do": "refill"}, "off": {"do": "remove"},
+	},
+}
+const PAID_ABOVE_WRONG := [
+	[{"above": "tanks"}, "no \"tanks\" under"], [{"above": "smoke"}, "needs \"place\""], [{"above": "smoke", "place": "moon"}, "no place called"], [{"above": "smoke", "place": [1]}, "two numbers"],
+	[{"above": "smoke", "place": "camp", "by": "commander"}, "has no \"smoke\""], [{"above": "smoke", "place": "camp", "units": ["mg"]}, "isn't known here"], [{"above": "lead", "group": "nobody", "place": "camp"}, "no group called"],
+	[{"above": "squads", "units": ["tank"], "place": "camp"}, "isn't one of"], [{"above": "squads", "units": "mg", "place": "camp"}, "is a list"], [{"above": "squads", "units": ["mg:0"], "place": "camp"}, "isn't one of"],
+	[{"above": "squads", "units": ["mg"], "place": "camp", "side": "north"}, "no side called"], [{"above": "squads", "units": ["mg"], "place": "camp", "as": "guard"}, "another group"], [{"above": "squads", "units": ["mg"], "place": "camp", "as": "A b"}, "small letters"],
+	[{"above": "off", "group": "guard", "refused": 1}, "true or false"], [{"above": 7}, "under"], [{"above": "squads", "units": ["mg", "rifles:3"], "place": [3, 4.5], "by": "god", "as": "help", "refused": true, "note": "x"}, ""],
+]
+
+
+func _paid_above(plan: Array, change := Callable()) -> Dictionary:
+	var o := opened(ROLES)
+	var s: Dictionary = o[0].for_play("ridge").duplicate(true)
+	s["values"] = s.values.merged({"supplies": {"type": "number", "start": 20, "least": 0, "most": 30}})
+	s.seats["god"] = {"side": "", "name": "God", "gods_eye": PAID_ABOVE.duplicate(true)}
+	s["gods_eye"] = "no"
+	s.events["spent"] = {"when": {"is": "=supplies < 5"}, "do": [{"wait": "0:01"}]}
+	s.events["they_came"] = {"when": {"enters": "ridge", "who": "west"}, "do": [{"wait": "0:01"}]}
+	if change.is_valid():
+		change.call(s)
+	s["sums"] = {}
+	find_sums(s.events, s["sums"])
+	var dry = load(HOME + "story/dry_run.gd").new()
+	dry.know_limits(load(HOME + "story/from_above.gd"), load(HOME + "gods_eye/limits.gd"))
+	var whole := {"scenario": "ridge", "minutes": 4, "then": plan}
+	same(dry.mistakes(whole, {"ridge": s}, o[0].pack.people), [], "the plan has the right shape")
+	dry.begin(load(HOME + "story/engine.gd").new(), s, whole, words, func(x): return str(x))
+	return {"dry": dry, "s": s}
+
+
+func _said(dry) -> String:
+	return "\n".join(dry.told.map(func(x): return x.text))
+
+
+func test_somebody_above_in_a_dry_run() -> void:
+	var got := _paid_above([])
+	got.dry.finish()
+	var s: Dictionary = got.s
+	for x in PAID_ABOVE_WRONG:
+		var said: Array = load(HOME + "story/dry_run.gd").mistakes({"scenario": "ridge", "then": [x[0].merged({"at": "1:00"})]}, {"ridge": s})
+		check(said == [] if x[1] == "" else "".join(said).contains(x[1]), "%s: %s" % [x[0], said])
+	# 20 are there, a machine gun with four men costs 8, and one comes back every three seconds.
+	got = _paid_above([{"at": "0:01", "above": "squads", "units": ["mg"], "place": "camp", "as": "help"}, {"at": "0:02", "above": "smoke", "place": [0, 0]}, {"at": "0:03", "above": "squads", "units": ["rifles"], "place": "camp", "refused": true},
+		{"at": "0:30", "above": "smoke", "place": "camp", "refused": true}, {"at": "0:31", "kill": "help", "leave": 1}, {"at": "0:32", "above": "well", "group": "help"}, {"at": "0:33", "above": "fill", "group": "help"},
+		{"at": "1:05", "above": "smoke", "place": "camp"}, {"at": "1:06", "above": "lead", "group": "help", "place": "ridge", "refused": true}, {"at": "1:07", "above": "off", "group": "help"}])
+	var dry = got.dry
+	var seen := {}
+	while dry.is_running():
+		dry.step()
+		if absf(dry.t - 0.5) < 0.01:
+			seen["start"] = dry.above.state(dry, "god")
+		if absf(dry.t - 2.5) < 0.01:
+			seen["paid"] = dry.above.state(dry, "god")
+			seen["group"] = [dry.groups.help.men, dry._where("help").map(roundi), dry.engine.about_group("help").owner, dry.engine.about_group("help").seat]
+		if absf(dry.t - 33.5) < 0.01:
+			seen["full"] = dry.groups.help.men
+		if absf(dry.t - 230.0) < 0.05:
+			seen["late"] = dry.above.state(dry, "god")
+	var said := _said(dry)
+	var report: Dictionary = dry.finish()
+	same(report.wrong, [], "it goes as the plan says: %s" % said)
+	same(seen.start.resources.supplies, {"has": 20.0, "most": 30.0}, "what is there at first")
+	check(seen.start.can.squads == {"left": -1, "lacks": {}} and seen.start.can.trucks.left == 1, "what it can afford then: %s" % seen.start)
+	same(seen.group, [4, [0, 200], "player", "commander"], "they are there, and belong to whom the maker says")
+	same(seen.paid.resources.supplies.has, 7.0, "both are paid")
+	check(seen.paid.can.squads.lacks.why == "costs" and absf(seen.paid.can.squads.lacks["in"] - 0.5) < 0.2, "the next one can be paid in a moment: %s" % seen.paid.can.squads)
+	check(seen.paid.can.smoke.lacks.why == "waits" and absf(seen.paid.can.smoke.lacks["in"] - 59.5) < 0.3, "and smoke has to wait: %s" % seen.paid.can.smoke)
+	same(seen.full, 4, "filled up")
+	same(seen.late.resources.supplies.has, 30.0, "never more than fits")
+	check(said.contains("it costs 16 supplies, and there are 7") and said.contains("led by somebody else") and not dry.groups.has("help"), "it says why not: %s" % said)
+	# A plan that is wrong about it says so, both ways.
+	dry = _paid_above([{"at": "0:01", "above": "trucks", "units": ["truck"], "place": "camp"}, {"at": "0:02", "above": "trucks", "units": ["truck"], "place": "camp"}, {"at": "0:03", "above": "squads", "units": ["mg"], "place": "ridge"},
+		{"at": "0:04", "above": "squads", "units": ["mg"], "place": [900, 900]}, {"at": "0:05", "above": "smoke", "place": "camp", "refused": true}]).dry
+	while dry.is_running():
+		dry.step()
+	report = dry.finish()
+	same(report.wrong.map(func(x): return x.get_slice(": ", 0) if "should have worked" in x else x), ["At 0:02 \"trucks\" from above should have worked, but", "At 0:03 \"squads\" from above should have worked, but",
+		"At 0:04 \"squads\" from above should have worked, but", "At 0:05 \"smoke\" from above should have been refused, and it worked."], "what came out otherwise: %s" % [report.wrong])
+	same(dry.groups.keys().filter(func(n): return n.begins_with("eye_")), ["eye_group_1"], "one truck, with a name of its own")
+	# The story hears of all of it.
+	dry = _paid_above([{"at": "0:01", "kill": "enemy"}, {"at": "0:02", "above": "squads", "units": ["mg", "mg"], "place": "ridge"}, {"at": "0:10", "above": "squads", "units": ["mg"], "place": "ridge", "refused": true}, {"at": "0:20", "above": "squads", "units": ["mg:1"], "place": "ridge"}],
+		func(s_): s_.seats.god.gods_eye.resources.supplies.erase("each_minute")).dry
+	while dry.is_running():
+		dry.step()
+	report = dry.finish()
+	check(report.events.spent == 1 and report.events.they_came == 1 and report.goals.take_ridge == "done", "events and goals: %s" % report)
+	# Without the limits at hand a plan with them isn't good by accident.
+	var bare = load(HOME + "story/dry_run.gd").new()
+	report = bare.play(load(HOME + "story/engine.gd").new(), got.s, {"scenario": "ridge", "minutes": 1, "then": [{"at": "0:01", "above": "smoke", "place": "camp"}]}, words, func(x): return str(x))
+	check(report.wrong.size() == 1 and report.wrong[0].contains("doesn't know the limits"), "said: %s" % [report.wrong])
+
+
 func test_the_dry_run_knows_choices() -> void:
 	var reader = opened(ROLES)[0]
 	var dry = load(HOME + "story/dry_run.gd")

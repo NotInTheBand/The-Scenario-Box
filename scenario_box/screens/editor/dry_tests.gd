@@ -120,6 +120,7 @@ func mistakes(plan: Dictionary, reader: RefCounted) -> Array:
 ## `plan` has gone through `mistakes`. However long it says, it ends after MOST_MINUTES.
 func begin_run(reader: RefCounted, plan: Dictionary) -> RefCounted:
 	var run = window.late.call("story/dry_run.gd").new()
+	run.know_limits(window.late.call("story/from_above.gd"), window.late.call("gods_eye/limits.gd"))
 	var played: Dictionary = reader.scenarios[files.check_name()]
 	# Older ones were kept with everybody walking straight ahead, and come out as they were.
 	if plan.get("travel") == "distance":

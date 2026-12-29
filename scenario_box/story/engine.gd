@@ -139,6 +139,7 @@ func setup(scenario: Dictionary, facts_, start := {}) -> void:
 		"falling": {}, "ran_out": {}, "counters": {}, "calls": {}, "called": {}, "pace": 1.0, "music": [], "music_turns": {}, "widget": [], "sounds": [], "sound": 0,
 		"live": {"in": {}, "out": {}, "sums": {}, "now": {}, "count": 0}}
 	_set_pace(start.get("pace", 1.0))
+	_m["achieved"] = {}                  # achievement -> who earned it: "everyone", or sides and seats
 	_m["out"] = {}                       # side -> when it was out, with more than two sides that people lead
 	for side in _led:
 		_m.left[side] = {"led": false, "wiped": -1.0, "quiet": 0.0, "hope": false, "hope_at": -1.0}
@@ -1818,6 +1819,10 @@ func _step_fail(_run, step) -> void:
 	_close(step.fail, "failed")
 
 
+func _step_award(_run, step) -> void:
+	_earn(step.award, _ears(step.get("to", "everyone")))
+
+
 ## Nobody has to do this goal any more. It counts for nothing from here on, neither as done nor as failed.
 func _step_drop(_run, step) -> void:
 	var g: Dictionary = _m.goals[step.drop]
@@ -3102,6 +3107,9 @@ func _close(n: String, state: String) -> void:
 	_note("", "goal", "\"%s\" is %s" % [n, state])
 	_show_goal(n)
 	if state == "done":
+		for a in _part("achievements"):
+			if s.achievements[a].get("goal") == n and not s.achievements[a].has("ending"):
+				_earn(a, _side_of_goal(n))
 		for other in _m.goals:
 			if s.goals[other].get("after") == n and _m.goals[other].state == "waits":
 				_open(other)
@@ -3712,6 +3720,7 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 				goals[n] = "failed"
 			elif goals[n] == "open" and how_it_ended == "won" and (s.goals[n].get("do") in LASTING or _led.size() > 2 and s.goals[n].get("do") == "story"):
 				goals[n] = "done"
+	_earned_by_ending(ending, results, goals)
 	# Between sides that people lead, "won" is "lost" for the others. So each screen looks up the text of its own ending.
 	var shared: bool = not _against() or not ending in ["won", "lost"]
 	if why == "" and shared:
@@ -3722,9 +3731,14 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 		message["title"] = about.title
 	if nobody_left != "":
 		message["nobody_left"] = nobody_left
+	for n in _m.achieved:
+		if not _m.achieved[n].is_empty():
+			message.get_or_add("achieved", {})[n] = " ".join(_m.achieved[n])
 	var with := {}                       # the closing screen looks up the texts of goals and endings itself
 	for n in goals:
 		with.merge(_values_in(s.goals[n].text))
+	for n in message.get("achieved", {}):
+		with.merge(_values_in(_part("achievements").get(n, {}).get("title")).merged(_values_in(_part("achievements").get(n, {}).get("about"))))
 	for one in s.get("endings", {}).values():
 		with.merge(_values_in(one.get("title")).merged(_values_in(one.get("text"))))
 	if not with.is_empty():
@@ -3742,6 +3756,59 @@ func _end(ending: String, result: String, why: String, side := "", nobody_left :
 static func _winner(results: Dictionary) -> String:
 	var won = results.find_key("won")
 	return won if won != null else ""
+
+
+# --- Achievements: extras for the players. They never decide anything
+
+## `to` is everyone, a side or a seat. Whoever has it from this battle already doesn't get it twice.
+func _earn(n: String, to: String) -> void:
+	var a: Dictionary = s.achievements[n]
+	if not _against() and to == _players:
+		to = "everyone"
+	for one in _led if to == "everyone" and _against() else [to]:
+		var had: Array = _m.achieved.get_or_add(n, [])
+		var side: String = s.seats[one].side if _part("seats").has(one) else _players if one == "everyone" else one
+		if "everyone" in had or side in had or one in had:
+			continue
+		var why := _why_not_earned(a, side)
+		if why != "":
+			_note("", "achievement", "\"%s\" isn't earned, because %s" % [n, why])
+			continue
+		had.append(one)
+		_note("", "achievement", "\"%s\" is earned%s" % [n, "" if one == "everyone" else " by " + one])
+		# Between sides the others only hear of it from whoever has it, or it would tell them what the enemy did.
+		var message := {"m": "achievement", "to": side if _against() else "everyone", "achievement": n, "for": one, "text": a.title}
+		if a.has("about"):
+			message["sub"] = a.about
+		_show(message)
+
+
+## "" if nothing stands in the way at this moment.
+func _why_not_earned(a: Dictionary, side: String) -> String:
+	if a.has("within") and _m.t > _time(a.within) + 0.001:
+		return "it took longer than %s." % a.within
+	var levels := ["easy", "normal", "hard"]
+	if a.has("level") and levels.find(_m["values"].get("difficulty", "normal")) < levels.find(a.level):
+		return "it needs a harder difficulty."
+	if a.has("lost_at_most") and _losses().get(side, {}).get("men", 0) > a.lost_at_most:
+		return "too many men were lost."
+	return ""
+
+
+## What comes with this ending. `goals` are as the closing screen shows them.
+func _earned_by_ending(ending: String, results: Dictionary, goals: Dictionary) -> void:
+	for n in _part("achievements"):
+		var a: Dictionary = s.achievements[n]
+		if a.has("goal") and (goals.get(a.goal) != "done" or not a.has("ending") and _m.goals[a.goal].state == "done") or not a.has("goal") and not a.has("ending"):
+			continue
+		for side in results:
+			if a.has("goal") and _against() and _side_of_goal(a.goal) != side:
+				continue
+			if a.has("ending"):
+				var own: String = s.get("endings", {}).get(a.ending, {}).get("result", "won")
+				if a.ending in ["won", "lost"] and results[side] != a.ending or not a.ending in ["won", "lost"] and (ending != a.ending or results[side] != own):
+					continue
+			_earn(n, side)
 
 
 func _losses() -> Dictionary:
@@ -3976,7 +4043,7 @@ func report() -> Dictionary:
 		"events": events, "never_ran": events.keys().filter(func(n): return events[n] == 0),
 		"expected": _m.expects.map(func(x): return {"event": x.event, "what": x.what, "at": snappedf(x.at, 0.1), "result": x.result}),
 		"decided": _m.verdict.at if _m.verdict != null else -1.0,       # when the goals had settled it, and only what they set off was still to come
-		"stopped": _m.stopped, "values": _m["values"].duplicate(), "counting": _m.falling.keys(), "remember": _m.remember.duplicate(), "people": _m.end.people.duplicate() if _m.end != null else {},
+		"stopped": _m.stopped, "achieved": _m.achieved.keys().filter(func(n): return not _m.achieved[n].is_empty()), "values": _m["values"].duplicate(), "counting": _m.falling.keys(), "remember": _m.remember.duplicate(), "people": _m.end.people.duplicate() if _m.end != null else {},
 	}
 
 

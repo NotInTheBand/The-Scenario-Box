@@ -3380,7 +3380,7 @@ func _told_result(result: String, side: String) -> String:
 # Whether nobody is there but players without a side. They have no men to lose and can bring in new ones, so the battle goes on.
 func _only_from_above() -> bool:
 	var there: Array = _m.seats.keys().filter(func(n): return _m.seats[n] == "player")
-	return not there.is_empty() and there.all(func(n): return s.seats[n].side == "")
+	return not there.is_empty() and there.all(func(n): return s.get("seats", {}).get(n, {}).get("side", "none") == "")
 
 
 ## Whoever has nobody left to lead has lost. If that is true of all sides, nobody wins.

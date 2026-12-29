@@ -53,8 +53,9 @@ static func has_own(scenario: Dictionary, seat: String) -> bool:
 ## The parts of Gods Eye View that these limits need, for rights.gd.
 static func parts(limits: Dictionary) -> Array:
 	var out := []
-	for name in _can(limits):
-		var part: String = DO.get(str(_can(limits)[name].get("do")), {}).get("part", "")
+	var can = limits.get("can")            # this one may be asked before the checker has seen it
+	for name in can if can is Dictionary else {}:
+		var part: String = DO.get(str(can[name].get("do")), {}).get("part", "") if can[name] is Dictionary else ""
 		if part != "" and not part in out:
 			out.append(part)
 	return out

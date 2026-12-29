@@ -68,14 +68,15 @@ func look(who, action: Dictionary) -> Dictionary:
 	var l := of(who)
 	var role: String = _limits.pool(_mode.battle.scenario(), _seat_of(who))
 	var side := _side_of(who)
-	var bill: Dictionary = _limits.bill(l, action, side, _mode.units.count, _about)
+	var all: Array = action.actions if action.a == "many" else [action]
+	var about := _about.bind(all.any(func(x): return x.a == "refill"))
+	var bill: Dictionary = _limits.bill(l, action, side, _mode.units.count, about)
 	var has := {}
 	for resource in bill.price:
 		has[resource] = _has(resource)
 	var lacks: Dictionary = _limits.lacks(l, bill, has, _uses.get(role, {}), _ready_at.get(role, {}), _mode.battle.time())
 	if not lacks.is_empty():
 		return {"why": _in_words(l, lacks)}
-	var all: Array = action.actions if action.a == "many" else [action]
 	if all.size() > 1 and all.any(func(x): return x.a in FINAL):
 		return {"why": "Do that by itself, one after the other."}
 	var out := []
@@ -83,7 +84,7 @@ func look(who, action: Dictionary) -> Dictionary:
 	for one in all:
 		if one.a in ORDERS and not one.who.all(_may_order.bind(who, role, side)):
 			return {"why": "You can only give orders to those you lead."}
-		for line in _limits.bill(l, one, side, _mode.units.count, _about).lines:
+		for line in _limits.bill(l, one, side, _mode.units.count, about).lines:
 			for spot in _spots(one):
 				var inside := _places_at(spot)
 				if not _limits.may_be_here(l, line.entry, inside):
@@ -114,7 +115,10 @@ func did(looked: Dictionary, done: Dictionary) -> void:
 		var rest := seconds_in(looked.limits.can[entry].get("rest", 0))
 		if rest > 0.0:
 			_ready_at.get_or_add(role, {})[entry] = now + rest
-	_add(_less(looked.bill.price))
+	var price: Dictionary = looked.bill.price
+	if done.has("came"):              # not everybody who was missing found room
+		price = _limits.price(looked.limits, looked.bill.lines[0].entry, done.came.men, done.came.vehicles)
+	_add(_less(price))
 	var all: Array = looked.action.actions if looked.action.a == "many" else [looked.action]
 	var brings := all.any(func(x): return x.a in BRINGS)
 	for x in all:
@@ -227,8 +231,11 @@ static func _less(price: Dictionary) -> Dictionary:
 	return out
 
 
-func _about(who: Array) -> Dictionary:
+# `with_lost`: also how many are missing in their groups, which takes a while to work out.
+func _about(who: Array, with_lost := false) -> Dictionary:
 	var out := {"men": 0, "vehicles": 0, "sides": []}
+	if with_lost:
+		out["lost"] = _mode.units.lost(who)
 	for u in _mode.units.things(who):
 		out["men" if _mode.battle.field.is_man(u) else "vehicles"] += 1
 	for n in who:

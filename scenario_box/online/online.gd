@@ -461,7 +461,7 @@ func _room_said(message: Dictionary) -> void:
 				window.emit({"m": "note", "text": "This scenario can't be read any more."})
 				return
 			story.begin(s, lobby.host())
-			eye.begin(s)
+			eye.begin(s, str(message.seat))
 			joined.emit({"m": "entering", "pack": message.pack, "scenario": message.scenario, "seat": message.seat})
 			log_line.emit("A match together begins, as a guest.")
 			_ended = false

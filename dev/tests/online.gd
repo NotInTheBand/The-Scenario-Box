@@ -1023,6 +1023,16 @@ func test_eye_role_from_above() -> void:
 	god.seats.god.host = true; cast.others_above = true; cast.begin(god, {"west": 0, "east": 1}, "p")
 	cast.look({2: cast.wish("god", {}), 1: ""}, 1, 0.0)
 	is_true(cast.role_of(1) == "god" and cast.role_of(2) == "a", "a role that is the host's: %s" % [cast.roles])
+	var eye: RefCounted = part("online/gods_eye.gd").new(); eye.battle = {"shades": ShadesNoted.new()}
+	eye.begin(god, "a"); eye.tick_guest(0.1); var below: int = eye.battle.shades.looks
+	eye.begin(god, "god"); eye.tick_guest(0.1)
+	is_true(below == 1 and eye.battle.shades.looks == 1, "from above no unit has the colour of somebody else's")
+
+
+class ShadesNoted extends RefCounted:
+	var looks := 0
+	func tick(_seconds: float, _is_not_mine: Callable) -> void: looks += 1
+	func let_go() -> void: pass
 
 
 # A few evenings in which everybody presses whatever there is, in any order and with Steam's delays. Whenever the host has it,

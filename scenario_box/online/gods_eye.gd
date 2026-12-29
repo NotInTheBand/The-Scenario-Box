@@ -37,6 +37,7 @@ var _led := {}                       # id -> {"units", "wait": [seconds, seconds
 var _full := {}                      # id -> seconds for which more has been waiting for them than fits into a note
 var _said := 0.0                     # on a guest: seconds until they may read it again
 var _reins := {}                     # on a guest: {"men", "vehicles"}
+var _above := false                  # whoever sits here has a role without a side, so no unit is anybody else's to them
 var _theirs := {}                    # on a guest: number of a unit -> true, the same list for the colours
 var _calls := {}                     # on the host: id -> {"who", "name", "role", "at", "ago"}, only the last one of each
 var _called := {}                    # id -> seconds until they can call again. On a guest there is only 0, for themselves
@@ -44,7 +45,10 @@ var _muted := {}                     # id -> true, for this battle
 
 
 ## A battle begins. `scenario`: as in the file, the same for everybody.
-func begin(scenario: Dictionary) -> void:
+## `seat`: the role of whoever sits here, on a guest.
+func begin(scenario: Dictionary, seat := "") -> void:
+	var role: Dictionary = scenario.get("seats", {}).get(seat, {})
+	_above = role.has("gods_eye") and str(role.get("side", "")) == ""
 	end()
 	_written = {"places": scenario.get("places", {}).duplicate(true), "people": scenario.get("people", {}).duplicate(), "colours": scenario.get("colours")}
 
@@ -265,7 +269,7 @@ func hear(message: Dictionary) -> bool:
 func tick_guest(seconds: float) -> void:
 	_pass(seconds)
 	_said -= seconds
-	if battle.get("shades") != null and _written.get("colours") != "by_side":
+	if not _above and battle.get("shades") != null and _written.get("colours") != "by_side":
 		battle.shades.tick(seconds, func(u) -> bool: return _theirs.has(battle.reins.number(u)))
 	if _reins.is_empty() or _reins.men.is_empty() and _reins.vehicles.is_empty():
 		return

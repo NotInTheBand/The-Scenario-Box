@@ -38,6 +38,7 @@ var settings: RefCounted
 var home := ""
 var key := func() -> String: return ""
 var own_side := func() -> String: return _mine.get("side", "")      # the side of whoever sits here, "" without a team
+var own_seat := func() -> String: return _mine.get("seat", "")      # the role of whoever sits here, for its limits
 var number_of := func(_unit) -> int: return 0      # `number_of` and `unit` in game/wire.gd
 var unit := func(_number: int): return null
 var words := func(text) -> String: return str(text)     # `words` of the reader of this scenario
@@ -48,6 +49,7 @@ var meanwhile := "go_on"
 
 var _pieces: GDScript
 var _actions: GDScript
+var _limits: GDScript                     # gods_eye/limits.gd
 var _shown: Callable
 var _scenario := {}
 var _open := false
@@ -82,8 +84,9 @@ func setup(way_, field_: RefCounted, land, load_part_: Callable, words_list_: Di
 	words_list = words_list_
 	_pieces = load_part.call("gods_eye/pieces.gd")
 	_actions = load_part.call("gods_eye/actions.gd")
+	_limits = load_part.call("gods_eye/limits.gd")
 	var parcel = load_part.call("send/parcel.gd")
-	if _pieces == null or _actions == null or parcel == null:
+	if _pieces == null or _actions == null or _limits == null or parcel == null:
 		return false
 	_shown = parcel.shown
 	battle = OurBattle.new()
@@ -520,10 +523,13 @@ func _hear_mine(now: Dictionary) -> void:
 				may.append(r)
 		_mine.merge({"on": rights.get("on") == true, "why": _text(rights.get("why")), "may": may, "alone": rights.get("alone") == true, "leader": rights.get("leader") == true}, true)
 		if rights.get("side") is String:
+			_mine["seat"] = rights.seat if rights.get("seat") is String and _scenario.get("seats", {}).has(rights.seat) else ""
 			_mine["side"] = rights.side if _scenario.get("sides", {}).has(rights.side) else ""
 		if not _mine.on:
 			_opens = ""
 			return close(_mine.why if _mine.why != "" else "Gods Eye View was taken back.")
+	if now.get("limits") is Dictionary:
+		_mine["spend"] = now.limits
 	for which in ["undo", "redo"]:
 		var step = now.get(which)
 		var number = step.get("step") if step is Dictionary else null
@@ -596,6 +602,9 @@ func _tell_picture(anew: bool) -> void:
 	_picture.merge({"own_side": own_side.call(), "chosen": _chosen, "undo": _mine.undo.get("text", ""), "redo": _mine.redo.get("text", ""), "alone": _mine.alone, "inside": _inside, "window": _window, "meanwhile": meanwhile,
 		"rights": {"on": _mine.on, "why": _mine.why, "may": _mine.may, "alone": _mine.alone, "leader": _mine.get("leader", false)}, "kinds": units.cards()}, true)
 	_picture.off.merge(off)
+	var limits: Dictionary = _limits.of(_scenario, own_seat.call())
+	if not limits.is_empty():
+		_picture["allowance"] = _pieces.allowance(limits, _mine.get("spend", {}), words)
 	var message := {"m": "picture", "picture": _picture, "anew": anew}
 	told.emit(message)
 	_tell_view(message)

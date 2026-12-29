@@ -529,11 +529,14 @@ func show_card(text: String, under: String, seconds: float) -> void:
 	all.set_anchors_preset(Control.PRESET_HCENTER_WIDE)
 	all.anchor_top = 0.14
 	all.anchor_bottom = 0.52
-	all.offset_left = 140
-	all.offset_right = -140
+	var beside := _beside_goals()
+	all.offset_left = beside
+	all.offset_right = -beside
 	all.alignment = BoxContainer.ALIGNMENT_CENTER
 	_card.add_child(all)
-	var title: Label = look.paragraph(text, 2, 58, look.INK, 750)
+	# Larger text needs one more line, and a long one mustn't be cut.
+	var larger: bool = look.big > 1.0
+	var title: Label = look.paragraph(text, 3 if larger else 2, 42 if larger and text.length() > 24 else 58, look.INK, 750)
 	title.uppercase = true
 	title.add_theme_font_override("font", look.font(750, 5))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -550,6 +553,13 @@ func show_card(text: String, under: String, seconds: float) -> void:
 		all.add_child(below)
 	look.appear(_card, 0.7)
 	look.leave(_card, maxf(seconds, 2.2) - (0.0 if look.calm else 1.0), 1.0)
+
+
+# How far large words stay away from both sides, so that they end before the goals and still stand in the middle. In a small
+# window with large text they need the room more.
+func _beside_goals() -> float:
+	var goals: float = _goals_box.custom_minimum_size.x + 12.0 + 24.0
+	return clampf(goals, 140.0, maxf(140.0, (get_viewport().get_visible_rect().size.x - 560.0) / 2.0))
 
 
 # Dark in the middle of the window and clear at its sides, so that it's no bar across the battle.

@@ -9722,7 +9722,7 @@ func _a_rescue() -> void:
 	await t.push(say("ready.go"))
 	w._wait_check = 0.0
 	await t._wait(0.5)
-	ok("that is a whole mission", w.found.filter(func(f: Dictionary) -> bool: return f.level == "error").is_empty() and mission.ids("goals").size() == 3 and mission.entry(hale).owner == "frozen")
+	ok("that is a whole mission", w.found.filter(func(f: Dictionary) -> bool: return f.level == "error").is_empty() and mission.ids("goals").size() == 3 and mission.entry(hale).owner == "frozen" and mission.entry(hale).prisoner == true)
 	await t.shot("52-a-rescue-on-the-map")
 	w.dry_run()
 	w.dry.go_to(300.0)

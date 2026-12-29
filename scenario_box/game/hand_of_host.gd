@@ -181,7 +181,7 @@ func heal(units: Array) -> int:
 	var tests = field.script("modes/sandbox_test.gd")
 	var n := 0
 	for u in field.there(units):
-		if u.dead or field.is_man(u) and u.surrendered:
+		if u.dead or field.is_man(u) and field.gave_up(u):
 			continue
 		n += int(health(u) < 0.995)
 		if field.is_man(u):
@@ -222,7 +222,7 @@ func what_is_left(units: Array, people: Dictionary, type_name: Callable) -> Dict
 	var vehicles := []
 	var squads: Array = field.squads_of(units)
 	for u in field.there(units):
-		if u.dead or field.is_man(u) and u.surrendered:
+		if u.dead or field.is_man(u) and field.gave_up(u):
 			continue
 		var one := {"number": number(u), "health": snappedf(maxf(0.2, health(u)), 0.01), "at": [snappedf(u.global_position.x, 0.1), snappedf(u.global_position.z, 0.1)], "facing": roundi(facing(u)) % 360}
 		if type_name.call(u) != "":

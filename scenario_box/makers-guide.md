@@ -123,7 +123,7 @@ Choose the side, choose a unit above the map, click. In a small window the units
 | Go for the enemy | The game's AI leads them. Without an order it goes for the nearest enemies. With one to go, attack or hold it makes for that place in its own way, and may leave it again. Good for attacks and for enemies who should be clever, not for guards who have to stay. |
 | Wait for a trigger | They stay where they are and defend themselves, until a trigger gives them an order. |
 | Follow an order | They do exactly what you order, and defend themselves. Good for guards, convoys and scenes. |
-| Frozen | They stand still, notice nothing and don't defend themselves, until a trigger hands them to somebody. The enemy sees and shoots them all the same, so for an ambush take Stay and defend, and let them lie in wait. Each man then finds a hide of his own, so pick a place with trees, walls or a trench. A bare winter tree hides nobody. |
+| Frozen | They stand still, notice nothing and don't defend themselves, until a trigger hands them to somebody. The enemy sees and shoots them all the same, so for an ambush take Stay and defend, and let them lie in wait. Each man then finds a hide of his own, so pick a place with trees, walls or a trench. A bare winter tree hides nobody. Prisoners, with their hands up: nobody shoots at them, and guards walk on beside them. |
 
 ### How many
 
@@ -198,7 +198,7 @@ New trigger asks at once when it runs, and then what it does. Type what you woul
 
 The quick way: choose a group, a person or an area on the map, press T, choose what happens to it, then what follows. The trigger opens, and what is still missing has a dashed line around it. Click it and choose from the list.
 
-To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press G and take the first line: Players have to free them and bring them to safety. Say where that is, and the goals and the trigger are made. Then put enemies beside them. Whoever is that near stays and guards them.
+To free one prisoner, click the map with the right mouse button and choose the soldiers of the player's side, then One person with a name. Press G and take the first line: Players have to free them and bring them to safety. Say where that is, and the goals and the trigger are made. Then put enemies beside them. Whoever is that near stays and guards them. The prisoner has his hands up and nobody shoots at him until he is free. Then he is a soldier like any other, so deal with the guards first.
 
 A right click on a building offers a goal with it and what happens there. The small area for it comes by itself. Give it a name of your own, such as The radio house: the goal, the triggers and the button that the editor made follow it, and what you have worded yourself stays.
 

@@ -6,6 +6,7 @@ extends RefCounted
 
 const OWN := 0
 const MOST_LOG := 60
+const BACK_IN := 15        # looks, one each second: so long what somebody led in a saved battle waits for whoever has their seat now
 const OFF := 15.0           # metres from where somebody can be put. More than that is outside of the map
 const ENDS_RIDES := ["order", "own", "players", "board", "join", "split", "remove"]      # whoever is still riding in belongs to them then
 
@@ -30,6 +31,7 @@ var _people := {}                         # who -> what the way says about them
 var _in := {}                             # who has it open at another window
 var _busy := false
 var _without := {}                        # who -> looks in a row at which they had no right to it
+var _seats := []                          # of those who led something when the battle was saved: the first one is -1, the next -2
 var _asked := {}                          # who -> the step about which they were asked whether to take it back all the same
 
 
@@ -74,6 +76,8 @@ func begin() -> void:
 	history.begin()
 	_asked = {}
 	_without = {}
+	_seats = []
+	_people.clear()                       # they come again at once, maybe with another seat
 	changed_by = {}
 	log = []
 
@@ -113,6 +117,7 @@ func mine(who: Dictionary) -> Dictionary:
 
 ## Who gets these boards at this moment.
 func may(who: Dictionary) -> bool:
+	_met(who)
 	return is_in(int(who.who)) and rights_of(int(who.who)).on
 
 
@@ -261,7 +266,9 @@ func _leads() -> bool:
 ## back a moment later, because somebody who comes into the battle may only be counted as agreed after a look or two.
 func look_at_rights() -> void:
 	var holders: Array = mode.control.holders() if _leads() else []
-	for who in _in.keys() + holders.filter(func(x): return not _in.has(x)):
+	for who in holders.filter(func(x): return x < 0):
+		_look_for_seat(who)
+	for who in _in.keys() + holders.filter(func(x): return x >= 0 and not _in.has(x)):
 		var may := rights_of(who)
 		if may.on:
 			_without.erase(who)
@@ -278,6 +285,30 @@ func look_at_rights() -> void:
 				mode.control.give_back_from(who)
 
 
+# --- After loading. A save knows no persons, only seats ---
+
+## Stands for whoever has this seat now, until `look_at_rights` has found them.
+func whoever_has(seat: String) -> int:
+	if not seat in _seats:
+		_seats.append(seat)
+	return -1 - _seats.find(seat)
+
+
+# It becomes theirs if they may lead from above. If nobody comes for it, it goes back to whoever led it before.
+func _look_for_seat(who: int) -> void:
+	var seat := seat_of(who)
+	for x in [OWN] + _people.keys():
+		if seat != "" and seat_of(x) == seat:
+			var may := rights_of(x)
+			if may.on and "control" in may.may:
+				_without.erase(who)
+				return mode.control.hand_over(who, x)
+	_without[who] = _without.get(who, 0) + 1
+	if _without[who] >= BACK_IN:
+		_without.erase(who)
+		mode.control.give_back_from(who)
+
+
 ## Asked anew each time, so that nobody's yes outlives them.
 func rights_of(who) -> Dictionary:
 	if who is String or who == OWN:
@@ -290,7 +321,11 @@ func rights_of(who) -> Dictionary:
 
 ## The seat of somebody, and their side. "" if they have none.
 func seat_of(who) -> String:
-	return str(mode.battle._start.get("seat", "")) if who is String or who == OWN else seat_of_person.call(who)
+	if who is String or who == OWN:
+		return str(mode.battle._start.get("seat", ""))
+	if who < 0:
+		return _seats[-1 - who] if -who <= _seats.size() else ""
+	return seat_of_person.call(who)
 
 
 func side_of(who) -> String:

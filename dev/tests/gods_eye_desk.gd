@@ -85,6 +85,8 @@ class Leads extends RefCounted:
 	func about(_n) -> Dictionary: return {}
 	func side(_s) -> Dictionary: return {"ai": false}
 	func holders() -> Array: return who_held
+	func hand_over(from: int, to: int) -> void:
+		who_held[who_held.find(from)] = to
 	func give_back_from(who: int) -> void:
 		given.append(who)
 		who_held.erase(who)
@@ -278,6 +280,31 @@ func test_dropping_out() -> void:
 	check(control.given.is_empty(), "the looks count from the beginning")
 	battle.go_on(1.1)
 	check(control.given == [1], "nobody waits for a right that was taken away")
+
+
+# What somebody led when the battle was saved waits for whoever has their seat now.
+func test_after_loading() -> void:
+	d.begin()
+	var second: int = d.whoever_has("second")
+	var god: int = d.whoever_has("god")
+	control.who_held = [second, god]
+	check(d.whoever_has("second") == second and second != god and d.seat_of(god) == "god", "one number for each seat")
+	rights.of[2] = ["units"]
+	d.may({"who": 2, "seat": "god"})
+	battle.go_on(1.1)
+	check(control.who_held == [second, god], "nobody is there yet who may lead them")
+	d.may({"who": 1, "seat": "second"})
+	battle.go_on(1.1)
+	check(control.who_held == [1, god] and control.given.is_empty(), "the one with that seat has them: %s" % [control.who_held])
+	for i in 12:
+		battle.go_on(1.1)
+	check(control.given.is_empty(), "the other one is waited for")
+	battle.go_on(1.1)
+	check(control.given == [god], "then it goes back: %s" % [control.given])
+	var mine: int = d.whoever_has("boss")
+	control.who_held = [mine]
+	battle.go_on(1.1)
+	check(control.who_held == [0], "the host can have that seat now, too")
 
 
 # What the screens need around it: calls for help, who changed something, and the way back up.

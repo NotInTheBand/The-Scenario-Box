@@ -100,6 +100,7 @@ class Shop extends RefCounted:
 	var no := ""
 	var bag := 5.0
 	var page := 3.0
+	var thinks: Array = []               # signals: how long guest_ready or battle_ready takes, one after the other
 	func can_be_apart() -> bool: return true
 	func battle_ready(a: Dictionary) -> String:
 		about = a
@@ -110,6 +111,10 @@ class Shop extends RefCounted:
 		about = a
 		ran.append("window")
 		door.want("shop", "bags")
+		if not thinks.is_empty():
+			var until: Array = thinks.pop_front()
+			while until.is_empty():
+				await Engine.get_main_loop().process_frame
 		return ""
 	func battle_left() -> void: ran.append("left")
 	func joined(who: int, seat: String, _name: String) -> void: ran.append("joined %d %s" % [who, seat])
@@ -287,6 +292,26 @@ func test_again() -> void:
 		check(p.here.door.send("shop", 0, "up".to_utf8_buffer()), "the older way")
 		await _run(p)
 		check(p.there.came_.size() == i + 1, "and it arrives")
+	_drop(p)
+
+
+# The window's half still thinks about the last battle when the next one begins. Its answer to that one says nothing about this.
+func test_again_while_it_thinks() -> void:
+	var p := _pair()
+	var first := []
+	var second := []
+	p.here.thinks = [first, second]
+	p.window.start()
+	await _run(p, 3.0)
+	p.home.companions.left()
+	p.window.again({"m": "again"}, func() -> void: check(false, "it needs no new program"))
+	await _run(p, 3.0)
+	first.append(true)
+	await _run(p, 3.0)
+	check(p.here.ran == ["window", "left", "window"], "the answer from before doesn't count: %s" % [p.here.ran])
+	second.append(true)
+	await _run(p, 3.0)
+	check(p.here.ran == ["window", "left", "window", "joined 0 "], "its own does: %s" % [p.here.ran])
 	_drop(p)
 
 

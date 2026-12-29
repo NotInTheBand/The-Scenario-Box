@@ -809,6 +809,19 @@ func test_eye_asked_in_the_battle() -> void:
 	is_true(told_why(h) == "", "it stays for the next round, as in the lobby")
 
 
+func test_eye_a_friend_right_after_a_yes() -> void:
+	var all_ := ridge(["Oskar"]); var h: Computer = all_[0]; var o: Computer = all_[1]
+	h.room.others_too = true; o.room.others_too = true
+	h.room.start(); meeting.state = "ready"; o.room.match_open(); pass_time(2.0)
+	is_true(h.room.ask_eye([]) == "", "the host asks in the battle"); pass_time(1.0)
+	o.room.answer_eye(true); pass_time(1.0)
+	is_true(told_why(h) == "", "everybody said yes")
+	is_true(h.room.give_eye(number_in(h, "Oskar"), true) == "", "a friend can be named at once"); pass_time(1.0)
+	is_true(o.room.view().eye.in_match == "asked" and o.room.view().eye.mine == "", "and is asked about")
+	o.room.answer_eye(false); pass_time(1.0)
+	is_true(told_why(h) == "" and h.room.give_eye(number_in(h, "Oskar"), true) != "", "after a no the host has to wait, and keeps what they had")
+
+
 func test_eye_and_an_ai() -> void:
 	var all_ := ridge(["Oskar", "Ines"]); var h: Computer = all_[0]; var o: Computer = all_[1]; var i: Computer = all_[2]
 	var rights = part("gods_eye/rights.gd").new(); rights.online = AiLink.new(); rights.online.room = h.room

@@ -156,6 +156,12 @@ static func instead(look_: RefCounted, box: Control, eye: Dictionary, host_name:
 
 
 ## What somebody who joined reads, above everything else.
+## Whether the player here is the only one who has it, by a role that is about nothing else. Then they read about the role first.
+func comes_after_role(v: Dictionary, shown: Dictionary) -> bool:
+	var named: Array = v.eye.get("who", []).filter(func(w): return w.named)
+	return shown.get("mine", false) and shown.get("above", false) and named.size() == 1 and named[0].me and not v.eye.get("refused", false)
+
+
 func guest(box: Control, v: Dictionary) -> void:
 	var eye: Dictionary = v.eye
 	if eye.on.is_empty() or v.running or eye.in_match == "off":
@@ -212,7 +218,7 @@ func guest(box: Control, v: Dictionary) -> void:
 	else:
 		all.add_child(plays(look, eye, host_name))
 	all.add_child(look.gap(6))
-	all.add_child(look.paragraph(look.say("together.eye.stay_out" if eye.holds else "together.eye.your_word", {"key": key_name}), 6, 14, look.SOFT))
+	all.add_child(look.paragraph(look.say("together.eye.stay_out" if eye.holds else "together.eye.your_word.own" if own else "together.eye.your_word", {"key": key_name}), 6, 14, look.SOFT))
 
 
 ## What matters most for fairness: whether the one above everybody also plays against somebody.

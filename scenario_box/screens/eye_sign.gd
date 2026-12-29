@@ -270,7 +270,7 @@ func _fill(text := "", tone := Color.TRANSPARENT, eye := {}) -> void:
 				_answers(all, [["eye_keep", look.say("eye_sign.keep"), {}]])
 			"offer":
 				all.add_child(look.paragraph(text, 6, 15, look.INK))
-				_answers(all, [["eye_ask", look.say("eye_sign.ask_now", {"key": key_name}), {"m": "eye_ask"}]])
+				_answers(all, [["eye_ask", look.say("eye_sign.ask_now", {"key": key_name}), {"m": "eye_ask"}]] + ([["eye_whom", look.say("eye_sign.whom"), {"m": "eye_card"}]] if _now.get("others_too", false) else []))
 			"waiting":
 				all.add_child(look.paragraph(look.say("eye_sign.waiting"), 6, 15, look.INK))
 			"note":
@@ -306,7 +306,7 @@ func _answers(into: Control, answers: Array) -> void:
 	var line: HFlowContainer = look.flow(10)
 	into.add_child(line)
 	for a in answers:
-		var made: Button = look.button(a[1], not a[0] in ["eye_no", "eye_keep"])
+		var made: Button = look.button(a[1], not a[0] in ["eye_no", "eye_keep", "eye_whom"])
 		made.set_meta("id", a[0])
 		made.focus_mode = Control.FOCUS_NONE
 		made.pressed.connect(_answer.bind(a[2]))

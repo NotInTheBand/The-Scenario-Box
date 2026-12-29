@@ -1092,7 +1092,7 @@ func view() -> Dictionary:
 		out.people.append(_person(id))
 	for r in _roles:
 		var id: int = cast.roles.get(r.seat, {}).get("id", 0)
-		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0,
+		out.seats.append(r.merged({"who": _people.get(id, {}).get("name", "?") if id != 0 else "", "number": number_of(id) if _people.has(id) else -1, "mine": id == lobby.me(), "free": id == 0, "for_host": cast.is_hosts(r.seat),
 			"full": not cast.has_room(r.seat, lobby.me()) or not cast.is_open_to(r.seat, lobby.me(), lobby.host()), "choices": r.choices if out.saved.is_empty() else [], "picks": cast.picks_of(r.seat), "kept": cast.roles.get(r.seat, {}).get("kept", false)}, true))
 	out.by_host = cast.by_host
 	out.eye = _eye_view()

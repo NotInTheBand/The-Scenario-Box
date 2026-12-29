@@ -1648,6 +1648,8 @@ func _joined(message: Dictionary) -> void:
 		"in":
 			_begin_screens(false, false)
 			screens.show({"m": "loading", "part": "host"})
+			if message.get("seat", _playing.get("seat", "")) == "" and not online.room.view().seats.is_empty() and online.room.eye_rights().why != "":
+				screens.tell_briefly(screens.look.say("together.watching"), 12.0)
 		"left":
 			screens.end_scenario()
 			screens.show(message)

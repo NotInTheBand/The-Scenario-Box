@@ -156,10 +156,16 @@ static func instead(look_: RefCounted, box: Control, eye: Dictionary, host_name:
 		box.add_child(look_.paragraph(look_.say("together.eye.instead", {"host": host_name}), 6, 14, look_.SOFT))
 
 
-## Whether the player here is the only one who has it, by a role that is about nothing else. Then they read about the role first.
-func comes_after_role(v: Dictionary, shown: Dictionary) -> bool:
+## Whether the player here is the only one who has it, by a role that is about nothing else. Nobody asks them whether they want
+## it without: they would take another role.
+func is_all_mine(v: Dictionary) -> bool:
 	var named: Array = v.eye.get("who", []).filter(func(w): return w.named)
-	return shown.get("mine", false) and shown.get("above", false) and named.size() == 1 and named[0].me and not v.eye.get("refused", false)
+	return named.size() == 1 and named[0].me and v.seats.any(func(s): return s.get("mine", false) and s.get("above", false))
+
+
+## Then they read about the role first.
+func comes_after_role(v: Dictionary, shown: Dictionary) -> bool:
+	return shown.get("mine", false) and is_all_mine(v) and not v.eye.get("refused", false)
 
 
 ## What somebody who joined reads, above everything else.

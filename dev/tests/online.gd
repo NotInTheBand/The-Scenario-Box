@@ -936,6 +936,19 @@ func test_eye_when_the_host_takes_a_side() -> void:
 	is_true(h.said.back().get("m") != "play_host" or told_why(h) != "", "a side taken in the moment of the start doesn't slip through")
 
 
+# A role from above that is meant for the host is offered to them, and nobody has it before they take it.
+func test_eye_is_only_offered_to_the_host() -> void:
+	var cast = part("online/cast.gd").new()
+	cast.begin({"seats": {"god": {"name": "God", "gods_eye": "yes", "host": true}, "a": {"side": "west"}, "b": {"side": "west"}}}, {"west": 0}, "p"); cast.others_above = true
+	cast.look({1: "", 2: ""}, 1, 0.0)
+	is_true(cast.role_of(1) == "a" and cast.role_of(2) == "b", "the host has a role like everybody: %s" % [cast.roles])
+	cast.look({1: "", 2: cast.wish("god", {})}, 1, 5.0)
+	is_true(cast.role_of(2) == "b", "a friend can't take it by themselves")
+	cast.look({1: cast.wish("god", {}), 2: cast.wish("b", {})}, 1, 10.0)
+	is_true(cast.role_of(1) == "god", "the host can")
+	is_true(cast.give(2, "god") and cast.role_of(2) == "god", "and can give it away")
+
+
 func test_eye_makes_two_of_a_mission_for_one() -> void:
 	var h := computer(HOST, "Host"); h.room.open("res://scenario_box/examples/small_battles", "ambush", "everyone", true); come_in(h, "Mira"); pass_time(0.6)
 	var o := computer(2, "Oskar"); o.packs = ["res://scenario_box/examples/small_battles"]; come_in(o, "Oskar"); pass_time(6.0)
@@ -1117,7 +1130,7 @@ func test_eye_role_from_above() -> void:
 	is_true(cast.role_of(2) != "god", "with the switch off only the host can be")
 	god.seats.god.host = true; cast.others_above = true; cast.begin(god, {"west": 0, "east": 1}, "p")
 	cast.look({2: cast.wish("god", {}), 1: ""}, 1, 0.0)
-	is_true(cast.role_of(1) == "god" and cast.role_of(2) == "a", "a role that is the host's: %s" % [cast.roles])
+	is_true(not cast.roles.has("god") and cast.role_of(1) != "" and cast.role_of(2) != "", "one that is the host's is only offered to them: %s" % [cast.roles])
 	var eye: RefCounted = part("online/gods_eye.gd").new(); eye.battle = {"shades": ShadesNoted.new()}
 	eye.begin(god, "a"); eye.tick_guest(0.1); var below: int = eye.battle.shades.looks
 	eye.begin(god, "god"); eye.tick_guest(0.1)

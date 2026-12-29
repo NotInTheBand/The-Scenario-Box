@@ -62,6 +62,16 @@ An answer is `{"ok": true, ...}` or `{"ok": false, "code", "why"}`. `why` is for
 - **News reach whoever is there.** Whoever comes later, or was away, gets the boards. So what stays belongs on a board.
 - **Everything comes as out of a file:** whole numbers as 5.0, also for the window beside the battle. Only plain data gets through (`is_plain`).
 
+## The player's own window beside a second program
+
+The battle in a second program has to know which window is the player's own, because that one may decide everything.
+
+1. Before each start the window makes a secret (`seal` in `way_window.gd`). It stays in the window's memory. What is handed to the second program is only its seal, a SHA-256. Whoever reads that can do nothing with it.
+2. The window shows the secret with its first word (`begin(null, true)`). The battle compares it with the seal (`beside` in `way_battle.gd`) and asks `beside.who` who that is. Everybody else goes through `who_is`: friends as always, and nobody if it gives `{}`.
+3. The first window that knows the secret is the one for this battle. Another one is refused, also after the first has gone. The same window gets in again after a break.
+
+This keeps out whatever else connects to the second program. It can't keep out a program or mod that reads the memory of the game or changes its files: that one has the player's rights already.
+
 ## What it doesn't do
 
 - **It doesn't ask whether somebody may do something.** Each door does, for each request, at the moment when it is done.

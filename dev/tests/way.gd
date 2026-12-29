@@ -1001,6 +1001,104 @@ func test_people_take_turns() -> void:
 	_check("all are done", did.size() == 41)
 
 
+# The window beside a battle in a second program. All connections there come without a Steam number, id 0.
+func _second_program(friends := false):
+	var w = _far(501, 0)
+	windows.clear()
+	battle.end()
+	people = {}
+	if friends: people[77] = {"seat": "god", "side": "red", "name": "Friend"}
+	battle.beside = {"seal": w.seal(), "who": func(): return {"seat": "lead", "side": "blue", "name": "", "leader": true}}
+	battle.begin()
+	windows.append(w)
+	return w
+
+
+# Somebody who builds the first word themselves.
+func _knock(peer: int, token: String, secret: PackedByteArray) -> void:
+	var hello: PackedByteArray = S.line.head(S.line.HELLO, 4000 + peer, S.line.HEAD + 1)
+	hello[S.line.HEAD] = S.battle.SPEAKS
+	net[peer].send(1, hello + token.hex_decode() + secret, true)
+
+
+func test_only_the_window_beside() -> void:
+	var w = _second_program()
+	var seal: String = battle.beside.seal
+	var secret: PackedByteArray = w._secret
+	_check("the seal is no secret: %s" % seal, seal.length() == 64 and not secret.hex_encode() in seal and not seal in secret.hex_encode())
+	# Strangers are there first.
+	var plain = _far(502, 0)
+	people.clear()
+	_wire(503, 0).open(func(_p, _b): pass)
+	w.end(); w.begin()                   # this one has the secret, but wasn't told to show it
+	for i in 40:
+		_knock(503, "0011223344556677", [S.line.new_secret(), seal.hex_decode(), PackedByteArray(), secret.slice(1), secret + secret][i % 5])
+		_go(0.1)
+	_check("strangers get nowhere: %s" % [notes], battle.windows().is_empty() and battle._known.is_empty() and notes.filter(func(t): return "refused" in t).size() == 1)
+	w.begin(null, true)
+	_go(1.5)
+	var me: Dictionary = battle.windows().values()[0] if battle.windows().size() == 1 else {}
+	_check("the player's own window gets in and leads: %s" % [me], me.get("leader") == true and me.get("seat") == "lead" and me.get("own") == false and me.who == 1)
+	_check("and can do something", _ask(w, "eye.act", {"name": "z"}).is_empty())
+	_go(0.5)
+	_check("done", did.size() == 1 and did[0][0].leader)
+	var got := _ask(plain, "eye.act", {"name": "stranger"})
+	_go(6.0)
+	_check("a stranger's request is never done: %s" % [got], did.size() == 1 and got.size() == 1 and got[0].code == "lost")
+	# Even with the secret: another one while it is there, and after it broke off.
+	for token in ["0011223344556677", w._token.hex_encode()]:
+		_knock(503, token, secret)
+		_go(1.5)
+		_check("a second window is refused", battle._lines.keys() == [501])
+	net[501].cut()
+	_go(0.5)
+	_knock(503, "0011223344556677", secret)
+	_go(1.5)
+	_check("also after the first has gone", battle._lines.is_empty())
+	# The same window comes back, over a new connection.
+	net.erase(501)
+	w.wire = _wire(504, 0)
+	var after := _ask(w, "eye.act", {"name": "back"})
+	_go(2.0)
+	_check("the same window comes back as the same: %s" % [after], battle._lines.keys() == [504] and battle.windows().has(1) and after.size() == 1 and after[0].ok and did.size() == 2)
+	# The next battle has another secret.
+	battle.end(); w.end()
+	battle.beside = {"seal": w.seal(), "who": battle.beside.who}
+	battle.begin()
+	_knock(503, "0011223344556677", secret)
+	_go(1.5)
+	_check("an old secret is worth nothing", battle._lines.is_empty() and w._secret != secret)
+	w.begin(null, true)
+	_go(1.5)
+	_check("the new one is", battle.windows().size() == 1)
+	for none in [{}, {"seal": "", "who": battle.beside.who}, {"seal": null, "who": battle.beside.who}]:
+		battle.end()
+		battle.beside = none
+		battle.begin()
+		w.end(); w.begin(null, true)
+		_knock(503, "0011223344556677", PackedByteArray())
+		_go(1.5)
+		_check("without a seal nobody is it", battle._lines.is_empty())
+
+
+func test_friends_beside_a_second_program() -> void:
+	var w = _second_program(true)
+	w.begin(null, true)
+	var friend = _far(502, 77)
+	_go(2.0)
+	var all: Dictionary = battle.windows()
+	_check("a friend comes in as always, and only the own window leads: %s" % [all], all.size() == 2 and all.values().filter(func(x): return x.leader).size() == 1 and all.values().any(func(x): return x.name == "Player 77" and not x.leader))
+	friend.end()
+	friend.wire = _wire(505, 77)
+	friend._secret = S.line.new_secret()
+	friend.begin(null, true)
+	_go(2.0)
+	_check("a friend who claims to be it doesn't get in by that", battle.windows().size() == 1)
+	var b: Array = _ask(w, "eye.act", {"name": "q"})
+	_go(0.5)
+	_check("the own window notices nothing", b.size() == 1 and b[0].ok)
+
+
 func test_nonsense() -> void:
 	var w = _far(501, 76); var good = _far(502, 77)
 	_go(1.5)

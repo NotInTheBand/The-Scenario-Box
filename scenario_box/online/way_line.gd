@@ -15,6 +15,8 @@ const NO := 7
 const HEAD := 5
 const PIECE_HEAD := HEAD + 5         # and: lane, with 128 on the last piece of a message; number of the piece
 
+const SECRET := 32                   # bytes, see `seal` in way_window.gd
+
 const FIRST := 0
 const BOARDS := 1
 const PIECE_BYTES := 4096
@@ -312,6 +314,20 @@ func _came_over(lane: int, n: int) -> void:
 
 
 # --- Bytes ----------------------------------------------------------------------------------------
+
+static func new_secret() -> PackedByteArray:
+	return Crypto.new().generate_random_bytes(SECRET)
+
+
+## What tells whether somebody knows a secret, and gives nothing of it away. "" if it isn't one.
+static func seal_of(secret: PackedByteArray) -> String:
+	if secret.size() != SECRET:
+		return ""
+	var sum := HashingContext.new()
+	sum.start(HashingContext.HASH_SHA256)
+	sum.update(secret)
+	return sum.finish().hex_encode()
+
 
 static func head(kind: int, line: int, size := HEAD) -> PackedByteArray:
 	var b := PackedByteArray()

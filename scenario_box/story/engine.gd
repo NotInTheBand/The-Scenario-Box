@@ -81,6 +81,7 @@ var _watches := []              # number -> "group us"
 var _to_follow := 0         # what is left of FOLLOWS
 var _never_sleep := false       # for the tests, which compare both
 var _calls := {}               # event -> its condition "called"
+var _once_more := false       # judge for an event that has run before and repeats
 var _presume := false          # judge as if the player had just called
 var _names_told := {}          # text -> the values that stand in it
 var _on_side := {}              # side -> all of its groups
@@ -845,8 +846,10 @@ func _command(n: String, o: Dictionary) -> int:
 		_note("", "order", "\"%s\" %s, so the order does nothing." % [n, "isn't on the field" if state["is"] != "here" else "has nobody left"])
 		state.order = 0
 		state.went = "failed"
+		state["in_vain"] = state["is"] != "waits"        # whoever only waits may still come
 		_wake("group " + n)
 		return 0
+	state.erase("in_vain")
 	var message := {"m": "order", "group": n, "do": o.do}
 	for key in ["along", "vehicle", "forced", "spread", "rounds", "quiet"]:
 		if o.has(key):
@@ -947,7 +950,9 @@ func _look(n: String) -> void:
 		return
 	if not state.dice.is_empty() and _m.t - state.dice_at >= _events_[n].rest - 0.001:
 		state.dice = {}
+	_once_more = state.runs > 0
 	var met := _is(_when_of(n), state)
+	_once_more = false
 	if _too_much(n):
 		return
 	if not met:
@@ -1950,7 +1955,10 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 				return [true, null, null]
 		return [false, null, null]
 	if c.has("not"):
+		var before := _once_more
+		_once_more = false
 		var inner := _judge(c["not"], dice)
+		_once_more = before
 		return [not inner[0], inner[1], inner[2]]
 	if c.has("after"):
 		var from := 0.0
@@ -2035,7 +2043,8 @@ func _judge(c: Dictionary, dice: Dictionary) -> Array:
 	if c.has("arrived"):
 		return [_m.groups[c.arrived].went == "done", _went(c.arrived), "done"]
 	if c.has("gave_up"):
-		return [_m.groups[c.gave_up].went == "failed", _went(c.gave_up), "failed"]
+		# A round ends with its group. The last order went to nobody, so another one would do the same for ever.
+		return [_m.groups[c.gave_up].went == "failed" and not (_once_more and _m.groups[c.gave_up].get("in_vain", false)), _went(c.gave_up), "failed"]
 	if c.has("called"):
 		return [_presume or _m.called.has(c.event), "called" if _m.called.has(c.event) else "not called", "called"]
 	if c.has("played"):

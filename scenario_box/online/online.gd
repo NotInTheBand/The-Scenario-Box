@@ -202,6 +202,8 @@ func _add_way(load_part: Callable, wire: GDScript) -> bool:
 
 # A battle that nobody else is in gets the way, too, so that whatever uses it has only one way to ask. Its only window is the one here.
 func _begin_alone(scenario: Dictionary) -> void:
+	if joining == null:
+		return
 	joining.begin_battle(scenario, func(_id: int, own: bool) -> Dictionary:
 		var seat: String = battle.own_seat()
 		return {"seat": seat, "side": str(battle.scenario().get("seats", {}).get(seat, {}).get("side", "")), "name": "", "leader": true} if own else {})

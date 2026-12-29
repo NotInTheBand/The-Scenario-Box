@@ -147,7 +147,7 @@ Only for a scenario with `"saved_as": "notes"` ([companions.md](companions.md#in
 - Difficulty and what was picked inside the roles stay as saved. **Who has which role is decided in the lobby,** as always. `load_state` in the engine keeps those who play now: the men of each role listen to whoever has it, those of a missing player to whoever stands in (`if_empty`), and a question that was put to somebody who isn't there is over. A role with `leave_out` that had no player then has no men in the save, which the host reads.
 - A save of a match can be gone on with alone, and one of a player alone with others, as long as the scenario has two roles. A mission of a campaign can't.
 - With others the battle isn't stopped after loading. Whoever is late has the usual 30 seconds until their seat counts as empty.
-- What the host changed in Gods Eye View can't be saved in notes. Then the host reads that nothing was saved.
+- **What was changed in Gods Eye View is in the save:** groups that were placed, triggers, places, goals and messages, orders that wait, and what the AI was told to lead. Checked like a scenario when the save is opened. As with everything in notes, a group comes back with as many men as it had, but not with their wounds, their ammunition, or a skill and a protection that single units were given from above. The save doesn't say who changed what. The question about Gods Eye View is asked anew in the lobby, and a yes never comes out of a file. Tried with a made-up game (December 2026).
 - The others need no save of their own, and they get none.
 
 ## When something breaks

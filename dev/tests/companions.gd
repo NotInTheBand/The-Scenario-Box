@@ -223,6 +223,11 @@ func test_notes() -> void:
 	var got: Dictionary = saves.read_notes(place)
 	check(got.get("states") == story().states and got.get("from") == story().from, "it comes back as it was, whole numbers too")
 	check(got.get("start") == {"scenario": "night", "seat": "assault"}, "nothing about others out of a file")
+	check(not got.has("above"), "an older one, without what was done from above, can be read, too")
+	var above := story()
+	above["above"] = {"count": 3, "control": {"ai": {"squad": "west"}}}
+	saves.write_notes(above, place)
+	check(saves.read_notes(place).get("above") == above.above, "what the view from above remembers comes back")
 	check(saves.read_notes("x").is_empty() and saves.read_notes(saves.slot("pack", "night", 3)).is_empty(), "nothing there")
 	saves.forget_notes(place)
 	check(saves.all_of("pack", "night").is_empty(), "a note alone is no save")
@@ -244,7 +249,7 @@ func test_damaged_notes() -> void:
 		var got: Dictionary = saves.read_notes(place)
 		check(got.is_empty() or got.version != 1 or got.from.groups.values().all(func(g): return g.men <= g.men_at_start), "damaged at %d" % at)
 	catcher.errors = catcher.errors.filter(func(text: String) -> bool: return not text.begins_with("core/"))      # the engine complains about such a file, too
-	for wrong in [["from", {}], ["states", {"a": 1}], ["start", {"scenario": 4}], ["clock", "late"]]:
+	for wrong in [["from", {}], ["states", {"a": 1}], ["start", {"scenario": 4}], ["clock", "late"], ["above", "all"], ["above", [1]]]:
 		var all := story()
 		all[wrong[0]] = wrong[1]
 		saves.write_notes(all, place)

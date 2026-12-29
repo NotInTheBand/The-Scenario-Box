@@ -89,6 +89,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `difficulty` | What easy and hard change, or `"none"`: see [Difficulty](#difficulty) |
 | `gods_eye` | What the host may do with Gods Eye View in this scenario: see [Gods Eye View](#gods-eye-view) |
 | `with_mods`, `saved_as` | Other mods that play along, each with its own data, and how a battle is saved, `"battle"` or `"notes"`: see [companions.md](companions.md) |
+| `next` | Another scenario of this pack, by the name of its file: `"next": "the_mill"`. The closing screen offers it after a victory, also if it was won before. In a lobby it leads the host back there with that one chosen, and everybody stays together. In a campaign its own `next` goes first. Without it the next one of the pack that isn't won yet is offered |
 | `posts` | Commands that somebody takes over, see below |
 | `values` | Switches, numbers and words of this mission, see below |
 | `goals` | What has to be done, see below |
@@ -115,6 +116,7 @@ The player picks easy, normal or hard before the battle, in a lobby the host. **
 - What stands there for a level replaces what the Box does by itself on that level. `"hard": {}` changes nobody.
 - The value `difficulty` tells which level it is, so events, sums and `with` can ask for it: `{ "value": "difficulty", "equals": "hard" }`, `"with": { "difficulty": ["normal", "hard"] }`. No step can change it, and no value of your own can have this name.
 - `says` holds a sentence for each level, at most 90 letters: `"says": { "hard": "A second truck comes" }`. The player reads it below the buttons, on the page and in the lobby. Say what is different in your mission. It changes nothing by itself, and a level without one gets the Box's own words.
+- `"begins": "easy"` names the level that is chosen at first, on the page and in a lobby. Once the player picks another one, that one stays for this scenario, and it changes nothing for others. Without `begins` the level that was picked last anywhere is chosen.
 - `"difficulty": "none"` means that there is only normal. The same goes for players against each other.
 - A dry run picks with `"chosen": { "difficulty": "hard" }`. Write one for each level on which other groups or events are there.
 

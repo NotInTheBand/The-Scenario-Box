@@ -1364,6 +1364,12 @@ const ROLE_MISTAKES := [
 	["difficulty", {"esay": {}}, "easy"],
 	["difficulty", {"normal": {"ours": {"health": 120}}}, "nothing can be changed here"],
 	["difficulty", {"easy": 5}, "{ }"],
+	["difficulty", {"begins": "medium"}, "There is no level called \"medium\""],
+	["difficulty", {"begins": ["easy"]}, "name of a level"],
+	["difficulty", {"begins": null}, "missing"],
+	["next", "ridge", "can't be followed by itself"],
+	["next", 3, "name of a scenario"],
+	["next", ["ridge"], "name of a scenario"],
 	["difficulty", {"easy": {"our": {}}}, "ours"],
 	["difficulty", {"says": "hard"}, "{ }"],
 	["difficulty", {"says": {"hardest": "Good luck"}}, "hardest"],
@@ -1476,6 +1482,14 @@ func test_difficulty() -> void:
 	for damaged in [{"says": 3}, {"says": {"hard": [1]}}, "none", 7]:
 		same(o[0].levels_say(s.merged({"difficulty": damaged}, true)), {}, "a damaged one says nothing: %s" % [damaged])
 	o[0].scenarios.ridge.difficulty.erase("says")
+	s = o[0].scenarios.ridge
+	same(o[0].begins_on(s), "", "no level is named to begin with")
+	s.difficulty["begins"] = "easy"
+	_changed(o[0], "minutes", 5)
+	same([o[0].begins_on(s), o[0].found.filter(func(f): return f.level == "error").size(), o[0].levels(s)], ["easy", 0, {"easy": usual.easy, "normal": {}, "hard": {"theirs": {"health": 120}}}], "one can be, and changes no level")
+	for damaged in [{"begins": "brutal"}, {"begins": 3}, "none", 7]:
+		same(o[0].begins_on(s.merged({"difficulty": damaged}, true)), "", "a damaged one names nothing: %s" % [damaged])
+	s.difficulty.erase("begins")
 	s = o[0].for_play("ridge")
 	for x in [["easy", "easy", 0], ["hard", "hard", 1], ["none", "normal", 0], [7, "normal", 0], [null, "normal", 0]]:
 		var e = load(HOME + "story/engine.gd").new()

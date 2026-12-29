@@ -167,6 +167,22 @@ func _menu_and_page() -> void:
 	_check("and one with a sentence says what is different there", _shows(screens._page.entries[0].levels_say.hard) and not _shows(words["level.hard_help"]))
 	await _shot("4d-page-level")
 	await _press("level.easy")
+	# One that names the level it begins with.
+	screens.choose("box_examples", "stand")
+	await _wait(0.1)
+	screens._page.entries[0].merge({"begins": "hard", "which": "crossing/crossing"})
+	screens.choose("crossing", "crossing")
+	await _wait(0.1)
+	_check("a scenario can name the level it begins with", screens._page.level == "hard")
+	await _press("level.normal")
+	screens.choose("box_examples", "stand")
+	await _wait(0.1)
+	_check("a pick for it changes nothing for the others", screens._page.level == "easy" and screens.settings.value("difficulty") == "easy")
+	screens.choose("crossing", "crossing")
+	await _wait(0.1)
+	_check("and is still there", screens._page.level == "normal")
+	for key in ["begins", "which"]:
+		screens._page.entries[0].erase(key)
 	screens.choose("box_examples", "stand")
 	await _wait(0.1)
 	said.clear()
@@ -1407,6 +1423,13 @@ func _end_with_others(data: Dictionary) -> void:
 		await _key(KEY_ENTER)
 		_check("who played stands there", _reads(words["end.played"]) == (not host))
 		_check("one button, back to the lobby (host: %s)" % host, screens._ending._buttons.size() == 1 and said == [{m = "leave", then = "page"}])
+		if host:
+			screens.show({m = "end", t = 412, result = "won", ending = "won", seconds = 412, goals = {take = "done"}, next = "The Mill"})
+			await _wait(0.7)
+			await _shot("11f-end-host-next")
+			said.clear()
+			await _key(KEY_ENTER)
+			_check("the host is offered the one that the scenario names, with everybody", _reads("The Mill") and screens._ending._buttons.size() == 2 and said == [{m = "leave", then = "next"}])
 		screens.end_scenario()
 
 

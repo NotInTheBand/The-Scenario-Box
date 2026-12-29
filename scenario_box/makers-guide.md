@@ -407,6 +407,7 @@ Players pick the difficulty before the battle. Normal is what you built. What ea
 
 - My own lets you change the numbers. 100 percent changes nothing.
 - Below each level you can write one sentence that the player reads before choosing, such as "A second truck comes". Leave it empty and the player reads ours.
+- Chosen at first says which one a player finds chosen. Without it, that is the one they picked last in any mission.
 - Only normal takes the choice away.
 - One more group on Hard is often better than higher numbers. Choose which group it is like: it comes with that one, and whoever waits until that one is gone waits for both. If the first is a guard whose shout raises the alarm, so is the new one. Then move it on the map or change its units. For any other group, choose on the right on which levels it is there.
 - In the dry run, What players picked has the levels, too.
@@ -420,6 +421,8 @@ A campaign begins with the mission that is open. Add the next mission makes a se
 - Each ending leads somewhere: to another mission, to the same one again, or to the end. Another way makes it depend on an ending of your own or on what is remembered.
 - What is remembered goes from mission to mission. One mission sets "Bridge stands" with a trigger, and a later one asks it, like any switch of its own. A goal that isn't needed to win is quicker: press Whether it was reached, open the later mission, and choose with What it changes here what happens then, such as more soldiers. That also works for a goal such as "Keep Anna alive", which holds until it fails.
 - Who stays dead has the people whose death counts. Whoever is ticked there and falls isn't in the missions after it.
+
+Without a campaign, too, the right side has After a victory comes, once your scenario has several missions. The closing screen offers that one, and in a lobby everybody stays together for it.
 
 To try it, play the first mission with Play it or in the dry run. When it ends, you can go on with the next one, which knows what happened before. To try a later mission alone, open it and choose under Try it as if what is remembered and who is dead.
 

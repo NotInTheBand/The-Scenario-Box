@@ -11,7 +11,7 @@ extends CanvasLayer
 ##   above (what the host did in Gods Eye View, as lines) or missing, keep (true: it can be kept as a scenario),
 ##   saved (battle time of a save one can go on from) or missing,
 ##   easier ("easy" or "normal", to try the lost mission again on) or missing, easier_says (what is different there),
-##   together (true: played with others, so all ways lead back to the lobby), testing (true: it was started from the editor),
+##   together (true: played with others, so all ways lead back to the lobby, for the host perhaps with the next one chosen), testing (true: it was started from the editor),
 ##   helped (true: the host changed the battle in Gods Eye View)
 
 const MOST_GOALS := 20
@@ -145,7 +145,7 @@ func _ready() -> void:
 		all.add_child(look.gap(12))
 		all.add_child(tips.line("war"))
 
-	if ending.has("next") and not ending.get("together", false) and not ending.get("testing", false):
+	if ending.has("next") and not ending.get("testing", false):
 		all.add_child(look.gap(28))
 		# Large text needs the room for what lies between.
 		_add_next(all, ending.next, ending.get("next_is", {}), 2 if look.big < 1.3 else 1)
@@ -178,14 +178,14 @@ func _ready() -> void:
 	if ending.has("saved"):
 		choices.push_front("saved")
 	if ending.get("together", false):
-		choices = ["lobby"]
+		choices = ["next", "lobby"] if ending.has("next") else ["lobby"]
 	elif ending.get("testing", false):
 		choices = ["editor", "again"]
 	for i in choices.size():
 		var words: String = look.say("end." + choices[i])
 		if choices[i] == "next":
 			# Its name stands right above.
-			words = look.say("end.go_on" if ending.get("next_is", {}).has("chapter") else "end.next_short")
+			words = look.say("end.next_together" if ending.get("together", false) else "end.go_on" if ending.get("next_is", {}).has("chapter") else "end.next_short")
 		elif choices[i] == "saved":
 			words = look.say("end.saved", {time = look.clock(ending.saved)})
 		elif choices[i] == "easier":

@@ -199,6 +199,20 @@ func _gods_eye(s: Dictionary) -> void:
 		_all.add_child(check)
 
 
+# Which scenario of the pack the closing screen offers. A mission of a campaign has its ways there.
+func _next_one(s: Dictionary) -> void:
+	var others: Dictionary = window.files.rest_of_pack().get("scenarios", {}) if window.files.is_mine() else {}
+	var now: Variant = s.get("next")
+	if now == null and (others.is_empty() or not window.files.pack_reader().campaigns.is_empty()):
+		return
+	var called := func(n: String) -> String: return window.files.words(others[n].get("title", n)) if others.has(n) else n
+	var some := [[null, say("mission.next_usual"), ""]]
+	for n in others:
+		some.append([n, called.call(n), n])
+	_choose(say("mission.next"), called.call(now) if now is String else say("mission.next_usual"), now == null, some, func(to: Variant) -> void: desk.edits.set_part(["next"], to))
+	_all.add_child(look.paragraph(say("mission.next_tip"), 3, 13, look.FAINT))
+
+
 # --- The mission itself --------------------------------------------------------------------------
 
 func _mission() -> void:
@@ -226,6 +240,7 @@ func _mission() -> void:
 		_all.add_child(window.light_row())
 	var minutes: float = s.minutes if s.get("minutes") is float or s.get("minutes") is int else 20.0
 	_all.add_child(parts.pair(say("mission.minutes"), parts.number(minutes, 1, 600, 1, func(now: float) -> void: desk.edits.set_part(["minutes"], int(now)))))
+	_next_one(s)
 	var by_events: bool = s.get("ends_by") is String and s.ends_by == "events"
 	_tall(say("mission.ends_by"), parts.choice([[false, say("mission.by_goals")], [true, say("mission.by_events")]], by_events, func(on: bool) -> void: desk.edits.set_part(["ends_by"], "events" if on else null)))
 	_tall(say("mission.wiped_out"), parts.choice([[false, say("mission.wiped_lost")], [true, say("mission.wiped_goes_on")]], parts.same(s.get("wiped_out"), "goes_on"), func(on: bool) -> void: desk.edits.set_part(["wiped_out"], "goes_on" if on else null)))

@@ -439,6 +439,24 @@ func test_how_difficult() -> void:
 	is_true(h.room.level == "hard", "and it stays")
 
 
+func test_the_level_a_scenario_begins_with() -> void:
+	var all_ := ridge(["Oskar"])
+	var h: Computer = all_[0]; var g: Computer = all_[1]
+	var folder: String = h.room.pack
+	var asked := []
+	h.room.level_for = func(of: String, which: String, r) -> String: asked.append([of, which, r.scenarios.has(which)]); return "easy"
+	h.room.choose(folder, "ridge"); pass_time(1.0)
+	is_true(asked == [[folder, "ridge", true]], "whoever knows is asked for this scenario: %s" % [asked])
+	is_true(h.room.view().level == "easy" and g.room.view().level == "easy", "and everybody sees that level")
+	h.room.set_level("hard"); pass_time(1.0)
+	is_true(g.room.view().level == "hard", "the host can pick another one")
+	is_true(h.room.start() == "" and h.said.back().chosen.difficulty == "hard", "which counts in the battle")
+	h.room.match_over()
+	h.room.level_for = func(_of: String, _which: String, _r) -> String: return "normal"
+	h.room.choose(folder, "ridge"); pass_time(1.0)
+	is_true(h.room.role == "host" and g.room.role != "" and g.room.view().level == "normal", "after a match the host can choose the next one, and all are still there")
+
+
 func test_the_host_decides() -> void:
 	var all_ := ridge(["Oskar", "Ines"], {"tanks": {"side": "west", "name": "Tank platoon"}, "voss": {"side": "east", "name": "Colonel Voss"}})
 	var h: Computer = all_[0]; var g: Computer = all_[1]; var i: Computer = all_[2]

@@ -24,6 +24,7 @@ func _initialize() -> void:
 	check(not a.open(), "without a file everything is as at first")
 	for key in a.KNOWN:
 		check(a.is_good(key, a.value(key)), "%s begins with something it may be" % key)
+	_levels()
 	var heard := []
 	a.changed.connect(func(key): heard.append(key))
 	check(a.put("text_size", 130) and a.put("contrast", true) and a.put("music", 0) and a.put("eye_favourites", ["tank"]), "good values are taken")
@@ -82,3 +83,16 @@ func write(text: String) -> void:
 func check(good: bool, what: String) -> void:
 	bad += int(not good)
 	print("%-5s %s" % ["ok" if good else "FAIL", what])
+
+
+# The level of a scenario that names one to begin with.
+func _levels() -> void:
+	var a := fresh()
+	check(a.level_for("", "p/a") == "normal" and a.level_for("easy", "p/a") == "easy", "the one it names, or the one picked last")
+	check(a.pick_level("", "p/b", "hard") and a.level_for("", "p/c") == "hard" and a.level_for("easy", "p/a") == "easy", "a pick for the others doesn't change it")
+	check(a.pick_level("easy", "p/a", "normal") and a.level_for("easy", "p/a") == "normal" and a.level_for("easy", "p/d") == "easy" and a.value("difficulty") == "hard", "a pick for it stays, and counts only there")
+	for i in 320:
+		a.pick_level("easy", "many/%d" % i, "hard")
+	check(a.value("levels").size() == a.KNOWN.levels.most and a.level_for("easy", "many/319") == "hard" and a.level_for("easy", "p/a") == "easy", "the oldest are forgotten once there are too many")
+	for odd in [[], "easy", {"p/a": "easy"}, {"0123456789abcdef": "brutal"}, {"0123456789abcdef": 3}, {3: "easy"}]:
+		check(not a.is_good("levels", odd), "not %s" % [odd])

@@ -1,0 +1,10 @@
+{
+  "id": "send_somebody",
+  "name": "Send Somebody",
+  "version": "0.1.0",
+  "author": "The Scenario Box",
+  "description": "A Demo Mission: three places hold out, and one player decides from above who gets the next men.",
+  "depends": [
+    "scenario_box"
+  ]
+}

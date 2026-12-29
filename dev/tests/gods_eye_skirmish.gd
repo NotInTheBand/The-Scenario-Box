@@ -182,6 +182,23 @@ func before() -> void:
 	se.mode = "one"
 	se.own = {}
 	check(now.call().state == "window", "\"Always one\"")
+	# A scenario's battle asks differently: our own mark is about the skirmish.
+	check(s.solo.keeps_here().contains("player chose"), "\"Always one\" counts for scenarios, too")
+	se.mode = "auto"
+	se.own = {"scenario_box": "one"}
+	check(s.solo.keeps_here() != "", "one program is what everybody gets who hasn't chosen two")
+	kept.two_programs = true
+	check(s.solo.keeps_here() == "", "with nobody else, a scenario may go to a second program")
+	se.mods["loud"] = {"manifest": {"name": "Loud Mod"}, "dir": "res://nowhere"}
+	check(s.solo.keeps_here().contains("Loud Mod"), "a mod that hasn't said it copes keeps it here")
+	se.works = ["loud"]
+	check(s.solo.keeps_here() == "", "one that has doesn't")
+	se.works = []
+	se.mode = "two"
+	check(s.solo.keeps_here() == "", "\"Always two\" goes over everything")
+	se.mods.erase("loud")
+	se.own = {}
+	se.mode = "one"
 	s.choose(false)
 	check(now.call().state == "second" and se.mode == "auto", "from there, too")
 	se.mods.merge({"b": {"manifest": {"name": "Big Guns"}}, "c": {"manifest": 5}, "d": 7, "e": {}})

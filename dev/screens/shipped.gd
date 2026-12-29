@@ -3,7 +3,9 @@ extends "res://main.gd"
 ## Each is played through by `story/play_through.gd`, and its messages go to the screens. See README.md.
 
 const UNITS := "format/words.json"
-const PLACES := ["cold_engine", "face_to_face", "last_truck", "seven_more", "side_by_side", "small_battles"]
+const PLACES := ["cold_engine", "face_to_face", "last_truck", "send_somebody", "seven_more", "side_by_side", "small_battles", "up_there"]
+# Its pictures are still being drawn. Take it out here with the cover.
+const NO_COVER_YET := ["send_somebody"]
 
 var _lib: RefCounted
 var _list := []
@@ -36,7 +38,7 @@ func _tries() -> void:
 	if not "--no-art" in OS.get_cmdline_user_args():
 		_check("a mission of somebody else with the same name has none", screens.look.cover("/somewhere/mods/last_truck", "last_truck") == null
 			and screens.look.cover(box.path_join("examples/last_truck"), "../people/voss") == null)
-		for e in _list:
+		for e in _list.filter(func(e: Dictionary) -> bool: return not e.scenario in NO_COVER_YET):
 			_check("%s has a cover" % e.scenario, screens.look.cover(e.pack, e.scenario) != null)
 	_check("each of them says what it shows", _list.filter(func(e: Dictionary) -> bool: return e.get("ours", false)).all(func(e: Dictionary) -> bool: return words.has("page.demo." + e.scenario)))
 	screens.show_page(_list)
@@ -84,7 +86,7 @@ func _mission(e: Dictionary) -> void:
 	_backdrop("battle")
 	var reader = _lib.reader_for(e.pack)
 	var data: Dictionary = reader.for_play(e.scenario)
-	var seat: String = _script("format/library.gd").first_seat(data)
+	var seat: String = options.get("seat", _script("format/library.gd").first_seat(data))
 	var units := {}
 	for n in _lib.words_list.units:
 		units[n] = _lib.words_list.units[n].get("says", n)
@@ -168,7 +170,8 @@ func _hear(x: Array, data: Dictionary, seat: String) -> void:
 
 
 static func _is_for(m: Dictionary, data: Dictionary, seat: String) -> bool:
-	return m.get("to", "everyone") in ["", "everyone", seat, data.seats[seat].side]
+	var to: String = m.get("to", "everyone")
+	return to in ["", "everyone", seat, data.seats[seat].side] or (data.seats[seat].side == "" and data.sides.has(to))
 
 
 func _played(data: Dictionary, reader) -> RefCounted:

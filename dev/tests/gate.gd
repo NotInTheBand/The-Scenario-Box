@@ -144,6 +144,13 @@ func test_who_may_end_the_battle() -> void:
 		is_code(action, "not_yours", "a tagged watcher without a role", {"who": 5, "seat": "", "side": ""})
 		is_code(action, "", "a role above the sides", ABOVE)
 		is_code(action, "", "the leader", LEADER)
+	var wakes := [{"a": "listen", "event": "victory", "on": true}, {"a": "do", "steps": [{"event": "victory", "on": true}]}, trigger({"event": {"do": [{"event": "victory"}]}})]
+	for action in wakes:
+		is_code(action, "not_yours", "waking a trigger that ends the battle: %s" % str(action).left(60))
+		is_code(action, "", "a role above the sides wakes it", ABOVE)
+	for action in [{"a": "listen", "event": "victory", "on": false}, {"a": "do", "steps": [{"event": "victory", "on": false}]}, {"a": "stop", "event": "victory"}]:
+		is_code(action, "", "putting it to sleep: %s" % str(action).left(60))
+	is_code({"a": "listen", "event": "eye_event_1", "on": true}, "", "waking any other")
 	is_code({"a": "do", "steps": [{"use": "round"}]}, "", "a step that uses itself ends the search")
 	is_code({"a": "run", "event": "eye_event_1"}, "", "any other trigger")
 	is_code({"a": "trigger", "name": "victory", "event": null}, "", "taking it out ends nothing")
@@ -215,3 +222,17 @@ func test_how_much_one_person_leaves() -> void:
 	mission.goals.erase("eye_goal_3")
 	is_code({"a": "goal", "goal": {}}, "", "room again once one is gone")
 	is_code(trigger({"with": {"goals": {"new_1": {}, "new_2": {}}}}), "no", "what comes with a trigger counts")
+
+
+# All of them are taken back, something is asked for, and then they are done again: none of them may be forgotten meanwhile.
+func test_taking_back_and_doing_again_is_no_way_around() -> void:
+	for i in 40:
+		code({"a": "goal", "goal": {}})
+		mission.goals["eye_goal_%d" % i] = {}
+		gate.took(GOD, 0.0)
+	var goals: Dictionary = mission.goals
+	mission.goals = {"hold": {}}
+	is_code({"a": "goal", "goal": {}}, "", "there is room while they are gone")
+	gate.took(GOD, 0.0)
+	mission.goals = goals
+	is_code({"a": "goal", "goal": {}}, "no", "they are back, and count")

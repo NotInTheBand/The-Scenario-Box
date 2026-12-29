@@ -71,14 +71,14 @@ func row(v: Dictionary, s: Dictionary, who: Dictionary) -> Control:
 	# What one leads tells more than what kind of role it is.
 	line.add_child(_two(s.name, 18, look.INK, s.troops if s.troops != "" else s.kind, look.FAINT, 300))
 	if s.free:
-		line.add_child(_two(look.say("together.free"), 17, look.FAINT, look.say("together.empty." + s.empty), look.FAINT))
+		line.add_child(_two(look.say("together.free"), 17, look.FAINT, look.say("together.empty." + ("host" if s.get("for_host", false) else s.empty)), look.FAINT))
 		if can_have(v, s):
-			var get_: Button = look.button(look.say("together.sit" if v.may_pick else "together.wish"))
+			var get_: Button = look.button(look.say("together.sit_later" if v.get("begun", false) else "together.sit" if v.may_pick else "together.wish"))
 			win._name(get_, "sit_" + s.seat)
 			get_.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			get_.pressed.connect(func() -> void: take(s))
 			line.add_child(get_)
-		elif not v.running:
+		elif not v.running and not s.get("for_host", false):
 			line.add_child(_middle(look.label(look.say("together.full"), 14, look.FAINT)))
 	else:
 		line.add_child(person(v, s, who))
@@ -102,14 +102,14 @@ func person(v: Dictionary, s: Dictionary, who: Dictionary) -> Control:
 	var facts := PackedStringArray()
 	if who.get("me", false):
 		facts.append(look.say("together.you"))
+	var eye: String = win.eye.of_person(v, who)
+	if eye != "":
+		facts.append(eye)          # first, because a narrow row cuts off the end
 	facts.append(win._state(who))
 	for c in s.get("choices", []):
 		for a in c.of:
 			if a.answer == s.picks.get(c.choice):
 				facts.append(a.name)
-	var eye: String = win.eye.of_person(v, who)
-	if eye != "":
-		facts.append(eye)
 	if who.get("wish", "") != "":
 		facts.append(look.say("together.would_like", {"role": who.wish}))
 	elif s.get("kept", false) and v.role == "host":
@@ -130,6 +130,15 @@ func _change(line: Control, v: Dictionary, who: Dictionary) -> void:
 
 # --- Beside the list -----------------------------------------------------------------------------------------
 
+# What stands under one of `PARTS`. Whoever only looks from above leads nobody and can't win, so we say what they are there for.
+func _part(s: Dictionary, part: String) -> String:
+	if s[part] == "" and s.get("above", false) and part in ["troops", "wins"]:
+		if part == "wins":
+			return look.say("together.above.wins")
+		return look.say("together.above.lead") if "units" in s.eye and "control" in s.eye else look.say("together.above.lead.few", {"parts": ", ".join(s.eye.map(func(p): return look.say("together.eye.part." + p)))})
+	return s[part]
+
+
 func brief(box: Control, v: Dictionary, s: Dictionary) -> void:
 	var head: HBoxContainer = look.row(18)
 	head.add_child(face(s, v, 84))
@@ -140,11 +149,11 @@ func brief(box: Control, v: Dictionary, s: Dictionary) -> void:
 		box.add_child(look.paragraph(s.about[0], 3, 15, look.SOFT))
 	# What it is about at a glance: with whom, to what end, and what to do and to avoid.
 	for p in PARTS:
-		if s[p[0]] != "":
+		if _part(s, p[0]) != "":
 			box.add_child(look.gap(9))
 			box.add_child(look.heading(look.say("together.role." + p[0]), look.get(p[1])))
 			box.add_child(look.gap(1))
-			box.add_child(look.paragraph(s[p[0]], 2, 15, look.INK))
+			box.add_child(look.paragraph(_part(s, p[0]), 3 if s.get("above", false) else 2, 15, look.INK))
 	_choices(box, v, s, 1)
 	box.add_child(look.gap(14))
 	var read: Button = look.button(look.say("together.read_role"))
@@ -178,6 +187,14 @@ func told(box: Control, v: Dictionary) -> void:
 		text = look.say("together.host_gives", {"host": host})
 	elif v.role == "guest" and not v.may_pick and not v.running:
 		text = look.say("together.host_gave", {"host": host})
+	elif v.role == "guest" and not v.running and mine(v).is_empty():
+		var free: Array = v.seats.filter(func(s): return can_have(v, s))
+		if free.size() == 1 and free[0].get("above", false):
+			text = look.say("together.above.free", {"role": look.plain(free[0].name, 40)})
+	elif v.role == "host" and not v.running and mine(v).is_empty():
+		var offered: Array = v.seats.filter(func(s): return s.free and s.get("for_host", false) and s.get("above", false))
+		if not offered.is_empty():
+			text = look.say("together.above.offered", {"role": look.plain(offered[0].name, 40)})
 	if text == "":
 		return
 	var back: PanelContainer = look.told()
@@ -314,11 +331,11 @@ func page(box: Control, v: Dictionary, s: Dictionary) -> void:
 	box.add_child(look.gap(22))
 	box.add_child(grid)
 	for p in PARTS:
-		if s[p[0]] != "":
+		if _part(s, p[0]) != "":
 			var part: VBoxContainer = look.column(5)
 			part.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			part.add_child(look.heading(look.say("together.role." + p[0]), look.get(p[1])))
-			part.add_child(look.paragraph(s[p[0]], 6, 17, look.INK))
+			part.add_child(look.paragraph(_part(s, p[0]), 6, 17, look.INK))
 			grid.add_child(part)
 	_choices(box, v, s, 3)
 
@@ -327,7 +344,7 @@ func page_foot(box: Control, v: Dictionary, s: Dictionary) -> void:
 	if s.mine:
 		box.add_child(_middle(look.label(look.say("together.is_yours"), 16, look.ACCENT)))
 	elif can_have(v, s):
-		_take_button(box, s, "together.take_role" if v.may_pick else "together.wish", true)
+		_take_button(box, s, "together.take_later" if v.get("begun", false) else "together.take_role" if v.may_pick else "together.wish", true)
 	elif s.free:
 		box.add_child(_middle(look.label(look.say("together.full"), 16, look.FAINT)))
 	else:
@@ -370,6 +387,14 @@ func change(box: Control, v: Dictionary, who: Dictionary, sure: bool) -> void:
 		right.add_child(keep)
 		right.add_child(look.gap(4))
 		right.add_child(look.paragraph(look.say("together.keep_help"), 3, 13, look.FAINT))
+	if can and v.eye.get("others_too", false) and not v.eye.get("wants", []).is_empty():
+		for w in v.eye.who:
+			if w.number == who.number:
+				right.add_child(look.gap(16))
+				var eye: Button = look.button(look.say("together.above.take" if w.named else "together.above.give"))
+				win._name(eye, "eye_of_%d" % who.number)
+				eye.pressed.connect(func() -> void: win.said.emit({"m": "eye_who", "number": who.number, "on": not w.named}))
+				right.add_child(eye)
 	if not can:
 		right.add_child(look.paragraph(look.say("together.no_role_for"), 4, 15, look.SOFT))
 	if v.can_remove and not who.me:
@@ -406,12 +431,15 @@ func _give_row(into: Control, v: Dictionary, o: Dictionary, who: Dictionary) -> 
 
 ## The maker's picture, the face of a person, or the sign of what the role leads.
 func face(s: Dictionary, v: Dictionary, side: float) -> Control:
-	var ours: String = mine(v).get("side", v.seats[0].side if not v.seats.is_empty() else "")
+	# Whoever only looks from above has no side: nobody's enemy, and for them the first side has the friendly colour.
 	var sides := []
 	for one in v.seats:
-		if not one.side in sides:
+		if not one.side in sides and not one.get("above", false):
 			sides.append(one.side)
-	var tone: Color = look.side_colour(s.side, ours, sides)
+	var ours: String = mine(v).get("side", "")
+	if not ours in sides and not sides.is_empty():
+		ours = sides[0]
+	var tone: Color = look.SOFT if s.get("above", false) else look.side_colour(s.side, ours, sides)
 	var seen: Texture2D = _picture(s.picture)
 	var made: Control
 	if seen != null or s.face:
@@ -438,7 +466,7 @@ func _picture(file: String) -> Texture2D:
 
 
 func _kind_and_side(s: Dictionary) -> String:
-	return s.side_name if s.kind == "" else "%s  ·  %s" % [s.kind, s.side_name]
+	return "  ·  ".join([s.kind, s.side_name].filter(func(t): return t != ""))
 
 
 func _two(first: String, big: int, colour: Color, second: String, colour2: Color, wide := 0.0) -> Control:

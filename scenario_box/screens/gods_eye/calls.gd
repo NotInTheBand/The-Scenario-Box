@@ -11,6 +11,7 @@ var kit: RefCounted
 var look: RefCounted
 
 var _shown := []                     # what is on the screen
+var _can_mute := true                # the host's alone
 var _quiet := {}                     # who -> {"name", "left"}
 
 
@@ -22,6 +23,7 @@ func _ready() -> void:
 
 ## `others`: as in the picture.
 func show_calls(others: Dictionary) -> void:
+	_can_mute = others.get("can_mute", true)
 	var now: Array = others.get("calls", []).duplicate()
 	now.sort_custom(func(a, b): return a.ago < b.ago)
 	# The newest ones, but a new one below the others, so that no button moves away from under the mouse.
@@ -62,6 +64,8 @@ func _row(who: int, who_name: String, somewhere: bool, muted: bool) -> Control:
 	if somewhere:
 		_button(line, "go", func() -> void: said.emit({"m": "call_go", "who": who}))
 	_button(line, "seen", func() -> void: said.emit({"m": "call_go", "who": who, "stay": true}))
+	if not _can_mute:
+		return pane
 	_button(line, "mute", func() -> void:
 		_quiet[who] = {"name": who_name, "left": MUTED}
 		set_process(true)

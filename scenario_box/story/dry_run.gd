@@ -15,7 +15,10 @@ const FLYING := ["gunship", "helicopter"]
 const LEAST := 5.0           # seconds that an order takes, however near it is
 const LOOK_AROUND := 2.0     # seconds after which the game's AI looks for the nearest enemies again
 const FIGHTS_AT := 60.0      # metres between two groups at which a fight begins. A guess
-const HAPPENS := ["kill", "put", "walk", "die", "wound", "capture", "notice", "shoot_at", "call", "run_low", "ruin"]
+const HAPPENS := ["kill", "put", "walk", "die", "wound", "capture", "notice", "shoot_at", "call", "run_low", "ruin", "above"]
+## What a line for somebody above has to say for each word under `do`, and what else it may.
+const ABOVE := {"bring": [["units", "place"], ["side", "as"]], "order": [["group", "place"], []], "move": [["group", "place"], []], "heal": [["group"], []], "refill": [["group"], []],
+	"remove": [["group"], []], "smoke": [["place"], []], "explode": [["place"], []], "fire": [["place"], []], "lay_mines": [["place"], []], "say": [[], []]}
 
 var s := {}
 var units := {}
@@ -56,9 +59,12 @@ var _by_distance := false
 ## How somebody gets from one place to another: (from, to: Vector2, on_foot: bool) -> PackedVector2Array without `from`, empty if nothing
 ## leads there. Without it everybody walks straight ahead, also through water.
 var find_way := Callable()
+## story/from_above.gd, for scenarios with limits in Gods Eye View. `know_limits` puts it there.
+var above: RefCounted
 var _answers := {}
 var _words: Callable
 var _seats := {}             # seat -> who has it
+var _not_done := false       # somebody above was to do something, and nobody here knows the limits
 var _brought := []          # names of the values that the plan says are remembered from before
 
 
@@ -83,6 +89,12 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 		if plan.has(key) and not plan[key] is Dictionary:
 			wrong.append("\"%s\" has entries with names, inside { }." % key)
 			return wrong
+	var known := {}               # groups, also those that somebody above brings in under a name
+	for n in s_.groups if s_.get("groups") is Dictionary else {}:
+		known[n] = true
+	for x in plan.then if plan.get("then") is Array else []:
+		if x is Dictionary and x.has("above") and x.get("as") is String:
+			known[x["as"]] = true
 	var offered := {}
 	for seat in s_.seats.values() if s_.get("seats") is Dictionary else []:           # may still have mistakes
 		for choice in seat.choices.values() if seat is Dictionary and seat.get("choices") is Dictionary else []:
@@ -113,6 +125,10 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 		if words.size() != 1:
 			wrong.append(at + "It needs one of \"%s\"." % "\", \"".join(HAPPENS))
 			continue
+		if words[0] == "above":
+			for text in _wrong_above(x, s_, known, plan.then.slice(0, i)):
+				wrong.append(at + text)
+			continue
 		for key in x:
 			if not key in ["at", "note", words[0]] + {"kill": ["leave"], "put": ["place"], "walk": ["to"], "notice": ["what", "how", "count"], "shoot_at": ["for"]}.get(words[0], []):
 				wrong.append(at + "\"%s\" isn't known here." % str(key))
@@ -123,17 +139,17 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 			if not JSON.stringify(s_.get("events", {}).get(x.call, {}).get("when")).contains("\"called\""):
 				wrong.append(at + "There is no event called \"%s\" that waits for a call." % str(x.call))
 		elif words[0] in ["capture", "shoot_at", "run_low"]:
-			if not people.has(x[words[0]]) and not s_.get("groups", {}).has(x[words[0]]):
+			if not people.has(x[words[0]]) and not known.has(x[words[0]]):
 				wrong.append(at + "There is no group or person called \"%s\"." % str(x[words[0]]))
 			if x.has("for") and not is_time.call(x["for"]):
 				wrong.append(at + "\"for\" is a time, like \"0:10\".")
 		elif words[0] == "ruin":
 			if not s_.get("places", {}).has(x.ruin):
 				wrong.append(at + "There is no place called \"%s\"." % str(x.ruin))
-		elif not s_.get("groups", {}).has(x[words[0]]):
+		elif not known.has(x[words[0]]):
 			wrong.append(at + "There is no group called \"%s\"." % str(x[words[0]]))
 		if x.has("notice"):
-			if not s_.get("groups", {}).has(x.get("what")):
+			if not known.has(x.get("what")):
 				wrong.append(at + "\"what\" is the group that is noticed. There is none called \"%s\"." % str(x.get("what")))
 			if not x.get("how", "seen") in ["seen", "heard", "no"]:
 				wrong.append(at + "\"how\" is \"seen\", \"heard\" or \"no\".")
@@ -148,7 +164,7 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 			if to is Array:
 				if to.size() != 2 or not to.all(func(c): return (c is float or c is int) and absf(c) <= 20000.0):
 					wrong.append(at + "\"to\" is a place, a group, or two numbers.")
-			elif not (to is String and (s_.get("places", {}).has(to) or s_.get("groups", {}).has(to))):
+			elif not (to is String and (s_.get("places", {}).has(to) or known.has(to))):
 				wrong.append(at + "There is no place or group called \"%s\"." % str(to))
 	for n in plan.get("answers", {}):
 		if not s_.get("talks", {}).get(n, {}).has("then_ask"):
@@ -176,6 +192,73 @@ static func mistakes(plan: Dictionary, scenarios: Dictionary, everybody := {}) -
 	return wrong
 
 
+# { "at": "2:00", "above": "squads", "by": "god", "units": ["rifles"], "place": "wall" }
+static func _wrong_above(x: Dictionary, s_: Dictionary, known: Dictionary, before_it: Array) -> Array:
+	var roles := _roles_with(s_, x.above)
+	if x.has("by") and not x.by in roles:
+		return ["The role \"%s\" has no \"%s\" under \"can\" of its \"gods_eye\"." % [str(x.by), str(x.above)]]
+	if roles.is_empty():
+		return ["There is no \"%s\" under \"can\" in any \"gods_eye\" of this scenario." % str(x.above)]
+	if not x.has("by") and not "" in roles and roles.size() > 1:
+		return ["Several roles have \"%s\", so say with \"by\" who does it: \"%s\"." % [x.above, "\" or \"".join(roles)]]
+	var wrong := []
+	var e: Dictionary = _can_of(s_, role_above(s_, x))[x.above]
+	var about: Array = ABOVE.get(e.get("do"), [[], []])
+	for key in about[0]:
+		if not x.has(key):
+			wrong.append("For \"%s\" it needs \"%s\"." % [x.above, key])
+	for key in x:
+		if not key in ["at", "note", "above", "by", "refused"] + about[0] + about[1]:
+			wrong.append("\"%s\" isn't known here." % str(key))
+	if not wrong.is_empty():
+		return wrong
+	if x.has("refused") and not x.refused is bool:
+		wrong.append("\"refused\" is true or false.")
+	if x.has("group") and not known.has(x.group):
+		wrong.append("There is no group called \"%s\"." % str(x.group))
+	if x.get("place") is Array:
+		if x.place.size() != 2 or not x.place.all(func(c): return (c is float or c is int) and absf(c) <= 20000.0):
+			wrong.append("\"place\" is a place or two numbers.")
+	elif x.has("place") and not s_.get("places", {}).has(x.place):
+		wrong.append("There is no place called \"%s\"." % str(x.place))
+	if x.has("side") and not s_.get("sides", {}).has(x.side):
+		wrong.append("There is no side called \"%s\"." % str(x.side))
+	if x.has("units"):
+		if not x.units is Array or x.units.is_empty() or x.units.size() > 40:
+			wrong.append("\"units\" is a list, as in [\"rifles\"].")
+		else:
+			for u in x.units:
+				var number: String = str(u).get_slice(":", 1) if ":" in str(u) else "1"
+				if not u is String or not e.get("units") is Array or not u.get_slice(":", 0) in e.units or not number.is_valid_int() or int(number) < 1 or int(number) > 100:
+					wrong.append("\"%s\" isn't one of \"units\" in \"%s\"." % [str(u).left(60), x.above])
+	if x.has("as"):
+		if not x["as"] is String or RegEx.create_from_string("^[a-z][a-z0-9_]{0,47}$").search(x["as"]) == null:
+			wrong.append("\"as\" is a name of small letters, digits and _.")
+		elif s_.get("groups", {}).has(x["as"]) or before_it.any(func(y): return y is Dictionary and y.get("as") is String and y["as"] == x["as"]):
+			wrong.append("There is another group called \"%s\", so \"as\" needs a new name." % x["as"])
+	return wrong
+
+
+static func _can_of(s_: Dictionary, role: String) -> Dictionary:
+	var own = s_ if role == "" else s_.get("seats", {}).get(role)
+	var eye = own.get("gods_eye") if own is Dictionary else null
+	return eye.can if eye is Dictionary and eye.get("can") is Dictionary else {}
+
+
+## Who has limits of their own: "" for the scenario, and roles.
+static func roles_above(s_: Dictionary) -> Array:
+	return ([""] + (s_.seats.keys() if s_.get("seats") is Dictionary else [])).filter(func(n): return not _can_of(s_, n).is_empty())
+
+
+static func _roles_with(s_: Dictionary, entry) -> Array:
+	return roles_above(s_).filter(func(n): return _can_of(s_, n).get(entry) is Dictionary)
+
+
+## Whose limits a line of a plan goes by. Without "by" it is the scenario, or else the only role that has such an entry.
+static func role_above(s_: Dictionary, x: Dictionary) -> String:
+	return x.by if x.has("by") else _roles_with(s_, x.above)[0]
+
+
 ## What the missions before left behind, for `for_play` in the reader.
 static func before(plan: Dictionary) -> Dictionary:
 	var gone := {}
@@ -190,6 +273,13 @@ func play(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dictio
 	while is_running():
 		step()
 	return finish()
+
+
+## Before `begin`: how limits in Gods Eye View are counted, story/from_above.gd and gods_eye/limits.gd. Without it nobody above can do
+## anything here, and nothing comes back.
+func know_limits(from_above: GDScript, limits: GDScript) -> void:
+	above = from_above.new()
+	above.limits = limits
 
 
 ## The same bit by bit, for a window: `begin`, then `step` as long as `is_running`, and `finish` at the end or in the middle.
@@ -221,6 +311,8 @@ func begin(new_engine, scenario: Dictionary, plan: Dictionary, words_list: Dicti
 	_words = words
 	_seats = seats
 	expected = plan.get("expect", {})
+	if above != null:
+		above.begin(self, above.limits)
 
 
 func is_running() -> bool:
@@ -252,6 +344,8 @@ func step() -> void:
 	_walk()
 	_carry_out()
 	_tell_changes()
+	if above != null:
+		above.tick(self, STEP)
 	engine.tick(STEP)
 	t += STEP
 	var orders: Array = engine.for_game()
@@ -513,7 +607,7 @@ func _happens(x: Dictionary) -> void:
 		for seat in s.get("seats", {}):
 			engine.hear({"m": "call", "call": x.call, "seat": seat})
 		return
-	_fought = _fought or not (x.has("put") or x.has("walk"))
+	_fought = _fought or not (x.has("put") or x.has("walk") or x.has("above"))
 	_see({"you": x})
 	_by_plan = true
 	_make_happen(x)
@@ -527,6 +621,13 @@ func add(x: Dictionary) -> void:
 
 
 func _make_happen(x: Dictionary) -> void:
+	if x.has("above"):
+		if above != null:
+			above.do(self, x)
+		else:
+			_not_done = true
+			_tell("(nobody here knows the limits, so nothing is done from above)")
+		return
 	if x.has("die"):
 		if protected.has(x.die):
 			_tell("(%s is protected and lives)" % x.die, {"protected": x.die})
@@ -560,24 +661,7 @@ func _make_happen(x: Dictionary) -> void:
 	if not groups.has(n):
 		_tell("(%s isn't on the field, so nothing happens to it)" % n, {"away": n})
 	elif x.has("walk"):
-		var from: Array = _where(n).duplicate()
-		var goal = x.to if x.to is Array else where(x.to)
-		groups[n].at = from
-		groups[n]["in"] = ""
-		_follows.erase(n)
-		_walks.erase(n)
-		if goal == null or goal[0] > 1e5 or from[0] > 1e5:
-			_tell("(%s can't find a way there)" % n)
-			return
-		for d in _due:
-			if d.message.get("group") == n:
-				d.erase("way")
-		var way := _around([from, goal.duplicate()], n)
-		if way.is_empty():
-			_tell("(%s can't get there: nothing leads across the water)" % n, {"no_way": n, "to": x.to})
-			return
-		_walks[n] = {"way": way, "from": t, "at": t + _length(way) / _pace(n)}
-		_tell("(%s goes to %s)" % [n, x.to if x.to is String else "%d, %d" % x.to])
+		lead(n, x.to)
 	elif x.has("put"):
 		_walks.erase(n)
 		groups[n].at = _spot(x.place)
@@ -601,6 +685,35 @@ func _make_happen(x: Dictionary) -> void:
 			for p in s.groups[n].get("people", []):
 				dead[p] = true
 		_tell("(%s: %s)" % [n, "nobody is left" if leave == 0 else "%d left" % leave])
+
+
+## A player takes a group somewhere: to a place, a group or a point.
+func lead(n: String, to) -> void:
+	var from: Array = _where(n).duplicate()
+	var goal = to if to is Array else where(to)
+	groups[n].at = from
+	groups[n]["in"] = ""
+	_follows.erase(n)
+	_walks.erase(n)
+	if goal == null or goal[0] > 1e5 or from[0] > 1e5:
+		_tell("(%s can't find a way there)" % n)
+		return
+	for d in _due:
+		if d.message.get("group") == n:
+			d.erase("way")
+	var way := _around([from, goal.duplicate()], n)
+	if way.is_empty():
+		_tell("(%s can't get there: nothing leads across the water)" % n, {"no_way": n, "to": to})
+		return
+	_walks[n] = {"way": way, "from": t, "at": t + _length(way) / _pace(n)}
+	_tell("(%s goes to %s)" % [n, to if to is String else "%d, %d" % to])
+
+
+## Those whom a group has lost are there again, but nobody who has a name.
+func fill_up(n: String) -> void:
+	var g: Dictionary = groups[n]
+	g.vehicles = g.vehicles_at_start
+	g.men = g.men_at_start - s.groups[n].get("people", []).filter(func(p): return person(p) != "well").size()
 
 
 func _falls_down(place: String, middle: Variant, what := {}) -> void:
@@ -1082,7 +1195,7 @@ func _tell(text: String, about := {}) -> void:
 
 func _see(what: Dictionary) -> void:
 	# What the plan itself says needn't be said twice, only why it came to nothing.
-	if _by_plan and not what.has("protected") and not what.has("away"):
+	if _by_plan and not what.has("protected") and not what.has("away") and not what.has("above"):
 		return
 	if seen.size() < 5000:
 		what["t"] = t
@@ -1119,6 +1232,10 @@ func _compare(report: Dictionary, expect: Dictionary) -> Array:
 	for n in _brought:
 		if not report.remember.has(n):
 			wrong.append("remember: No campaign with this scenario remembers \"%s\"." % n)
+	if above != null:
+		wrong.append_array(above.wrong)
+	if _not_done:
+		wrong.append("Whoever plays this doesn't know the limits of Gods Eye View, so nothing was done from above.")
 	if report.stopped != "":
 		wrong.append(report.stopped)
 	return wrong

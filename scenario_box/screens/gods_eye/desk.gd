@@ -3,12 +3,13 @@ extends Control
 ## has it over the battle in 3D, and once more in the second window, over the flat map (`flat`, second.gd). Both show the same
 ## battle with the same hand. The middle lets the mouse through to whatever is behind it.
 
-const TABS := ["bring", "here", "triggers", "tell"]
+const TABS := ["mission", "bring", "here", "triggers", "tell"]
 const NEEDED := {"bring": "units", "triggers": "triggers", "tell": "messages"}      # the right without which a tab is off
 const TOP := 58.0
 const GAP := 12.0
 const WIDE := 316.0
 const NARROW := 360.0                  # with less between the panels, only one of them is open at a time
+const MOST_NUMBERS := 3                # of the mission, below the tabs. Its own tab has all of them
 const LOW := 640.0                     # below this height, at normal text size, there is little room in the middle
 ## How long a line about something that was done stays. What went wrong stays longer.
 const DID := 5.0
@@ -29,7 +30,16 @@ var _left: PanelContainer
 var _tab := "bring"
 var _tab_buttons := {}
 var _off: Label
+var _mission := {}                     # what the mission has for this player, as talk.gd says it
+var _age := 0.0                        # seconds since it is there
+var _mission_in := 0.0                 # seconds until we look again
+var _numbers: VBoxContainer            # its numbers, below the tabs whatever is open, where there is room
+var _spend: VBoxContainer              # what the mission gives to spend, below the tabs whatever is open
+var _spent := []
+var _card: Control                     # says once that there is only so much
 var _did: PanelContainer
+var waits := {}                        # as in panel.gd
+var _waits: Label                      # what the battle still owes us, one line above what came of something
 var _high: VBoxContainer                # under the top bar
 var _corner: Control                   # overview.gd, the small map. null: not wanted
 var _ground: RefCounted                # and what is on it
@@ -81,6 +91,7 @@ func _ready() -> void:
 		_high.minimum_size_changed.connect(func() -> void:
 			var high := _high.get_combined_minimum_size().y
 			panel.covers_top.emit(TOP + GAP * 2 + high if high > 0.0 else 0.0))
+		_low.resized.connect(func() -> void: panel.covers_bottom.emit(_low.size.y + GAP * 2))
 	chosen.reaches.connect(_room_for_first, CONNECT_DEFERRED)
 	if not flat and (panel.settings == null or panel.settings.value("eye_first_steps")):
 		_show_first()
@@ -90,6 +101,7 @@ func _ready() -> void:
 	_fit.call_deferred()
 	if _memory.get("hidden_flat" if flat else "hidden", false):
 		hide_panels(true)
+	_show_mission()
 
 
 func _dress(what: Control) -> void:
@@ -99,6 +111,13 @@ func _dress(what: Control) -> void:
 
 
 func _say_on(message: Dictionary) -> void:
+	if message.m == "call_for":
+		if panel.calls_for.is_valid():
+			panel.calls_for.call(message.call)
+		_show_mission()
+		if _first != null:
+			_first.called()
+		return
 	panel.say_on(message, self)
 
 
@@ -142,6 +161,12 @@ func _make_left() -> void:
 		row.add_child(b)
 		_tab_buttons[name_] = b
 	all.add_child(look.rule())
+	_spend = look.column(4)
+	_spend.set_meta("id", "limit.spend")
+	_spend.hide()
+	all.add_child(_spend)
+	_numbers = look.column(4)
+	all.add_child(_numbers)
 	_off = look.paragraph("", 6, 14, look.SOFT)
 	all.add_child(_off)
 	for name_ in TABS:
@@ -202,6 +227,14 @@ func _make_bottom() -> void:
 	row.add_child(_did_go)
 	_did_go.hide()
 	low.add_child(bar.make_low())
+	_waits = look.paragraph("", 2, 14, look.SOFT, 560)
+	_waits.set_meta("id", "waits")
+	_waits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_waits.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_waits.add_theme_color_override("font_outline_color", look.GLASS)
+	_waits.add_theme_constant_override("outline_size", 6)
+	_high.add_child(_waits)
+	show_waits(waits)
 
 
 func _fit() -> void:
@@ -270,6 +303,7 @@ func show_picture(now: Dictionary) -> void:
 	_arrange()
 	bar.fill(now)
 	chosen.fill(now)
+	_show_limits()
 	_calls.show_calls(now.get("others") if now.get("others") is Dictionary else {})
 	_did_undo.visible = _can_undo()
 	if not hand.chosen.is_empty() and _did.visible and _did_label.text == kit.told(look.say("eye.need_chosen")):
@@ -304,6 +338,22 @@ func tell_did(message: Dictionary, for_good := false) -> void:
 	_did.show()
 
 
+## A window without the battle has to wait for it. Nothing here takes the hand away: whoever goes on, goes on.
+func show_waits(now: Dictionary) -> void:
+	waits = now
+	var many := int(now.get("count", 0))
+	var what := ""
+	if now.get("open", true) == false:
+		what = "eye.waits.broken"
+	elif many > 0:
+		what = "eye.waits.slow" if now.get("slow", false) else "eye.waits"
+	elif now.get("behind", false):
+		what = "eye.waits.behind"
+	_waits.visible = what != ""
+	_waits.text = look.say(what, {"count": many}) if what != "" else ""
+	_waits.add_theme_color_override("font_color", look.WARN if what in ["eye.waits.broken", "eye.waits.slow"] else look.INK)
+
+
 func _can_undo() -> bool:
 	return _did_good and str(picture.get("undo", "")) != ""
 
@@ -313,6 +363,14 @@ func _process(seconds: float) -> void:
 	if on != _keys_on and not flat:
 		_keys_on = on
 		_say_on({"m": "keys", "on": on})
+	_age += seconds
+	_mission_in -= seconds
+	if _mission_in <= 0.0:
+		_mission_in = 0.2
+		_show_mission()
+		_room_for_first()
+		if not flat:                       # also for a battle that began after us
+			panel.covers_bottom.emit(_low.size.y + GAP * 2)
 	if _did_left > 0.0:
 		_did_left -= seconds
 		if _did_left <= 0.0:
@@ -339,14 +397,107 @@ func open_tab(name_: String) -> void:
 	_open_tab_now()
 
 
+# The mission's own numbers and buttons have a tab, but only while there are any. It is the first thing a player sees up here
+# if they can call for something, because that is what the maker made for them.
+func _show_mission() -> void:
+	if not tabs.has("mission"):
+		return
+	_mission = panel.mission.call() if panel.mission.is_valid() else {}
+	var calls: Array = _mission.get("calls", [])
+	var numbers: Array = _mission.get("numbers", [])
+	var there := not calls.is_empty() or not numbers.is_empty()
+	_tab_buttons.mission.visible = there
+	kit.can_call = not calls.is_empty()
+	if not calls.is_empty() and not _memory.has("saw_mission"):
+		_memory["saw_mission"] = true
+		if _age < 3.0:                     # later they are in the middle of something else
+			open_tab("mission")
+	elif not there and _tab == "mission":
+		open_tab("bring")
+	elif calls.any(func(c: Dictionary) -> bool: return c.lit) and not flat and (_tab != "mission" or not tabs.mission.visible):
+		if _hidden:                        # the keys lead through them
+			hide_panels(false)
+		_left_first = true
+		open_tab("mission")
+		_arrange()
+	if tabs.mission.visible:
+		tabs.mission.show_mission(_mission)
+	_numbers.visible = not numbers.is_empty() and _tab != "mission" and size.y >= LOW * look.big and _left.anchor_bottom > 0.0
+	if _numbers.visible:
+		numbers = numbers.slice(0, MOST_NUMBERS)
+		while _numbers.get_child_count() > numbers.size():
+			var last := _numbers.get_child(-1)
+			_numbers.remove_child(last)
+			last.queue_free()
+		while _numbers.get_child_count() < numbers.size():
+			_numbers.add_child(_scripts.mission.number_row(look, 14))
+		for i in numbers.size():
+			_scripts.mission.show_number(_numbers.get_child(i), numbers[i])
+
+
+# With limits only the tabs that have something, and what there is to spend.
+func _show_limits() -> void:
+	var free: bool = kit.is_free()
+	if free and _spent.is_empty():
+		return
+	for one in [["bring", kit.may("place")], ["triggers", free], ["tell", free or kit.may("say") or not kit.allowance.effects().is_empty()]]:
+		_tab_buttons[one[0]].visible = one[1] and tabs.has(one[0])
+	if not _tab_buttons[_tab].visible:
+		for n in ["bring", "tell", "here"]:
+			if _tab_buttons[n].visible:
+				open_tab(n)
+				break
+	var all: Array = kit.allowance.resources()
+	_spend.visible = not all.is_empty() and _left.anchor_bottom > 0.0
+	var now := [free, all]
+	if now != _spent:
+		_spent = now
+		kit.clear(_spend)
+		for one in all:
+			_spend.add_child(_resource(one))
+	if not free and not flat and not _memory.has("saw_limits"):
+		_memory["saw_limits"] = true
+		_card = kit.sheet(look.GOLD)
+		_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var row: HBoxContainer = look.row(14)
+		_card.add_child(row)
+		var words: Label = look.paragraph(look.say("eye.limit.card" if not all.is_empty() else "eye.limit.card.times"), 4, 15, look.INK, 520)
+		words.custom_minimum_size.x = maxf(160.0, minf(look.px(330), size.x + _high.offset_right - _high.offset_left - look.px(130)))
+		row.add_child(words)
+		var shut: Button = kit.button(look.say("eye.first.close"))
+		shut.set_meta("id", "limit.close")
+		shut.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		shut.pressed.connect(_card.queue_free)
+		row.add_child(shut)
+		_high.add_child(_card)
+
+
+func _resource(one: Dictionary) -> Control:
+	var row: HBoxContainer = look.row(8)
+	row.tooltip_text = look.say("eye.limit.left", {"what": one.title, "n": one.have})
+	row.add_child(kit.allowance.sign_box(one.sign, look.GOLD, 16))
+	var title: Label = look.label(one.title, 15, look.INK, 560)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(title)
+	if one.back > 0.0:
+		var back: Label = look.label(look.say("eye.limit.back", {"n": int(one.back)}), 13, look.SOFT)
+		back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(back)
+	row.add_child(look.label(str(one.have), 18, look.GOLD if one.have > 0 else look.WARN, 700))
+	return row
+
+
 # Only the open one is filled, so the others cost nothing.
 func _open_tab_now() -> void:
-	var why: String = kit.why_not(NEEDED.get(_tab, ""))
+	# With limits the tab also stands for shells and smoke alone.
+	var why: String = kit.why_not(NEEDED.get(_tab, "") if kit.is_free() or _tab != "tell" or kit.may("say") else "effects")
 	var folded: bool = _left.anchor_bottom == 0.0
 	_off.text = why
 	_off.visible = why != "" and not folded
 	for n in tabs:
 		tabs[n].visible = n == _tab and why == "" and not folded
+	_spend.visible = not _spent.is_empty() and not _spent[1].is_empty() and not folded
 	if tabs.has(_tab) and why == "" and not folded and not picture.is_empty():
 		tabs[_tab].fill(picture)
 
@@ -381,7 +532,16 @@ func leave() -> void:
 ## Who could go when the battle gets heavy. They are chosen, so that the host sees them, and nothing happens before a yes.
 func show_tidy() -> void:
 	end_tidy()
-	var idle: Dictionary = kit.units.idle()
+	# Somewhere else only the battle knows it, and answers a moment later.
+	if kit.units.has_method("ask_idle"):
+		kit.units.ask_idle(_ask_whether_to_tidy)
+	else:
+		_ask_whether_to_tidy(kit.units.idle())
+
+
+func _ask_whether_to_tidy(idle: Dictionary) -> void:
+	if not is_inside_tree() or _tidy != null or idle.get("ok", true) == false:
+		return
 	if idle.who.is_empty():
 		tell_did({"ok": false, "why": look.say("eye.tidy.nobody")})
 		return
@@ -460,6 +620,7 @@ func _show_first() -> void:
 	_first.kit = kit
 	_first.hand = hand
 	_first.where = panel.where
+	kit.next_step = _next_step
 	_first.done.connect(func() -> void:
 		_first.queue_free()
 		_first = null
@@ -475,10 +636,17 @@ func _show_first() -> void:
 	add_child(_first)
 
 
+# The next of the first steps in a line, while their box has no room: that is just when the first unit stands there.
+func _next_step(chosen_ones: bool) -> String:
+	return _first.next_in_words(chosen_ones) if _first != null and not _first.visible and not _hidden else ""
+
+
 # The first steps make way for the chosen ones, and come back when there is room.
 func _room_for_first() -> void:
 	if _first != null:
 		var room: float = size.y - GAP * 2.0 - chosen.lowest()
+		if not _first.small:               # its lines only find their height once they are on the screen
+			_first.high = _first.get_combined_minimum_size().y
 		_first.small = room <= maxf(_first.high, 1.0)
 		_first.visible = room > _first.get_combined_minimum_size().y
 	if _corner != null:

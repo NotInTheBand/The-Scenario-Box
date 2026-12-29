@@ -568,15 +568,19 @@ func _tell_of_it(e: Dictionary, s: Dictionary, reader) -> void:
 	var roles := []
 	for seat in s.get("seats", {}).values():
 		var side := str(seat.get("side", ""))
-		on[side] = on.get(side, 0) + 1
+		if side != "":                    # who only leads from above plays against nobody
+			on[side] = on.get(side, 0) + 1
 		var name: String = reader.words(seat.get("name", ""))
 		if name != "" and not roles.any(func(r): return r.name == name and r.side == side.capitalize()):
 			roles.append({"name": name, "side": side.capitalize(), "leads": reader.words(seat.get("troops", ""))})
 	e["versus"] = on.size() > 1
 	if e.seats > 1:
 		e["roles"] = roles
-	if e.get("players", []).is_empty() and not on.is_empty():
-		e["players"] = [on.size(), on.values().reduce(func(a, b): return a + b)]
+	if e.get("players", []).is_empty() and e.seats > 0:
+		e["players"] = [maxi(1, on.size()), e.seats]
+	var as_whom := _alone_as(s)
+	if as_whom.size() > 1:
+		e["alone_as"] = as_whom.map(func(n): return {"seat": n, "name": reader.words(s.seats[n].get("name", n))})
 	if e.versus and _ai_leads(s, on.keys()):
 		e["ai_leads"] = true
 		e.players = [1] + e.players
@@ -695,9 +699,19 @@ static func _is_whole(s: Dictionary) -> bool:
 		and ["places", "groups", "goals", "seats", "endings"].all(func(k): return s.get(k, {}) is Dictionary and s.get(k, {}).values().all(func(x): return x is Dictionary))
 
 
-## The seat of somebody who plays alone, or "" if there is none.
+## The seat of somebody who plays alone, or "" if there is none. One that leads soldiers, if there is any.
 static func first_seat(s: Dictionary) -> String:
-	return s.get("seats", {}).keys()[0] if not s.get("seats", {}).is_empty() else ""
+	var seats: Dictionary = s.get("seats", {})
+	for n in seats:
+		if str(seats[n].get("side", "")) != "":
+			return n
+	return seats.keys()[0] if not seats.is_empty() else ""
+
+
+# As whom somebody alone can play: as the first role, which leads the whole side, or as one that leads from above.
+static func _alone_as(s: Dictionary) -> Array:
+	var first := first_seat(s)
+	return s.get("seats", {}).keys().filter(func(n: String) -> bool: return n == first or s.seats[n].has("gods_eye"))
 
 
 ## What the sketch of a scenario shows (screens/plan.gd). Only places that players may know before the battle: where they start,

@@ -125,9 +125,30 @@ func hear(message: Dictionary) -> void:
 			var wrong: String = load_part.call("gods_eye/actions.gd").wrong(message.action)
 			if wrong != "":
 				refused.append(wrong)
+			pay(message.action)
 			_act(message.action, message.n)
 		"undo":
 			_act({"a": "undo"}, message.n)
+
+
+# What the battle takes for it, with limits.
+func pay(action: Dictionary) -> void:
+	var now: Dictionary = picture.get("allowance", {})
+	if now.is_empty():
+		return
+	var men := func(units) -> Dictionary: return {"men": units.reduce(func(sum: int, u: String) -> int: return sum + words_list.units[u].get("men", 0), 0), "vehicles": units.count("tank")}
+	var about := func(who) -> Dictionary: return {"men": 0, "vehicles": 0, "sides": who.map(func(n: String) -> String: return picture.groups[n].side)}
+	var bill: Dictionary = load_part.call("gods_eye/limits.gd").bill(now.limits, action, picture.own_side, men, about)
+	if bill.why != "":
+		refused.append("The mission doesn't have that: %s" % [action])
+	for r in bill.price:
+		now.resources[r] -= bill.price[r]
+	for entry in bill.times:
+		var e: Dictionary = now.limits.can[entry]
+		if e.has("most"):
+			now.can[entry].left -= bill.times[entry]
+		if e.has("rest"):
+			now.can[entry].ready_at = picture.time + 60.0
 
 
 # The AI commander, as assistant/commander.gd would answer.

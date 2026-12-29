@@ -105,7 +105,7 @@ func _through(home: String, reader, only: String, as_json: bool) -> int:
 		if only != "" and n != only:
 			continue
 		var plan := {"scenario": n, "then": [], "answers": {}}
-		var dry = load(home + "/story/dry_run.gd").new()
+		var dry = _dry_run(home)
 		load(home + "/story/play_through.gd").answer_all(reader.scenarios[n], plan)
 		dry.begin(load(home + "/story/engine.gd").new(), reader.for_play(n, "", dry.before(plan)), plan, reader.words_list, reader.words)
 		var by_itself = load(home + "/story/play_through.gd").new()
@@ -119,7 +119,7 @@ func _through(home: String, reader, only: String, as_json: bool) -> int:
 		report["plan"] = plan
 		report["silences"] = quiet
 		report["left_open"] = review.left_open(dry.s, report)
-		var idle = load(home + "/story/dry_run.gd").new()
+		var idle = _dry_run(home)
 		report["idle"] = review.idle_result(dry.s, idle.play(load(home + "/story/engine.gd").new(), reader.for_play(n, "", idle.before(plan)), review.idle(plan), reader.words_list, reader.words), idle.seen)
 		all[n] = report
 		bad += int(report.result != "won")
@@ -424,6 +424,12 @@ func _translate(home: String, folder: String, texts: Dictionary, from: String, a
 	return 1 if not made.wrong.is_empty() else 0
 
 
+func _dry_run(home: String) -> RefCounted:
+	var made: RefCounted = load(home + "/story/dry_run.gd").new()
+	made.know_limits(load(home + "/story/from_above.gd"), load(home + "/gods_eye/limits.gd"))
+	return made
+
+
 func _dry(home: String, reader, only: String, as_json: bool) -> int:
 	var names := []
 	for path in reader.files:
@@ -441,7 +447,7 @@ func _dry(home: String, reader, only: String, as_json: bool) -> int:
 		if plan == null:
 			report = {"wrong": [reader.found.back().text]}
 		else:
-			var dry = load(home + "/story/dry_run.gd").new()
+			var dry = _dry_run(home)
 			var wrong: Array = dry.mistakes(plan, reader.scenarios, reader.pack.get("people", {}))
 			if wrong.is_empty() and plan.get("travel") == "distance":
 				dry.find_way = _way_on(home, reader.scenarios[plan.scenario].get("map", {}), reader.words_list)

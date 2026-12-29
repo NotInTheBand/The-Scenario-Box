@@ -1,0 +1,27 @@
+{
+  "scenario": "send_somebody",
+  "seed": 1,
+  "minutes": 9,
+  "travel": "distance",
+  "note": "All of them are gone before the enemy is in the chapel",
+  "seats": {
+    "god": "player"
+  },
+  "then": [
+    {
+      "at": "2:00",
+      "kill": "ardens"
+    },
+    {
+      "at": "3:00",
+      "kill": "reyes_men"
+    },
+    {
+      "at": "4:00",
+      "kill": "hannes"
+    }
+  ],
+  "expect": {
+    "ending": "nobody"
+  }
+}

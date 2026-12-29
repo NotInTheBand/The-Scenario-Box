@@ -1,0 +1,24 @@
+{
+  "scenario": "send_somebody",
+  "seed": 1,
+  "minutes": 9,
+  "travel": "distance",
+  "note": "God gives up the wall, and Arden's men go back",
+  "seats": {
+    "god": "player"
+  },
+  "then": [
+    {
+      "at": "1:20",
+      "call": "back_wall"
+    }
+  ],
+  "expect": {
+    "ran": [
+      "back_wall"
+    ],
+    "never": [
+      "back_farm"
+    ]
+  }
+}

@@ -281,6 +281,20 @@ func between(p: Play, dice: RandomNumberGenerator, i: int) -> void:
 		8: p.e.live_do([{"send": "eye_g"}, {"wait_until": {"half": "eye_g"}, "give_up": "0:09"}, {"add": "n", "by": 1}] if p.e.s.groups.has("eye_g") else [{"remove": "late"}])
 
 
+## Limits of Gods Eye View pay with a value, and no step of the mission says so. Whatever waits for that can still happen, or the
+## battle would end too early.
+func test_live_what_waits_for_a_resource_can_happen() -> void:
+	for limits in [true, false]:
+		var seat := {"side": "west", "name": "One"}
+		if limits: seat["gods_eye"] = {"resources": {"men": {"name": "Men"}}, "can": {}}
+		var p := begun({"seats": {"one": seat}, "values": {"men": {"type": "number", "start": 60, "least": 0, "most": 60}},
+			"events": {"help": ev({"value": "men", "at_most": 50}, [{"card": "{men} left"}, {"send": "late"}])}})
+		same(p.e._any_to_come(["late"]), limits, "limits: %s" % limits)
+		p.e.live_do([{"add": "men", "by": -12}])
+		same(p.e._value("men"), 48, "paid at once, without a tick")
+		same(marks(p.run(0.5)), ["{men} left"], "and what waits for it comes true")
+
+
 func test_live_cost() -> void:
 	var events := {}
 	for i in 200: events["e%d" % i] = ev({"all": [{"enters": ["hill", "farm"][i % 2], "who": "them"}, {"half": "us"}]}, [{"if": {"alive": "them"}, "then": [{"card": "x"}]}])

@@ -13,6 +13,7 @@ var pieces: GDScript = load(HOME + "gods_eye/pieces.gd")
 var shown: Callable = load(HOME + "send/parcel.gd").shown
 var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HOME + "format/words.json"))
 var said := []
+var stands_still := false
 
 
 ## The calls of online/way_window.gd, with a battle at the other end. Everything goes through JSON, as on a real line.
@@ -20,6 +21,7 @@ class Way extends RefCounted:
 	signal board_changed(board: String, keys: Array)
 	signal opened()
 	signal closed(why: String)
+	signal news(what: String, with: Dictionary)
 	var delay := 0.1
 	var battle: Fake
 	var is_open := true
@@ -97,6 +99,8 @@ class Fake extends RefCounted:
 	var on := true
 	var last := 0
 	var busy := 0
+	var side := "west"
+	var busy_in := 0
 	var steps := []
 	var picture := {}
 	var ids := {}
@@ -106,13 +110,16 @@ class Fake extends RefCounted:
 	func hear(what: String, with: Dictionary) -> Dictionary:
 		if not on: return {"ok": false, "code": "not_yours", "why": "Anna has the mode now."}
 		match what:
+			"eye.in" when busy_in > 0:
+				busy_in -= 1
+				return {"ok": false, "code": "busy", "why": "Still loading."}
 			"eye.in": return {"ok": true, "rights": rights()}
 			"eye.out": return {"ok": true}
 			"eye.fits": return {"ok": with.at[0] < 40.0, "code": "no", "why": "There is no room here.", "note": ""}
 			"eye.idle": return {"ok": true, "who": ["bravo", "nobody"], "men": 0, "vehicles": 1}
 			"eye.undo":
 				if steps.is_empty(): return {"ok": false, "code": "no", "why": "There is nothing to take back."}
-				if changed and with.get("anyway") != true: return {"ok": false, "code": "no", "since": "Anna", "why": "Anna has given it an order since. Press again to take it back all the same."}
+				if changed and with.get("anyway") != true: return {"ok": false, "code": "no", "since": [{"who": "Anna", "thing": "groups.eye_group_1", "what": "order"}], "why": "Anna has given it an order since. Press again to take it back all the same."}
 				var step: Array = steps.pop_back()
 				picture.groups.erase(step[1])
 				return {"ok": true, "text": "Taken back"}
@@ -130,7 +137,7 @@ class Fake extends RefCounted:
 					return {"ok": true, "text": "Placed: Rifle squad", "made": [n]}
 				return {"ok": true, "text": "Done"}
 		return {"ok": false, "code": "no_door"}
-	func rights() -> Dictionary: return {"on": on, "why": "" if on else "Anna has the mode now.", "may": may, "alone": false}
+	func rights() -> Dictionary: return {"on": on, "why": "" if on else "Anna has the mode now.", "may": may, "alone": false, "side": side}
 	func board(b: String) -> Dictionary:
 		if not on: return {"rights": rights()} if b == "eye.mine" else {}
 		if b == "eye.mine": return {"rights": rights(), "undo": {"text": steps[-1][0], "step": steps.size()} if not steps.is_empty() else {}, "redo": {}}
@@ -142,8 +149,10 @@ func _initialize() -> void:
 	await process_frame
 	_there_and_back()
 	_strange_boards()
+	_what_is_left()
 	_how_much()
 	await _a_match()
+	_what_the_mission_says()
 	if ResourceLoader.exists(HOME + "online/way_window.gd"):
 		_over_the_real_way()
 	print("%d checks, %d failed" % [ran, bad])
@@ -194,7 +203,7 @@ func _there_and_back() -> void:
 	check("the sides are counted here", now.sides.west.men == 14 and now.sides.east.men == 7 and now.sides.east.ai)
 	check("a person has the number of the match", now.groups.group_0.people == {"#55": "Riker"})
 	check("where groups are isn't sent", not pieces.cut(was)["groups.group_0"].has("at"))
-	check("nor what undo needs, or what a trigger is made of", not str(pieces.cut(was)).contains("undo") and not pieces.FIELDS.events.has("event"))
+	check("nor what undo needs", not str(pieces.cut(was)).contains("undo"))
 	# While nothing happens, only the time changes.
 	var one: Dictionary = pieces.cut(was)
 	was.time += 1.0
@@ -233,6 +242,20 @@ func _strange_boards() -> void:
 	check("4,000 damaged boards leave a picture of the right shape", wrong.is_empty())
 	for w in wrong.slice(0, 5): print("  ", w)
 	check("a name without an entry is nothing", pieces.one("groups", {}, shown).is_empty() and pieces.one("groups.", {}, shown).is_empty() and pieces.one("all.x", {}, shown).is_empty() and pieces.one("nonsense.x", {}, shown).is_empty())
+
+
+# What a mission lets a God spend, as the battle says it on the board. Another computer's numbers can be anything.
+func _what_is_left() -> void:
+	var limits := {"resources": {"men": {"name": "men.name", "sign": "men"}, "more": {}}, "can": {"squads": {"do": "bring", "costs": {"men": 1}}, "smoke": {"do": "smoke", "name": "smoke.name"}}}
+	var say := func(t) -> String: return "<%s>" % t
+	check("no limits, nothing in the picture", pieces.allowance({}, {"resources": {"men": 3}}, say).is_empty())
+	var a: Dictionary = pieces.allowance(limits, {"resources": {"men": 12.0, "gold": 99}, "can": {"smoke": {"left": 2, "ready_at": 61.5}, "nukes": {"left": 9}}}, say)
+	check("only what the mission has, in its words", a.resources == {"men": 12.0, "more": 0.0} and a.limits.resources.men.name == "<men.name>" and a.limits.can.smoke.name == "<smoke.name>")
+	check("uses and waits", a.can == {"squads": {}, "smoke": {"left": 2, "ready_at": 61.5}})
+	check("the scenario itself stays as it was", limits.resources.men.name == "men.name")
+	for bad in [{}, {"resources": [], "can": 7}, {"resources": {"men": "12"}, "can": {"smoke": "x"}}, {"resources": {"men": INF}, "can": {"smoke": {"left": NAN, "ready_at": []}}}, {"resources": {"men": null}, "can": {"smoke": {"left": 1e300, "ready_at": -INF}}}]:
+		var b: Dictionary = pieces.allowance(limits, bad, say)
+		check("nonsense is nothing left " + str(bad), b.resources.men == 0.0 and is_finite(b.can.smoke.get("ready_at", 0.0)) and b.can.smoke.get("left", 0) <= 100000)
 
 
 func _how_much() -> void:
@@ -282,7 +305,15 @@ func _a_match() -> void:
 	far.unit = func(n: int): return people.get(n) if not lag.has(n) else null
 	far.told.connect(func(m: Dictionary) -> void: said.append(m))
 	root.add_child(far)
-	check("it is ready", far.setup(way, field, land, func(p: String): return load(HOME + p), words) and far.off.is_empty())
+	check("it is ready", far.setup(way, field, land, func(p: String): return load(HOME + p), words) and far.off.keys() == ["keep"])
+	# A changed host can send anything where a yes or a no belongs.
+	var mine: Dictionary = far._mine.duplicate(true)
+	var n := 0
+	for bad in [[], {}, "true", 1, null]:
+		n += 1
+		far._hear_mine({"rights": {"on": bad, "alone": bad, "leader": bad, "why": "Reason %d" % n, "may": []}})
+		check("no yes comes out of " + str(bad), far._mine.why == "Reason %d" % n and [far._mine.on, far._mine.alone, far._mine.leader] == [false, false, false] and far._why_of({"ok": bad}) == "The battle didn't do that.")
+	far._mine = mine
 	var settings: RefCounted = load(HOME + "settings.gd").new()
 	settings.file = "user://gods_eye_far_settings.json"
 	settings.writer = load(HOME + "format/writer.gd")
@@ -298,7 +329,8 @@ func _a_match() -> void:
 
 	far.toggle()
 	check("no battle, no view", way.asked.is_empty())
-	far.begin({"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "unit_types": {"guard": {"says": "Guard", "men": 6}}})
+	var here := {"sides": {"west": {"led_by": "players"}, "east": {"led_by": "ai"}}, "groups": {}, "unit_types": {"guard": {"says": "Guard", "men": 6}}}
+	far.begin(here)
 	battle.on = false
 	far.toggle()
 	go(0.5)
@@ -310,7 +342,7 @@ func _a_match() -> void:
 	check("then it does", far.is_open() and far.is_inside() and last("opened").inside and panel.desk != null)
 	var p: Dictionary = last("picture").picture
 	check("groups stand where this window's game has them", p.groups.alpha.at == [6.0, 0.0] and p.groups.bravo.at == [60.0, 0.0])
-	check("only what works here so far is allowed", p.rights.may == ["units", "control"])
+	check("what the battle allows is allowed here", p.rights.may == ["units", "control", "triggers"])
 	check("everybody has the mark of their group", people[1].get_meta(&"scenario_group") == "alpha" and far.units.names_of(people[5]) == ["bravo", "#5"])
 	check("the view finds single men", far.view._things(["#2"]) == [people[2]] and far.view._things(["alpha"]).size() == 4)
 	check("what can be placed, with the scenario's own", far.units.cards().any(func(c): return c.unit == "guard" and c.type) and far.units.sets().size() > 0)
@@ -333,7 +365,7 @@ func _a_match() -> void:
 	go(1.8)
 	check("after a while it says that this window is behind", last("waits").get("behind") == true)
 	lag = {}
-	go(0.3)
+	go(0.6)
 	check("until they are there", last("waits").behind == false)
 	check("they are found when they come", last("picture").picture.groups.eye_group_1.at == [20.5, 30.0])
 	panel.say_on({"m": "act", "action": place.merged({"at": [50.0, 0.0]}, true)})
@@ -359,17 +391,15 @@ func _a_match() -> void:
 	go(0.3)
 	check("who could go", idle.size() == 1 and idle[0].who == ["bravo"] and idle[0].vehicles == 1)
 
-	# The battle has no time
+	# The battle has no time. The way has asked twice by then
 	said.clear()
 	battle.busy = 1
 	asks = way.asked.size()
-	far.hear({"m": "act", "n": 94, "action": {"a": "heal", "who": ["alpha"]}})
-	go(1.8)
-	check("busy: it tries once more by itself", way.asked.size() == asks + 2 and said.filter(func(m): return m.m == "did").size() == 1 and last("did").ok and last("did").n == 94)
-	battle.busy = 2
 	far.hear({"m": "act", "n": 95, "action": {"a": "heal", "who": ["alpha"]}})
-	go(3.0)
-	check("and then says so", way.asked.size() == asks + 4 and last("did").why == "Try it again in a moment.")
+	go(1.8)
+	check("busy: it says so and doesn't ask again", way.asked.size() == asks + 1 and last("did").why == "Try it again in a moment.")
+	way.news.emit("eye.note", {"who": ["alpha", "nobody", 4], "text": "\"Alpha\" is losing people"})
+	check("news of a group", last("note").who == ["alpha"] and last("note").text.begins_with("\"Alpha"))
 
 	# Undo
 	battle.changed = true
@@ -395,14 +425,30 @@ func _a_match() -> void:
 	check("a moment isn't worth a word", last("waits").count == 0 and last("waits").of.size() == 1)
 	go(0.3)
 	check("then it says that something waits", last("waits").count == 1 and not last("waits").slow and last("waits").of[0].action.at == [20.0, 30.0])
+	check("the screen says so", panel.desk._waits.visible and panel.desk._waits.text == look.words["eye.waits"])
+	check("and the view shows where it will stand", far.view._waits.size() == 1 and far.view._waits[0].at == [20.0, 30.0])
+	await process_frame
 	go(5.0)
-	check("and that the line is slow", last("waits").slow)
+	check("and that the line is slow", last("waits").slow and panel.desk._waits.text == "The connection is slow. Still on the way: 1")
 	go(6.0)
-	check("until it is done", last("waits").count == 0 and last("did").ok)
+	check("until it is done", last("waits").count == 0 and last("did").ok and not panel.desk._waits.visible and far.view._waits.is_empty())
+	panel.desk.show_tidy()
+	check("who could go is asked, not guessed", panel.desk._tidy == null)
+	go(8.0)
+	check("and shown when the battle has answered", panel.desk._tidy != null and panel.hand.chosen == ["bravo"])
+	panel.desk.end_tidy()
 	way.delay = 0.1
 	go(4.0)
 
 	# It breaks
+	stands_still = true
+	go(2.0)
+	check("a moment without news isn't worth a word", not last("waits").get("behind", false))
+	go(1.5)
+	check("after that it says that the picture is old", last("waits").behind and panel.desk._waits.visible)
+	stands_still = false
+	go(1.5)
+	check("until news come again", not last("waits").behind and not panel.desk._waits.visible)
 	panel.say_on({"m": "act", "action": place})
 	way.break_it()
 	go(0.1)
@@ -413,6 +459,22 @@ func _a_match() -> void:
 	way.mend()
 	go(0.5)
 	check("it is back", last("waits").open and last("picture").picture.groups.has("alpha"))
+
+	# A battle of one's own in the second program may be paused from above, one with others may not
+	check("with others there is no pause", not last("picture").picture.alone)
+	far.alone = func() -> bool: return true
+	go(0.6)
+	far.hear({"m": "act", "n": 97, "action": {"a": "time", "paused": true}})
+	go(0.1)
+	check("alone it stands still at once, and the picture says so", paused and last("did").ok and last("picture").picture.alone and last("picture").picture.paused)
+	far.hear({"m": "act", "n": 98, "action": {"a": "time", "paused": false}})
+	check("and goes on", not paused)
+	far.hear({"m": "act", "n": 99, "action": {"a": "time", "paused": true}})
+	far.close()
+	check("whoever leaves the view doesn't leave the battle standing", not paused)
+	far.alone = Callable()
+	far.toggle()
+	go(0.6)
 
 	# The end of the right
 	said.clear()
@@ -428,6 +490,49 @@ func _a_match() -> void:
 	check("pressed twice opens it once", far.is_open() and said.filter(func(m): return m.m == "opened").size() == 1)
 	far.end("The battle is over.")
 	check("the battle ends", last("closed").why == "The battle is over.")
+
+	# Somebody without soldiers: it opens by itself
+	battle.side = ""
+	far.begin(here)
+	said.clear()
+	far.view._went = {"who": null, "when": 0}
+	battle.busy_in = 2
+	far.open_by_itself()
+	go(0.6)
+	check("while somebody loads it waits without a word", not far.is_open() and last("refused").is_empty())
+	go(3.0)
+	check("then it opens, above the players' first group", far.is_inside() and last("opened").inside and far.view._went.who == "alpha")
+	panel.say_on({"m": "close"})
+	check("Escape leaves just watching, and it says how to come back", last("closed").watch and panel._why != null)
+	go(3.0)
+	check("it doesn't come back by itself", not far.is_open())
+	far.toggle()
+	far.view._went = {"who": null, "when": 0}
+	go(0.6)
+	check("the key brings it back, where it was", far.is_inside() and far.view._went.who == null)
+	way.news.emit("eye.closed", {"why": "Anna took it back."})
+	check("news that it is over", last("closed").why == "Anna took it back." and not far.is_open())
+	far.toggle()
+	go(0.6)
+	far.end("The battle is over.")
+	check("the end isn't watching", not last("closed").watch)
+	far.begin(here)
+	said.clear()
+	battle.busy_in = 100
+	far.open_by_itself()
+	go(1.0)
+	far.toggle()
+	far.toggle()
+	go(3.0)
+	check("a key press goes first", last("refused").why == "Still loading.")
+	battle.busy_in = 0
+	battle.on = false
+	said.clear()
+	far.open_by_itself()
+	go(3.0)
+	check("a no is said once", said.filter(func(m): return m.m == "refused").size() == 1 and not far.is_processing())
+	battle.on = true
+	far.end()
 	await process_frame
 	far.let_go()
 	DirAccess.remove_absolute(settings.file)
@@ -435,6 +540,101 @@ func _a_match() -> void:
 	await process_frame
 	far.free()
 	field.g.free()
+
+
+# The real live_story.gd beside the real story engine, and what a window without them says to the same questions.
+func _what_the_mission_says() -> void:
+	var tests: GDScript = load("res://dev/tests/gods_eye_story.gd")
+	var get_part := func(path: String): return load(HOME + path)
+	var b = tests.Battle.new()
+	b.reader = load(HOME + "format/reader.gd").new()
+	b.reader.words_list = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
+	b.reader.open(tests.PACK)
+	var checker = load(HOME + "format/checker.gd").new()
+	checker.setup(b.reader, get_part)
+	checker.check()
+	b.story = load(HOME + "story/engine.gd").new()
+	b.story.setup(b.reader.for_play("bridge"), b, {"seats": {"assault": "player"}})
+	b.story.hear({"m": "placed", "missing": []})
+	b.run(1.0)
+	var story = load(HOME + "gods_eye/live_story.gd").new()
+	story.start(get_part, b, b.reader.words_list)
+	var quick: GDScript = load(HOME + "gods_eye/quick.gd")
+	var about := {"them": ["guards"], "side": "east", "home": [30, 40], "at": [30, 40]}
+	var draft: Dictionary = quick.empty(about)
+	draft.when = {"enters": [40, 50, 25], "who": "platoon"}
+	draft["do"] = [{"bring": "rifles", "side": "east", "at": [10, 20], "do": "attack", "place": [40, 50, 25]}, {"say": "More of them!", "from": null}, {"goal": "Hold out", "side": "west"}]
+	var action: Dictionary = quick.action(draft, {})
+	var did: Dictionary = story.act_trigger(action)
+	check("a trigger from above, in the real story: " + str(did.get("why", "")), did.ok)
+	if not did.ok: return
+	var picture := _some_picture(0)
+	picture.events = story.events()
+	picture.goals = story.goals()
+	picture.places = story.scenario().places
+	picture.time = 20.0
+	picture.others.calls = [{"who": 2, "name": "Anna", "ago": 5.0, "at": Vector2(1, 2)}]
+	var board: Dictionary = JSON.parse_string(JSON.stringify(pieces.cut(picture, pieces.of_story(story))))
+	var one := [far_with(b.reader.for_play("bridge"), board)]
+	var there = one[0].story
+	var n: String = did.made.filter(func(x): return story.events().has(x))[0]
+	var plain := func(x): return JSON.parse_string(JSON.stringify(x))
+	check("the same people", plain.call(there.people()) == plain.call(story.people()) and not story.people().is_empty())
+	check("the same units that still wait", there.waiting_groups() == story.waiting_groups() and not story.waiting_groups().is_empty())
+	check("the same triggers", plain.call(there.events_of_the_scenario()) == plain.call(story.events_of_the_scenario()))
+	for part in ["places", "goals", "values", "music", "sounds", "talks", "seats"]:
+		var both := [there, story].map(func(x): return x.scenario().get(part, {}).keys().filter(func(k): return not k.begins_with("eye_")))
+		check("the same %s to choose from: %s" % [part, both], both[0] == both[1])
+	var here: Dictionary = quick.draft_of(story.events()[n].event, story.scenario(), 20.0)
+	check("changing a trigger from above begins with the same sentence", plain.call(quick.draft_of(there.far._parts.events[n].event, there.scenario(), 20.0)) == plain.call(here) and here.do[0].has("bring") and here.do[1].has("say") and here.do[2].has("goal"))
+	var call: Dictionary = pieces.join(there.far._parts, func(_x): return null).others
+	check("somebody calls", call.calls.size() == 1 and call.calls[0].name == "Anna" and call.calls[0].ago == 5.0 and call.calls[0].has("at") and not call.can_mute)
+	# Why not
+	var line = there.far.way
+	check("the reasons come later", there.why_not("pressure").is_empty() and line.asked == [["eye.why_not", {"event": "pressure"}]])
+	line.answer.call({"ok": true, "why_not": plain.call(story.why_not("pressure"))})
+	check("then they are the same", plain.call(there.why_not("pressure")) == plain.call(story.why_not("pressure").map(func(c): return {"text": c.text, "met": c.met, "have": float(c.have) if c.have != null else null, "need": float(c.need) if c.need != null else null})) and line.asked.size() == 1)
+	there.far._clock += 1.1
+	there.why_not("pressure")
+	line.answer.call({"ok": false, "code": "busy", "why": "x"})
+	check("a no leaves the last ones", there.why_not("pressure").size() > 0 and line.asked.size() == 2)
+	# Shapes that nobody agreed on
+	for bad_one in [{"event": 4}, {"event": {"when": 1, "do": []}}, {"event": {"when": {}, "do": [1]}}, {"with": 3}, {"with": {"groups": {"eye_1": {"units": []}}}}, {"with": {"talks": {"eye_1": {"lines": [3]}}}}, {"with": {"groups": {"guards": {"side": "east", "units": ["rifles"], "at": [1, 2]}}}}]:
+		var got: Array = pieces.one("events.eye_9", bad_one, shown)
+		check("left out: " + JSON.stringify(bad_one), not got[2].has("event") and got[2].get("with", {}).is_empty())
+	var deep = []
+	for i in 100: deep = [deep]
+	var much := []
+	for i in 200: much.append(range(200))
+	var held: Array = pieces.one("events.eye_9", {"event": {"when": {}, "do": [{"a": deep}, {"b": much}]}}, shown)
+	check("no end of data doesn't get in", JSON.stringify(held).length() < 100000)
+	there.far.free()
+	b.story = null             # they hold each other
+
+
+class Silent extends RefCounted:
+	var asked := []
+	var answer: Callable
+	func ask(what: String, with: Dictionary, done: Callable) -> int:
+		asked.append([what, with])
+		answer = done
+		return asked.size()
+	func state() -> Dictionary: return {"open": true}
+
+
+func far_with(scenario: Dictionary, board: Dictionary) -> Node:
+	var f = load(HOME + "gods_eye/far.gd").new()
+	f.way = Silent.new()
+	f._pieces = pieces
+	f._shown = shown
+	f._scenario = scenario
+	f.story = f.OurStory.new()
+	f.story.far = f
+	for key in board:
+		var one: Array = pieces.one(key, board[key], shown)
+		if not f._parts.has(one[0]): f._parts[one[0]] = {}
+		f._parts[one[0]][one[1]] = one[2]
+	return f
 
 
 # The same over online/way_*.gd, with a made-up cable, for two windows at once.
@@ -532,6 +732,7 @@ func _over_the_real_way() -> void:
 
 func go(seconds: float) -> void:
 	for i in roundi(seconds / STEP):
+		if not stands_still: battle.picture.time += STEP
 		way.tick(STEP)
 		if far.is_processing(): far._process(STEP)
 

@@ -1,0 +1,121 @@
+{
+  "scenario": "somebody_up_there",
+  "seed": 1,
+  "minutes": 12,
+  "travel": "distance",
+  "note": "One friend and a God who has something to press in every minute",
+  "seats": {
+    "first": "player",
+    "second": "empty",
+    "god": "player"
+  },
+  "then": [
+    {
+      "at": "0:15",
+      "walk": "ardens",
+      "to": "mill"
+    },
+    {
+      "at": "0:15",
+      "walk": "rockets",
+      "to": "mill"
+    },
+    {
+      "at": "0:20",
+      "call": "god_knee"
+    },
+    {
+      "at": "0:40",
+      "call": "god_ahead"
+    },
+    {
+      "at": "1:10",
+      "call": "god_shell"
+    },
+    {
+      "at": "1:25",
+      "kill": "mill_men"
+    },
+    {
+      "at": "1:25",
+      "kill": "ardens",
+      "leave": 6
+    },
+    {
+      "at": "1:30",
+      "call": "god_bandages"
+    },
+    {
+      "at": "1:45",
+      "walk": "ardens",
+      "to": "wood"
+    },
+    {
+      "at": "1:50",
+      "walk": "rockets",
+      "to": "wood"
+    },
+    {
+      "at": "1:50",
+      "call": "god_ahead"
+    },
+    {
+      "at": "2:15",
+      "call": "god_knee"
+    },
+    {
+      "at": "2:30",
+      "call": "god_smoke"
+    },
+    {
+      "at": "2:45",
+      "kill": "wood_men"
+    },
+    {
+      "at": "2:55",
+      "call": "god_shell"
+    },
+    {
+      "at": "3:00",
+      "walk": "ardens",
+      "to": "chapel"
+    },
+    {
+      "at": "3:05",
+      "walk": "rockets",
+      "to": "chapel"
+    },
+    {
+      "at": "3:10",
+      "call": "god_ahead"
+    },
+    {
+      "at": "3:50",
+      "kill": "rockets",
+      "leave": 5
+    },
+    {
+      "at": "4:00",
+      "kill": "guard"
+    },
+    {
+      "at": "4:02",
+      "kill": "bell_men"
+    }
+  ],
+  "expect": {
+    "done": [
+      "ring"
+    ],
+    "ran": [
+      "god_knee",
+      "god_shell",
+      "god_smoke",
+      "god_bandages",
+      "left_wood"
+    ],
+    "never": [
+      "too_quiet"
+    ]
+  }
+}

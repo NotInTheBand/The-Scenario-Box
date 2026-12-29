@@ -19,7 +19,7 @@ const GROUPS := {
 	"mission": [
 		["group.upon", ["groups", "areas", "routes"]],
 		["group.story", ["triggers", "people", "posts", "talks", "music", "goals", "values", "seats", "unit_types"]],
-		["group.around", ["briefing", "endings", "achievements", "difficulty", "campaign"]],
+		["group.around", ["briefing", "endings", "achievements", "difficulty", "limits", "campaign"]],
 	],
 }
 # What the pack's checker says, with the place for a click: "events.alarm" and "do.1.place". What it says about the map is
@@ -108,7 +108,7 @@ func _as_field(name: String) -> String:
 
 ## Where to look for something that is no single thing on the left.
 const WHERE_ELSE := {"seats": "seats", "posts": "posts", "unit_types": "unit_types", "events": "triggers", "stages": "triggers", "goals": "goals", "people": "people", "talks": "talks", "music": "music", "sounds": "music", "radio": "music", "values": "values", "groups": "groups",
-	"briefing": "briefing", "difficulty": "difficulty", "endings": "endings", "achievements": "achievements", "lists": "groups"}
+	"briefing": "briefing", "difficulty": "difficulty", "gods_eye": "limits", "endings": "endings", "achievements": "achievements", "lists": "groups"}
 
 const LEVELS := ["error", "warning", "note"]
 const MOST_ROWS := 150
@@ -3702,7 +3702,7 @@ func _fill_hint() -> void:
 func _name_on_map(id: String) -> String:
 	var entry = desk.entry(id)
 	if not entry is Dictionary:
-		return ""
+		return dry.name_of(id, "") if mode == "dry" and desk.layer_of(id) == "groups" else ""        # somebody above brought them in
 	if desk.layer_of(id) == "country.starts":
 		return str(entry.get("side", "")).replace("_", " ").capitalize()
 	if desk.layer_of(id) == "country.hills":

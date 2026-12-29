@@ -1,0 +1,34 @@
+{
+  "format": 1,
+  "needs_box": "0.1",
+  "languages": [
+    "en"
+  ],
+  "scenarios": [
+    "send_somebody"
+  ],
+  "people": {
+    "arden": {
+      "name": "Sgt. Arden",
+      "side": "west",
+      "soldier": true,
+      "if_dead": "corrin"
+    },
+    "reyes": {
+      "name": "Cpl. Reyes",
+      "side": "west",
+      "soldier": true,
+      "if_dead": "corrin"
+    },
+    "hanne": {
+      "name": "Cpl. Hanne",
+      "side": "west",
+      "soldier": true,
+      "if_dead": "corrin"
+    },
+    "corrin": {
+      "name": "Old Corrin",
+      "side": "west"
+    }
+  }
+}

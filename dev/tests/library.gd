@@ -256,6 +256,29 @@ func test_who_leads_the_others() -> void:
 	check(not lib._ai_leads({"events": 5}, ["east"]) and not lib._ai_leads({"events": {"a": {"when": {"all": [3], "players": 4}}}}, ["east"]), "a damaged scenario")
 
 
+# A role that leads only from above: whoever plays alone may choose it, but nobody gets it without being asked.
+func test_a_role_from_above() -> void:
+	var lib := library()
+	var god := {"name": "God", "gods_eye": "yes"}
+	var one := {"side": "west", "name": "One"}
+	same(lib.first_seat({"seats": {"god": god, "one": one}}), "one", "the first with a side")
+	same(lib.first_seat({"seats": {"god": god}}), "god", "or the only one there is")
+	same(lib._alone_as({"seats": {"god": god, "one": one, "two": one}}), ["god", "one"], "who can be chosen alone")
+	var folder := copied("res://dev/tests/roles", "above")
+	var file := folder + "/scenarios/ridge.json"
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	s.seats = {"god": god}.merged(s.seats)
+	FileAccess.open(file, FileAccess.WRITE).store_string(JSON.stringify(s, "", false))
+	var reader = load(HOME + "format/reader.gd").new()
+	reader.words_list = words
+	reader.open(folder)
+	var e := {"seats": 3}
+	lib._tell_of_it(e, reader.scenarios.ridge, reader)
+	same([e.versus, e.players, e.alone_as.map(func(x): return x.seat)], [false, [1, 3], ["god", "commander"]], "what the page says of it")
+	same(reader.for_play("ridge").seats.god.side, "", "in a battle everybody can ask for its side")
+	check(not reader.scenarios.ridge.seats.god.has("side"), "but the scenario stays as it was written")
+
+
 func test_huge_packs_are_quick() -> void:
 	var many := {}
 	for i in 20000:

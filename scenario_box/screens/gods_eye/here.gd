@@ -49,7 +49,7 @@ func fill(picture: Dictionary) -> void:
 				order.append(n)
 			else:
 				left_out += 1
-	var led: Array = [sides.map(func(s: String) -> Array: return [picture.sides[s].get("ai", false), picture.sides[s].get("aim", "")]), kit.why_not("control"), _command()]
+	var led: Array = [sides.map(func(s: String) -> Array: return [picture.sides[s].get("ai", false), picture.sides[s].get("aim", "")]), kit.why_not("control"), _command(), kit.may("side_ai")]
 	if order != _order or led != _led:
 		_order = order
 		_led = led
@@ -75,7 +75,7 @@ func _build(all: Dictionary) -> void:
 			if _list.get_child_count() > 0:
 				_list.add_child(look.gap(8))
 			_list.add_child(look.heading(kit.side_name(n.trim_prefix("side:")), kit.side_colour(n.trim_prefix("side:"))))
-			if kit.why_not("control") == "":
+			if kit.why_not("control") == "" and kit.may("side_ai"):
 				_list.add_child(_led_by(n.trim_prefix("side:")))
 			continue
 		var made: Button = look.list_row(46.0)

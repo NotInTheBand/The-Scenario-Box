@@ -1,6 +1,6 @@
 extends RefCounted
 ## The story of a battle for every window that looks at it, wherever that is (docs/networked-story.md). This is the battle's half.
-## Not switched on yet: matches go through story.gd and the lobby's notes.
+## Not switched on yet: matches go through story.gd and the lobby's notes, unless `STORY` in way_switch.gd is on (story_road.gd).
 ##
 ## What stands on a screen until it is taken away (goals, counters, calls, marks, name signs) lies on the board "story". What
 ## is over in a moment (cards, lines, questions, music, sounds, the end) goes out as news, each with a number. Whoever comes
@@ -44,6 +44,8 @@ func begin(scenario: Dictionary, alone := false) -> void:
 	for n in _seats:
 		_sides[n] = _seats[n].get("side", "")
 	way.door("story", _asked)
+	if way.has_signal("left") and not way.is_connected("left", _left):
+		way.connect("left", _left)
 	way.put_board("story", {"from": board, "every": 0.25})
 
 
@@ -82,8 +84,8 @@ func pass_on(message: Dictionary) -> void:
 		_keep({"t": message.get("t", 0.0), "who": message.get("who", ""), "say": message.get("say", ""), "to": message.get("to", "everyone")}, message)
 	_n += 1
 	var windows: Dictionary = way.windows()
-	for number in windows:
-		if _is_for(message, windows[number]):
+	for number in windows:                       # whoever hasn't asked yet gets it with the whole picture
+		if _here.has(windows[number].get("who")) and _is_for(message, windows[number]):
 			var show := _for_window(message, windows[number])
 			if not show.is_empty():
 				way.tell(number, "story.show", {"n": _n, "show": show})
@@ -243,6 +245,13 @@ static func _no(code: String, why: String) -> Dictionary:
 	return {"ok": false, "code": code, "why": why}
 
 
+# They went by their own will, so nobody waits for them.
+func _left(who: Variant) -> void:
+	if _on and _here.has(who) and not _here[who].gone:
+		_here[who].gone = true
+		_leave_seat(_here[who].seat)
+
+
 func _leave_seat(seat: String) -> void:
 	if seat != "" and not _alone and not _here.values().any(func(h: Dictionary) -> bool: return h.seat == seat and not h.gone):
 		to_engine.emit({"m": "seat", "seat": seat, "state": "empty"})
@@ -256,6 +265,8 @@ func _is_for(message: Dictionary, who: Dictionary) -> bool:
 	if _alone:
 		return rules.is_for_side(message, _seats, seat)
 	var to: Variant = message.get("to", "everyone")
+	if to is String and _sides.get(seat) == "" and to in _sides.values():      # from above one sees what any side sees
+		return true
 	return to == "everyone" or seat != "" and (to == seat or to == _sides.get(seat))
 
 

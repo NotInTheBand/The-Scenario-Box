@@ -2,11 +2,12 @@ extends RefCounted
 ## The way between windows and battle (online/way_battle.gd, way_window.gd) for mods that play along (companions.gd). A mod's part in a
 ## window asks its own part in the battle and gets one answer, and reads what that part has put on boards. The Box puts `mod.<id>.` in
 ## front of every name, so no mod can speak for another one or for the Box. It also fetches from each window what belongs into a save.
-## Both ends are in here, because in one process the same object of a mod is both. Knows neither the game nor Steam. Used by nobody yet.
+## Both ends are in here, because in one process the same object of a mod is both. Knows neither the game nor Steam.
 
 const PART := "mod"
 const OURS := "mods"                 # requests of this file itself
 const MOST_PART := 48 * 1024         # bytes that a mod may hand over from one window for a save
+const MOST_EARLY := 32               # requests that wait for the way to begin
 const PATIENCE := 2.0                # seconds for which a save waits for the windows
 const MOST_NAME := 80                # letters in a whole name, as in way_battle.gd
 
@@ -18,8 +19,9 @@ var log_line := Callable()
 
 var _ids := []                       # the mods of the scenario
 var _parts := {}                     # seat -> {id: state}, what the windows gave for the last save
-var _put := {}                       # full name of a board -> id
+var _put := {}                       # full name of a board -> what way_battle.gd needs of it
 var _wants := {}                     # full name -> id
+var _early := []                     # [name, with, done] or [done]: asked before the window's end of the way was there
 var _open := []                      # [id, ticket]: a mod answers these later
 var _soon := []                      # [done, answer]: what was refused right here, said with the next tick
 var _save := 0                       # number of the save that is being made
@@ -33,35 +35,90 @@ func begin(ids: Array, parts := {}) -> void:
 	end()
 	_ids = ids.duplicate()
 	_parts = parts.duplicate(true)
-	if battle != null:
-		battle.door(PART, _asked)
-		battle.door(OURS, _asked_us)
-	if window != null:
-		window.board_changed.connect(_board_changed)
-		window.news.connect(_heard)
+	_join_battle()
+	_join_window()
 
 
 func end() -> void:
+	_part_with_battle()
+	_part_with_window()
+	for one in _early:
+		if one.size() > 1:
+			_soon.append([one[2], _no("over", "The battle is over.")])
+	_early = []
 	_say_soon()
+	_ids = []
+	_parts = {}
+	_put = {}
+	_wants = {}
+
+
+# --- As a part of online/joining.gd: the ends of the way may come before `begin` or after it ----------
+
+func battle_begins(way, _scenario := {}) -> void:
+	battle = way
+	_join_battle()
+
+
+func battle_ends() -> void:
+	_part_with_battle()
+	battle = null
+
+
+func window_begins(way, _scenario := {}) -> void:
+	window = way
+	_join_window()
+
+
+func window_ends(_why := "") -> void:
+	_part_with_window()
+	window = null
+
+
+func _join_battle() -> void:
+	if battle == null or _ids.is_empty():
+		return
+	battle.door(PART, _asked)
+	battle.door(OURS, _asked_us)
+	for name in _put:
+		battle.put_board(name, _put[name])
+
+
+func _part_with_battle() -> void:
 	if not _waits.is_empty():
 		_finish()
+	for one in _open:
+		_answer(one[1], _no("over", "The battle is over."))
+	_open = []
 	if battle != null:
 		for name in _put:
 			battle.take_board(name)
 		battle.door(PART, Callable())
 		battle.door(OURS, Callable())
+
+
+func _join_window() -> void:
+	if window == null or _ids.is_empty() or window.news.is_connected(_heard):
+		return
+	window.board_changed.connect(_board_changed)
+	window.news.connect(_heard)
+	for name in _wants:
+		window.want(name, true)
+	var early := _early
+	_early = []
+	for one in early:
+		if one.size() == 1:
+			fetch(one[0])
+		else:
+			window.ask(one[0], one[1], one[2])
+
+
+func _part_with_window() -> void:
 	if window != null and window.news.is_connected(_heard):
 		for name in _wants:
 			window.want(name, false)
 		window.board_changed.disconnect(_board_changed)
 		window.news.disconnect(_heard)
-	for one in _open:
-		_answer(one[1], _no("over", "The battle is over."))
-	_ids = []
-	_parts = {}
-	_put = {}
-	_wants = {}
-	_open = []
 
 
 func _say_soon() -> void:
@@ -70,6 +127,11 @@ func _say_soon() -> void:
 	for one in now:
 		if one[0].is_valid():
 			one[0].call(one[1])
+
+
+## Whether the way has begun here, for the battle or for a window.
+func has_an_end() -> bool:
+	return battle != null or window != null
 
 
 ## In every frame, also while the battle is paused.
@@ -94,22 +156,28 @@ func tick(seconds: float) -> void:
 ## Asks the mod's part in the battle, which hears `asked(who, verb, with, ticket)`. `done` gets the answer, exactly once.
 func ask(id: String, verb: String, with := {}, done := Callable()) -> int:
 	var name := _name(id, verb)
-	if window == null or name == "":
-		_soon.append([done, _no("over", "There is no battle.") if window == null or _ids.is_empty() else _no("wrong", "This request has no proper name.")])
-		return 0
-	return window.ask(name, with, done)
+	if name == "":
+		_soon.append([done, _no("over", "There is no battle.") if _ids.is_empty() else _no("wrong", "This request has no proper name.")])
+	elif window != null:
+		return window.ask(name, with, done)
+	elif _early.size() < MOST_EARLY:
+		_early.append([name, with.duplicate(true), done])
+	else:
+		_soon.append([done, _no("busy", "There is no window yet that could ask.")])
+	return 0
 
 
 ## Keeps a board up to date here from now on, or no longer. The mod hears `board_changed(board, keys)`.
 func want(id: String, board_: String, on := true) -> void:
 	var name := _name(id, board_)
-	if window == null or name == "":
+	if name == "":
 		return
 	if on:
 		_wants[name] = id
 	else:
 		_wants.erase(name)
-	window.want(name, on)
+	if window != null:
+		window.want(name, on)
 
 
 ## What lies on it, as last heard. Only for reading, and from another computer: look at the type and range of everything.
@@ -138,16 +206,17 @@ func has_in(id: String, board_: String, n: int) -> bool:
 ## `about`: "from": (who) -> {key: {field: value}}, "may": (who) -> bool, "every": seconds.
 func put_board(id: String, board_: String, about: Dictionary) -> bool:
 	var name := _name(id, board_)
-	if battle == null or name == "" or not about.get("from") is Callable:
+	if name == "" or not about.get("from") is Callable:
 		return false
 	var from: Callable = about.from
 	var may: Callable = about.may if about.get("may") is Callable else Callable()
-	_put[name] = id
-	battle.put_board(name, {"every": clampf(float(about.get("every", 0.25)), 0.1, 60.0),
+	_put[name] = {"every": clampf(float(about.get("every", 0.25)), 0.1, 60.0),
 		"from": func(who: Dictionary) -> Dictionary:
 			var now = from.call(who) if from.is_valid() and _mod(id) != null else {}
 			return now if now is Dictionary else {},
-		"may": func(who: Dictionary) -> bool: return _mod(id) != null and (not may.is_valid() or may.call(who) == true)})
+		"may": func(who: Dictionary) -> bool: return _mod(id) != null and (not may.is_valid() or may.call(who) == true)}
+	if battle != null:
+		battle.put_board(name, _put[name])
 	return true
 
 
@@ -190,10 +259,11 @@ func gather(done: Callable) -> void:
 		_finish()
 
 
-## In a window: what it had handed over for the save from which the battle goes on, {id: state}. {} if there is nothing.
+## In a window: what it had handed over for the save from which the battle goes on, {id: state}. {} if there is nothing. Comes as
+## soon as there is a window, and never without one.
 func fetch(done: Callable) -> void:
 	if window == null:
-		done.call({})
+		_early.append([done])
 		return
 	window.ask(OURS + ".mine", {}, func(said: Dictionary) -> void:
 		var parts = said.get("parts")

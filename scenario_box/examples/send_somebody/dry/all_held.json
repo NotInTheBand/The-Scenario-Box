@@ -1,0 +1,100 @@
+{
+  "scenario": "send_somebody",
+  "seed": 1,
+  "minutes": 9,
+  "travel": "distance",
+  "note": "Every wave falls on its way",
+  "seats": {
+    "god": "player"
+  },
+  "then": [
+    {
+      "at": "1:01",
+      "kill": "a_1"
+    },
+    {
+      "at": "1:51",
+      "kill": "b_1"
+    },
+    {
+      "at": "1:51",
+      "kill": "bs_1"
+    },
+    {
+      "at": "2:51",
+      "kill": "c_1"
+    },
+    {
+      "at": "2:51",
+      "kill": "c_2"
+    },
+    {
+      "at": "2:51",
+      "kill": "cs_1"
+    },
+    {
+      "at": "4:01",
+      "kill": "d_1"
+    },
+    {
+      "at": "4:01",
+      "kill": "d_2"
+    },
+    {
+      "at": "4:01",
+      "kill": "d_3"
+    },
+    {
+      "at": "4:01",
+      "kill": "ds_1"
+    },
+    {
+      "at": "5:11",
+      "kill": "e_1"
+    },
+    {
+      "at": "5:11",
+      "kill": "e_2"
+    },
+    {
+      "at": "5:11",
+      "kill": "e_3"
+    },
+    {
+      "at": "6:46",
+      "kill": "f_1"
+    },
+    {
+      "at": "6:46",
+      "kill": "f_2"
+    },
+    {
+      "at": "6:46",
+      "kill": "f_3"
+    },
+    {
+      "at": "6:46",
+      "kill": "fs_1"
+    },
+    {
+      "at": "6:46",
+      "kill": "fs_2"
+    },
+    {
+      "at": "7:01",
+      "kill": "g_1"
+    },
+    {
+      "at": "7:01",
+      "kill": "g_2"
+    }
+  ],
+  "expect": {
+    "ending": "all",
+    "never": [
+      "fallen",
+      "nobody",
+      "story_help_1"
+    ]
+  }
+}

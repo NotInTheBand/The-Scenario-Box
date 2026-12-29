@@ -13,7 +13,7 @@ const PEOPLE := ["name", "side", "soldier", "class", "voice", "talking", "noise"
 const ON_THE_FIELD := ["skill", "temper", "protected", "leader", "sign"]      # what only a soldier can have
 const PARTS := {
 	"sides": ["led_by", "name", "shares"],
-	"seats": ["side", "name", "if_empty", "kind", "about", "person", "picture", "troops", "wins", "strong", "weak", "choices", "join_late"],
+	"seats": ["side", "name", "if_empty", "kind", "about", "person", "picture", "troops", "wins", "strong", "weak", "choices", "gods_eye", "host", "join_late"],
 	"places": ["at", "radius", "path", "name", "around", "seen_by"],
 	"groups": ["side", "units", "at", "people", "seat", "owner", "order", "waits", "rides", "name", "facing", "with", "players", "prisoner"],
 	"values": ["type", "start", "least", "most", "of"],
@@ -340,8 +340,6 @@ func _scenario(n: String) -> void:
 	for n_ in _list(_s.get("tried_with", []), "tried_with"):
 		if not _is_whole(n_):
 			_say("error", "tried_with", "This is a list of whole numbers.")
-	if _s.has("gods_eye"):
-		_gods_eye()
 	if _s.has("with_mods"):
 		_with_mods()
 	if _s.has("saved_as") and not (_s.saved_as is String and _s.saved_as in ["battle", "notes"]):
@@ -394,6 +392,8 @@ func _scenario(n: String) -> void:
 				_say("error", "%s.%s" % [part, e], "This has to be an entry with { }.")
 	_unit_types(_part("unit_types"), _s)
 	_units = r.units_for(r.unit_types(_s))
+	if _s.has("gods_eye"):
+		_gods_eye()
 	for e in _part("people"):
 		_person(e, _people, "people." + e)
 	_lists()
@@ -472,22 +472,36 @@ func _sides_and_seats() -> void:
 	var seats := _part("seats")
 	if seats.is_empty():
 		_say("error", "seats", "There is no seat, so nobody could play.")
+	var hosts := []
 	for n in seats:
 		var at := "seats.%s" % n
 		var seat := _entry(seats, n)
-		if _known(at, seat.get("side"), sides, "side") and not _led.is_empty() and not _is(_entry(sides, seat.side).get("led_by"), "players"):
+		var above: bool = seat.has("gods_eye") and not seat.has("side")       # leads nobody, only from above
+		if not above and _known(at, seat.get("side"), sides, "side") and not _led.is_empty() and not _is(_entry(sides, seat.side).get("led_by"), "players"):
 			_say("error", at, "A seat has to be on a side that is led by \"players\".")
 		_text(at, seat.get("name"))
 		if _part("groups").has(n) or n == "everyone":
 			_say("error", at, "A seat can't have the same name as a group, nor be called \"everyone\".")
 		if seat.has("if_empty") and not seat.if_empty in ["ai", "leave_out"]:
-			_known(at + ".if_empty", seat.if_empty, seats, "seat")
-		if not _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n)) and not _led.is_empty():
+			if _known(at + ".if_empty", seat.if_empty, seats, "seat") and not _entry(seats, seat.if_empty).has("side") and _entry(seats, seat.if_empty).has("gods_eye"):
+				_say("error", at + ".if_empty", "\"%s\" is on no side, so it can't take over anybody's groups." % seat.if_empty)
+		if above and seat.has("if_empty"):
+			_say("warning", at + ".if_empty", "This does nothing, because the role has no groups that somebody could take over.")
+		if seat.has("gods_eye") and not _not_yet(at + ".gods_eye", w.parts.seats.fields.gods_eye, "gods_eye"):
+			_eye_of_role(at + ".gods_eye", seat.gods_eye, n)
+		if seat.has("host") and not _not_yet(at + ".host", w.parts.seats.fields.host, "host"):
+			_yes_no(at + ".host", seat.host)
+			if _is(seat.host, true):
+				hosts.append(n)
+		if not seat.has("gods_eye") and not _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n)) and not _led.is_empty():
 			_say("warning", at, "This seat has no group, so its player has nobody to lead.")
 		_role(at, seat)
+	if hosts.size() > 1:
+		_say("error", "seats.%s.host" % hosts[1], "Only one role can be the host's, and \"%s\" is it already." % hosts[0])
+	var no_side: bool = not seats.is_empty() and seats.keys().all(func(m): return not _entry(seats, m).has("side"))
 	for n in sides:
 		var here := seats.keys().filter(func(m): return _is(_entry(seats, m).get("side"), n)).size()
-		if here == 0 and _against() and n in _led:
+		if here == 0 and (_against() or no_side) and n in _led:
 			_say("error", "sides.%s" % n, "This side is led by \"players\", but it has no seat.")
 	if _s.has("join_late"):
 		_not_yet("join_late", w.parts.seats.fields.join_late, "join_late")
@@ -543,15 +557,206 @@ func _values_in(x, left: int, deep := 0) -> int:
 func _gods_eye() -> void:
 	if _is(_s.gods_eye, "yes") or _is(_s.gods_eye, "no"):
 		return
+	if _s.gods_eye is Dictionary:
+		_eye_limits("gods_eye", _s.gods_eye, "")
+		return
 	if not _s.gods_eye is Array:
 		_say("error", "gods_eye", "This is \"yes\", \"no\", or a list of what is allowed, as in %s." % JSON.stringify(w.gods_eye.example))
 		return
-	if _s.gods_eye.is_empty():
-		_say("error", "gods_eye", "Nothing is in this list. If Gods Eye View shouldn't be there, write \"no\".")
-	for i in mini(_s.gods_eye.size(), w.gods_eye.parts.size() + 1):
-		_known("gods_eye[%d]" % i, _s.gods_eye[i], w.gods_eye.parts, "part of Gods Eye View")
-	if _s.gods_eye.size() > w.gods_eye.parts.size():
-		_say("error", "gods_eye", "There are only %d parts. Name each once." % w.gods_eye.parts.size())
+	_eye_parts("gods_eye", _s.gods_eye, "Nothing is in this list. If Gods Eye View shouldn't be there, write \"no\".")
+
+
+# A role without it just doesn't name it. So there is no "no" here.
+func _eye_of_role(at: String, eye, seat: String) -> void:
+	if eye is Dictionary:
+		_eye_limits(at, eye, seat)
+		if not _is(_s.get("gods_eye"), "no"):
+			_say("remark", at, "This role has limits, but the host in another role still has Gods Eye View without them. Write \"gods_eye\": \"no\" in the scenario if nobody else should have it.")
+	elif eye is Array:
+		_eye_parts(at, eye, "Nothing is in this list. Leave out \"gods_eye\" if the role shouldn't have Gods Eye View.")
+	elif not _is(eye, "yes"):
+		_say("error", at, "For a role this is \"yes\" or a list of what it may do, as in %s." % JSON.stringify(w.gods_eye.example))
+
+
+func _eye_parts(at: String, eye: Array, if_empty: String) -> void:
+	if eye.is_empty():
+		_say("error", at, if_empty)
+	for i in mini(eye.size(), w.gods_eye.parts.size() + 1):
+		_known("%s[%d]" % [at, i], eye[i], w.gods_eye.parts, "part of Gods Eye View")
+	if eye.size() > w.gods_eye.parts.size():
+		_say("error", at, "There are only %d parts. Name each once." % w.gods_eye.parts.size())
+
+
+# What can be done from above, and what it costs. `seat`: whose limits, "" for those of the scenario.
+func _eye_limits(at: String, eye: Dictionary, seat: String) -> void:
+	var about: Dictionary = w.gods_eye.limits
+	if about.get("soon", false):
+		_say("error", at, "Limits for Gods Eye View are planned, but this version of the Box doesn't know them yet.")
+		return
+	_unknown(at, eye, ["resources", "can"])
+	var resources := _dict(eye, "resources", at + ".resources")
+	var can := _dict(eye, "can", at + ".can")
+	if resources.size() > r.limit("eye_resources", 4) or can.size() > r.limit("eye_helps", 12):
+		_say("error", at, "At most %d resources and %d entries under \"can\"." % [r.limit("eye_resources", 4), r.limit("eye_helps", 12)])
+		return
+	if can.is_empty():
+		_say("error", at + ".can", "Nothing is allowed here. Say under \"can\" what may be done.")
+	for n in resources:
+		_eye_resource("%s.resources.%s" % [at, str(n).left(60)], n, _entry(resources, n, "%s.resources.%s" % [at, str(n).left(60)]))
+	var paid := {}
+	var runs_out := false
+	var taken := {}           # "side unit": the entry that brings it
+	for n in can:
+		var spot := "%s.can.%s" % [at, str(n).left(60)]
+		if not r.is_name(n):
+			_say("error", spot, "\"%s\" isn't a name. Names are small letters, digits and _, and begin with a letter." % str(n).left(60))
+			continue
+		var e := _entry(can, n, spot)
+		_eye_help(spot, e, seat, resources, taken, str(n))
+		for x in e.costs if e.get("costs") is Dictionary else {}:
+			paid[x] = true
+			runs_out = true
+		runs_out = runs_out or ["most", "rest", "places"].any(func(f): return e.has(f))
+	if not _s.has("wiped_out") and can.values().any(_brings_for_players.bind(seat)):
+		_say("remark", at, "New men can be brought in here, but the battle is still lost 10 seconds after the players have nobody left to lead. Write \"wiped_out\": \"goes_on\" in the scenario if help may still come, and let an event say when it is lost.")
+	for n in resources:
+		if not paid.has(n):
+			_say("remark", "%s.resources.%s" % [at, str(n).left(60)], "Nothing costs this.")
+	if not runs_out and not can.is_empty():
+		_say("remark", at, "Nothing here ever runs out: no price, no \"most\", no \"rest\" and no \"places\".")
+
+
+# Whether this brings men to a side that people lead.
+func _brings_for_players(e, seat: String) -> bool:
+	if not e is Dictionary or not _is(e.get("do"), "bring"):
+		return false
+	var said = e.get("side", _entry(_part("seats"), seat).get("side", "") if seat != "" else "")
+	var sides: Array = said if said is Array else [said] if said is String and said != "" else _part("sides").keys()
+	return sides.any(func(side) -> bool: return side is String and _part("sides").has(side) and _is(_entry(_part("sides"), side).get("led_by"), "players"))
+
+
+func _eye_resource(at: String, n, e: Dictionary) -> void:
+	var fields: Dictionary = w.gods_eye.limits.resources.fields
+	_unknown(at, e, fields.keys())
+	_text(at + ".name", e.get("name"))
+	if e.has("sign"):
+		_known(at + ".sign", e.sign, _as_set(fields.sign.kind.split("|")), "sign")
+	if e.has("each_minute"):
+		_eye_number(at, e, "each_minute", fields, false)
+		# The resource is one number, so it comes back once. Two amounts leave a maker wondering which one it is.
+		for whose in [_s] + _part("seats").values():
+			var eye = whose.get("gods_eye") if whose is Dictionary else null
+			var other = eye.resources.get(n) if eye is Dictionary and eye.get("resources") is Dictionary else null
+			if other is Dictionary and _is_number(other.get("each_minute")) and _is_number(e.each_minute) and other.each_minute > e.each_minute:
+				_say("remark", at + ".each_minute", "Another role says %s for the same resource. It comes back once for all of them, and the larger number counts." % str(other.each_minute).left(12))
+				break
+	if _known(at, n, _part("values"), "value"):
+		var v := _entry(_part("values"), n)
+		if not _is(v.get("type"), "number"):
+			_say("error", at, "\"%s\" isn't a number in \"values\", so nobody can pay with it." % n)
+		elif not _is_number(v.get("least")) or v.least != 0:
+			_say("error", at, "\"%s\" needs \"least\": 0 in \"values\", because nobody can pay with what isn't there." % n)
+
+
+func _eye_number(at: String, e: Dictionary, field: String, fields: Dictionary, whole := true) -> void:
+	if not _is_number(e[field]) or whole and not _is_whole(e[field]):
+		_say("error", "%s.%s" % [at, field], "This has to be a %snumber." % ("whole " if whole else ""))
+	elif e[field] < fields[field].least or e[field] > fields[field].most:
+		_say("error", "%s.%s" % [at, field], "This has to be a number from %d to %d." % [fields[field].least, fields[field].most])
+
+
+func _eye_help(at: String, e: Dictionary, seat: String, resources: Dictionary, taken: Dictionary, name: String) -> void:
+	var fields: Dictionary = w.gods_eye.limits.can.fields
+	if not _known(at + ".do", e.get("do"), w.gods_eye.limits["do"], "kind of help"):
+		return
+	var may: Array = w.gods_eye.limits["do"][e["do"]].may
+	_unknown(at, e, fields.keys())
+	for f in fields:
+		if e.has(f) and not f in ["do", "name", "costs", "most", "rest"] and not f in may:
+			_say("warning", "%s.%s" % [at, f], "This does nothing together with \"%s\"." % e["do"])
+	if e.has("name"):
+		_text(at + ".name", e.name)
+	for x in _dict(e, "costs", at + ".costs"):
+		var spot := "%s.costs.%s" % [at, str(x).left(60)]
+		var price = e.costs[x]
+		if not _known(spot, x, resources, "resource"):
+			continue
+		if not _is_whole(price) or price < 0:
+			_say("error", spot, "A price is a whole number from 0.")
+		elif _is_number(_entry(_part("values"), x).get("most")) and price > _entry(_part("values"), x).most:
+			_say("error", spot, "Nobody can ever pay this: there are never more than %s." % _script._number(_entry(_part("values"), x).most))
+	if e.has("for_each"):
+		_known(at + ".for_each", e.for_each, {"time": 1, "man": 1, "vehicle": 1}, "way to count")
+	for f in ["most", "enemy_at_least", "count"]:
+		if e.has(f):
+			_eye_number(at, e, f, fields)
+	for f in ["rest", "for"]:
+		if e.has(f):
+			_a_time("%s.%s" % [at, f], e[f])
+	if e.has("size"):
+		_known(at + ".size", e.size, w.sizes, "size")
+	var places := _eye_names(at, e, "places", _part("places"), "place", r.limit("places", 300))
+	var own := str(_entry(_part("seats"), seat).get("side", "")) if seat != "" else ""
+	var sides: Array = [own] if own != "" else []
+	if e.has("side"):
+		sides = _eye_names(at, e, "side", _part("sides"), "side", r.limit("sides", 6))
+		if _is(e["do"], "lay_mines") and e.side is Array:
+			_say("error", at + ".side", "Mines belong to one side. Write its name without a list.")
+	elif seat != "" and own == "" and e["do"] in ["bring", "lay_mines"]:
+		_say("error", at, "This role is on no side, so say with \"side\" whose they are.")
+	if e["do"] != "bring":
+		return
+	if not e.has("units"):
+		_say("error", at + ".units", "Say here which units can be brought in, as in [\"rifles\", \"mg\"].")
+	for unit in _eye_names(at, e, "units", _units, "unit", r.limit("eye_units", 80)):
+		for side in sides if not sides.is_empty() else [""]:
+			var key := "%s %s" % [side, unit]
+			if taken.get(key, name) != name:
+				_say("error", at + ".units", "\"%s\" is in \"%s\", too. Then nobody knows which price counts." % [unit, taken[key]])
+			taken[key] = name
+		if e.has("costs") and e.get("for_each") is String and e.for_each in ["man", "vehicle"] and (_units[unit].get("vehicle", false) == true) != (e.for_each == "vehicle"):
+			_say("remark", at + ".for_each", "The price is for each %s, and \"%s\" is a %s, so it costs as much as one. An entry of its own can give it another price." % [e.for_each, unit, "vehicle" if e.for_each == "man" else "squad on foot"])
+	if not e.has("led_by"):
+		return
+	if e.led_by is Dictionary:
+		if places.is_empty():
+			_say("error", at + ".led_by", "A table goes by \"places\", and there are none here.")
+		for place in e.led_by:
+			if not place in places:
+				_say("error", at + ".led_by", "\"%s\" isn't one of \"places\" here." % str(place).left(60), _near(str(place), places))
+			_eye_leader("%s.led_by.%s" % [at, str(place).left(60)], e.led_by[place], sides)
+		for place in places:
+			if not e.led_by.has(place):
+				_say("error", at + ".led_by", "It doesn't say who leads those at \"%s\"." % place)
+	else:
+		_eye_leader(at + ".led_by", e.led_by, sides)
+
+
+func _eye_leader(at: String, who, sides: Array) -> void:
+	if who is String and who in ["me", "ai"]:
+		return
+	if _known(at, who, _part("seats"), "seat") and not sides.is_empty() and sides.any(func(s): return not _is(_entry(_part("seats"), who).get("side"), s)):
+		_say("error", at, "\"%s\" isn't on the side of those who are brought in here." % who)
+
+
+# The names in a field that takes one or a list, without the wrong ones.
+func _eye_names(at: String, e: Dictionary, field: String, among: Dictionary, what: String, most: int) -> Array:
+	if not e.has(field):
+		return []
+	var spot := "%s.%s" % [at, field]
+	var all: Array = [e[field]] if field == "side" and e[field] is String else _list(e[field], spot)
+	if all.is_empty():
+		_say("error", spot, "Nothing is in this list.")
+	if all.size() > most:
+		_say("error", spot, "At most %d fit in here." % most)
+		return []
+	return all.filter(func(x): return _known(spot, x, among, what))
+
+
+# The numbers that somebody pays with, for whom they are something else already.
+func _eye_pays_with(value: String) -> bool:
+	var all := [_s.get("gods_eye")] + _part("seats").values().map(func(s): return s.get("gods_eye") if s is Dictionary else null)
+	return all.any(func(eye): return eye is Dictionary and eye.get("resources") is Dictionary and eye.resources.has(value))
 
 
 ## What each level changes, for our side and for theirs.
@@ -1420,7 +1625,7 @@ func _who_hears() -> void:
 	for n in _part("seats"):
 		var seat := _entry(_part("seats"), n)
 		var people := _part("groups").values().any(func(g): return g is Dictionary and _is(g.get("seat"), n) and g.get("people") is Array and not g.people.is_empty())
-		if not seat.has("person") and not people:
+		if seat.has("side") and not seat.has("person") and not people:
 			_say("warning", "seats.%s" % str(n).left(60), "Whoever has this role hears the battle from the camera, because no \"person\" belongs to it.")
 
 
@@ -1999,6 +2204,8 @@ func _step(at: String, step) -> void:
 		var number := _entry(_all_values(), value)
 		if not _is(number.get("type"), "number"):
 			_say("error", at, "\"%s\" isn't a number, so it can't be %s." % [value, "shown" if word == "show" else "counted down"])
+		elif word == "countdown" and _eye_pays_with(value):
+			_say("error", at, "\"%s\" is a resource in Gods Eye View, so it can't be a countdown, too." % value)
 		elif word == "countdown" and (_is_number(number.get("least")) and number.least > 0 or _is_number(number.get("most")) and _is_time(step.get("for")) and number.most < _seconds(step["for"])):
 			_say("error", at, "\"%s\" can't hold this countdown. Its \"least\" and \"most\" have to leave room for everything from 0 to the start." % value)
 	if word == "pick_place" and not step.has("as"):

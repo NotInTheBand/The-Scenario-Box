@@ -125,7 +125,7 @@ func play(name: String, s: Dictionary, words_of: Callable) -> void:
 		var raw: Dictionary = over_there(message)
 		if message.m != "trouble":
 			for key in raw:
-				if not key in NOT_SENT[""] and not key in NOT_SENT.get(message.m, []) and not key in LINE_LOST:
+				if not key in NOT_SENT[""] and not key in NOT_SENT.get(message.m, []) and (message.m == "mark" or not key in LINE_LOST):
 					check(clean.has(key) and clean[key] == raw[key], "%s: \"%s\" loses %s on the way" % [name, message.m, key])
 			for seat in seats:
 				if notes.is_for(message, seat):
@@ -288,6 +288,75 @@ func test_answers() -> void:
 	check(late_foe[0].before.is_empty(), "but not what the others said among themselves")
 
 
+# In a match only one of the two roads carries the story (online/story_road.gd). Notes still say who is there, and what the mode from above says.
+func test_one_road_at_a_time() -> void:
+	var line = new_line()
+	var story = part("online/story.gd").new()
+	var road = part("online/story_road.gd").new()
+	var notes := []
+	var heard := []
+	story.post = func(_id: int, message: Dictionary) -> bool:
+		notes.append(message.show.m)
+		return true
+	story.picture = func() -> Array: return [{"m": "goal", "to": "west", "goal": "take", "state": "open", "text": "Take it"}]
+	story.more = func(_id: int) -> Array: return [{"m": "eye", "to": "everyone", "on": true, "used": true}]
+	story.seat_of = func(_id: int) -> String: return "first"
+	story.answer.connect(func(m: Dictionary) -> void: heard.append(["notes", m.state]))
+	check(road.setup(part, part("online/story.gd")), "the road has its parts")
+	road.story = story
+	road.time = func() -> float: return 0.0
+	road.to_engine.connect(func(m: Dictionary) -> void: heard.append(["way", m.state]))
+	road.battle_begins(line, small())
+	check(not story.by_way and road.battle.way == null, "nobody else in the battle, no road")
+	story.begin(small())
+	story.expected = ["first"]
+	road.battle_begins(line, small())
+	line.battle = road.battle
+	check(road.battle.expected == ["first"] and story.expected.is_empty(), "one of the two waits for who is missing")
+	story.hear(1, {"m": "answer", "do": "here"})
+	var one := window(line, 1, {"who": 1, "seat": "first", "side": "west"}, small(), 0.1)
+	var above := window(line, 2, {"who": 2, "seat": "god", "side": ""}, small().merged({"seats": small().seats.merged({"god": {}})}, true), 0.1)
+	settle(line, {1: one, 2: above})
+	road.pass_on({"m": "card", "t": 1.0, "to": "everyone", "text": "Dawn"})
+	story.pass_on({"m": "card", "t": 1.0, "to": "everyone", "text": "Dawn"})
+	settle(line, {1: one, 2: above})
+	story.tick_host(0.1, 0.0, [1])
+	check(one[0].count.get("card") == 1, "the window gets it once")
+	check(notes == ["eye"], "the notes only carry what the mode from above says: %s" % [notes])
+	check(heard == [["way", "player"]] or heard == [["way", "player"], ["way", "player"]], "the engine hears of a seat by one road: %s" % [heard])
+	road.battle_ends()
+	story.end()
+	check(not story.by_way, "the next match is as usual")
+	story.begin(small())
+	story.hear(1, {"m": "answer", "do": "here"})
+	story.tick_host(0.1, 0.0, [1])
+	check(notes == ["eye", "goal", "eye"] and heard[-1] == ["notes", "player"], "then the notes carry all of it: %s" % [notes])
+	for w in [one, above]:
+		w[1].end()
+
+
+# Whoever leads from above is on no side and sees what any side sees, but not what is for one role.
+func test_from_above() -> void:
+	var line = new_line()
+	var battle = part("online/story_battle.gd").new()
+	battle.way = line
+	line.battle = battle
+	battle.rules = part("online/story.gd")
+	battle.picture = func() -> Array: return []
+	var s := small()
+	s.seats["god"] = {}
+	battle.begin(s)
+	var above := window(line, 1, {"who": 1, "seat": "god", "side": ""}, s, 0.1)
+	settle(line, {1: above})
+	for to in ["west", "east", "first", "everyone"]:
+		battle.pass_on({"m": "card", "t": 1.0, "to": to, "text": to})
+	battle.pass_on({"m": "goal", "to": "east", "goal": "hold", "state": "open", "text": "Hold it"})
+	settle(line, {1: above})
+	check(above[0].count.get("card") == 3 and above[0].has.goal.size() == 1, "all sides, but nobody's own: %s" % [above[0].count])
+	above[1].end()
+	battle.end()
+
+
 # The line breaks while an answer is on its way: the player can press once more, and the engine counts only the first.
 func test_an_answer_that_is_lost() -> void:
 	if real:                             # there it only takes longer, see the next one
@@ -442,6 +511,23 @@ func test_out_of_order() -> void:
 	line.asked[3].call({"ok": true, "n": 8, "now": [], "said": []})
 	check(seen == ["line", "line", "line_end", "line"], "and goes on from there: %s" % [seen])
 	w.end()
+
+
+# The same by the lobby's notes: words that are on the map already come with a mark that says so.
+func test_old_names_by_notes() -> void:
+	var notes = part("online/story.gd").new()
+	var got := []
+	notes.begin(small())
+	notes.seat_of = func(_id: int) -> String: return "first"
+	notes.post = func(_id: int, message: Dictionary) -> bool:
+		got.append(over_there(message).show)
+		return true
+	notes.picture = func() -> Array: return [{"m": "mark", "t": 2.0, "to": "west", "mark": 1, "text": "The well", "spot": [1, 2, 3]}]
+	notes.hear(1, {"m": "answer", "do": "here"})
+	notes.tick_host(0.1, 60.0, [1])
+	notes.pass_on({"m": "mark", "t": 60.0, "to": "west", "mark": 2, "text": "The gate", "spot": [1, 2, 9]})
+	notes.tick_host(0.1, 60.0, [1])
+	check(got.size() == 2 and got[0].get("known") == true and got[1].get("t") == 60.0 and not got[1].has("known"), "old names are known, new ones aren't: %s" % [got])
 
 
 # In a second process: one player, whose campaign goes on from what the battle says.

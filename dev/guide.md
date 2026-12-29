@@ -510,6 +510,7 @@ These go into the list `then`:
 - `{ "at": "3:30", "run_low": "squad" }` leaves them with little ammunition until a `resupply`.
 - `{ "at": "3:40", "ruin": "depot" }` brings down the buildings in a place, whether it has any or not.
 - `{ "at": "4:00", "call": "smoke" }` presses the button of the event `smoke`, which waits for `called`. Nobody presses it by themselves.
+- `{ "at": "2:00", "above": "squads", "by": "god", "units": ["rifles"], "place": "wall", "as": "helpers" }` is a role with limits that does something and pays: `above` is the name under `can`, `as` names the group that comes. Give `units`, `place` or `group` as the action needs. What the limits don't allow fails the run, and `"refused": true` expects that.
 <!-- with: wounded -->
 - `{ "at": "3:00", "wound": "imre" }`.
 <!-- /with -->
@@ -641,15 +642,32 @@ Name only files the maker has. Texts must do without sound.
 
 ## Roles
 
-A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on any sides, other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
+A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on any sides. Other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
 
 ```json
-"seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "kind": "Character", "about": ["He lost this ridge last winter."], "person": "riker",
+"seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "about": ["He lost this ridge last winter."], "person": "riker",
   "troops": "Two squads", "wins": "The ridge is yours", "strong": "Holding ground", "weak": "Armour", "if_empty": "ai",
   "choices": { "brings": { "name": "Riker brings", "value": "brings", "of": { "medic": { "name": "A medic" }, "sappers": { "name": "Engineers" } } } } } }
 ```
 
-A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
+Its value has these words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer. Events can ask for it. No goal may need such a group.
+
+**A game master** has no `side`: `"god": { "name": "God", "gods_eye": "yes" }`.
+
+**Limits from above:** in place of `"yes"`, a role (or the scenario) can say what may be done and what it costs. Nothing else can be done then.
+
+```json
+"values": { "supplies": { "type": "number", "start": 60, "least": 0, "most": 100 } },
+"gods_eye": "no",
+"seats": { "god": { "name": "God", "gods_eye": {
+  "resources": { "supplies": { "name": "Supplies", "sign": "supplies", "each_minute": 5 } },
+  "can": {
+    "squads": { "do": "bring", "units": ["rifles"], "side": "west", "costs": { "supplies": 3 }, "for_each": "man", "places": ["wall"], "led_by": "ai", "enemy_at_least": 30 },
+    "smoke": { "do": "smoke", "for": "0:25", "costs": { "supplies": 10 }, "most": 3, "rest": "1:00" }
+  } } } }
+```
+
+A resource (at most 4) is a number in `values` with `least` 0, so events can `add` to it. `do` (at most 12 entries): `bring`, `order`, `move`, `heal`, `refill` (new men for the lost), `remove`, `smoke`, `explode`, `fire`, `lay_mines`, `say`. `for_each`: `time`, `man`, `vehicle`. `led_by`: `me`, `ai` or a role.
 
 **Against each other:** 2 to 6 sides with `"led_by": "players"`. Each goal and `end` then needs a `"side"`. A side wins once its goals are done, or as the last one left: who fails or has no men is out. Give `card`, `mark` and `look` a `"to"`, talks `heard_by`, questions `asked`, or enemies see them.
 

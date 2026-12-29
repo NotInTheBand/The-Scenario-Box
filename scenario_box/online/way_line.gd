@@ -12,8 +12,11 @@ const GOT := 4
 const HINT := 5
 const BYE := 6
 const NO := 7
+const SHOW := 8                      # the battle to a friend's window: it has to show that it is that friend, see `show_seal` in way_window.gd
 const HEAD := 5
 const PIECE_HEAD := HEAD + 5         # and: lane, with 128 on the last piece of a message; number of the piece
+
+const SECRET := 32                   # bytes, see `seal` in way_window.gd
 
 const FIRST := 0
 const BOARDS := 1
@@ -32,12 +35,17 @@ const MOST_WAITING := 1024 * 1024    # bytes in the first lane that couldn't be 
 const MOST_DEEP := 32
 const AT_HAND := 96.0 * 1024         # bytes at once after a quiet time
 const BOARDS_LEAST := 4.0 * 1024      # bytes in a second that boards get, whatever else is sent
+const SHORT := 0.03                  # seconds. If never less than this waits for the other end, the match needs all of the line
+const LOOK := 0.5                    # seconds for which that has to be so
+const NEW := 48.0 * 1024             # bytes at once for a board that somebody has only just asked for, also while boards make way. A screen waits for it
+const NEW_AGAIN := 1024.0            # and as many of them come back in a second
+const RISE := 3.0 * 1024             # bytes in a second that boards get back for each second in which it isn't so
 
 var number := 0                      # both ends have the same, so that nothing from an older line counts
 var send: Callable                   # (bytes, sure)
-var rate := 48.0 * 1024              # bytes in a second for all that goes to this other end, also by other ways (`spent`). First
+var rate := 32.0 * 1024              # bytes in a second for all that goes to this other end, also by other ways (`spent`). First
 									# requests, answers and news, and boards get what is left. The game needs the rest of the line
-var hears := 56.0 * 1024             # and that the other end may
+var hears := 40.0 * 1024             # and that the other end may
 var most := [64 * 1024, 64 * 1024]   # bytes of one message that this end takes, for each lane
 var most_out := [512 * 1024, 512 * 1024]
 var broken := ""                     # why the line can't go on. Whoever has it throws it away then
@@ -61,6 +69,12 @@ var _halved := -INF
 var _may := AT_HAND                  # bytes that may go now, after everything that went
 var _may_first := AT_HAND            # the same for the first lane, which waits for nothing but itself
 var _may_boards := 0.0               # for boards, although nothing is left
+var fresh := false                   # what goes to the boards' lane now belongs to such a board
+
+var _may_new := NEW
+var _boards_rate := INF              # bytes in a second for boards. Less than `rate` while the match is short of line, and for a while after
+var _least := INF                    # the least that waited since the last look
+var _looked := 0.0
 var _may_hear := AT_HAND * EXTRA
 var _said := 0.0                     # seconds until the next sign of life
 var _news := false                   # something came that the other end doesn't know of
@@ -124,9 +138,29 @@ func spent(bytes: int) -> void:
 	_may = maxf(_may - bytes, -rate * 2.0)
 
 
+## How many seconds of data wait for the other end at this moment, everything together, also the match's own. Less than 0: nobody
+## can tell. Boards make way while there is always something waiting, because the match leaves out pictures then. They come back
+## slowly, or both would take turns.
+func waits(for_: float, seconds: float) -> void:
+	_least = minf(_least, for_ if for_ >= 0.0 else 0.0)
+	_looked += seconds
+	if _looked < LOOK:
+		return
+	if _least > SHORT:
+		_boards_rate = BOARDS_LEAST
+	elif _boards_rate < rate:
+		_boards_rate += RISE * _looked
+	_least = INF
+	_looked = 0.0
+
+
+func makes_way() -> bool:
+	return _boards_rate < rate
+
+
 ## What may still go and come, for the next line of the same player. Otherwise each new line would have everything at hand again.
 func left() -> Array:
-	return [_may, _may_first, _may_boards, _may_hear]
+	return [_may, _may_first, _may_boards, _may_hear, _boards_rate, _may_new]
 
 
 ## `seconds`: since the other line ended.
@@ -134,6 +168,8 @@ func go_on_with(left_: Array, seconds: float) -> void:
 	_may = minf(left_[0] + rate * seconds, AT_HAND)
 	_may_first = minf(left_[1] + rate * seconds, AT_HAND)
 	_may_boards = minf(left_[2] + BOARDS_LEAST * seconds, BOARDS_LEAST)
+	_boards_rate = left_[4]
+	_may_new = minf(left_[5] + NEW_AGAIN * seconds, NEW)
 	_may_hear = clampf(left_[3] + hears * EXTRA * seconds, 0.0, AT_HAND * EXTRA)
 
 
@@ -158,16 +194,17 @@ func tick(seconds: float) -> void:
 		return
 	_clock += seconds
 	quiet += seconds
-	_may = minf(_may + rate * seconds, AT_HAND)
+	_may = minf(_may + rate * seconds, AT_HAND if not makes_way() else BOARDS_LEAST)      # or all that was saved up would go at once afterwards
 	_may_first = minf(_may_first + rate * seconds, AT_HAND)
-	_may_boards = minf(_may_boards + BOARDS_LEAST * seconds, BOARDS_LEAST)
+	_may_boards = minf(_may_boards + (_boards_rate if makes_way() and _may > 0.0 else BOARDS_LEAST) * seconds, BOARDS_LEAST)
+	_may_new = minf(_may_new + NEW_AGAIN * seconds, NEW)
 	_may_hear = minf(_may_hear + hears * EXTRA * seconds, AT_HAND * EXTRA)
 	for lane in [FIRST, BOARDS]:
 		if not _way[lane].is_empty() and quiet < HERE * 3.0 and _clock - _way[lane][0][2] > STUCK:
 			broken = "Something was lost on its way."
 			return
 		var most_on_way: float = ON_WAY if lane == FIRST else _room
-		while not _out[lane].is_empty() and (_may_first > 0.0 if lane == FIRST else maxf(_may, _may_boards) > 0.0) and (_way[lane].is_empty() or _way_bytes[lane] + _out[lane][0][0].size() <= most_on_way):
+		while not _out[lane].is_empty() and (_may_first > 0.0 if lane == FIRST else maxf(_may if not makes_way() else _may_new if fresh else 0.0, _may_boards) > 0.0) and (_way[lane].is_empty() or _way_bytes[lane] + _out[lane][0][0].size() <= most_on_way):
 			_send_piece(lane)
 	_said -= seconds
 	if _news or _said <= 0.0:
@@ -191,7 +228,9 @@ func _send_piece(lane: int) -> void:
 	_next[lane] += 1
 	if lane == FIRST:
 		_may_first -= size + PIECE_HEAD
-	elif _may <= 0.0:
+	elif makes_way() and fresh and _may_new > 0.0:
+		_may_new -= size + PIECE_HEAD
+	elif _may <= 0.0 or makes_way():
 		_may_boards -= size + PIECE_HEAD
 	spent(size + PIECE_HEAD)
 	send.call(b + piece[0], true)
@@ -277,6 +316,20 @@ func _came_over(lane: int, n: int) -> void:
 
 # --- Bytes ----------------------------------------------------------------------------------------
 
+static func new_secret() -> PackedByteArray:
+	return Crypto.new().generate_random_bytes(SECRET)
+
+
+## What tells whether somebody knows a secret, and gives nothing of it away. "" if it isn't one.
+static func seal_of(secret: PackedByteArray) -> String:
+	if secret.size() != SECRET:
+		return ""
+	var sum := HashingContext.new()
+	sum.start(HashingContext.HASH_SHA256)
+	sum.update(secret)
+	return sum.finish().hex_encode()
+
+
 static func head(kind: int, line: int, size := HEAD) -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(size)
@@ -354,7 +407,7 @@ static func is_plain(v, deep := 0) -> bool:
 			if deep >= MOST_DEEP - 2:
 				return false
 			for k in v:
-				if not k is String or not is_plain(v[k], deep + 1):
+				if not (k is String or k is StringName) or not is_plain(v[k], deep + 1):      # `x.new = 1` makes the second kind
 					return false
 			return true
 	return false

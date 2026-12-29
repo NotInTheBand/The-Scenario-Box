@@ -469,11 +469,11 @@ static func first_first(sides) -> Array:
 ## Loads the map of a scenario, with what is drawn on it. "" once it is there, otherwise why it isn't.
 ## Battles and the walk view both start here. `say` looks up a text of the pack. Nothing has to be given
 ## back: when this returns, everything is switched as it was.
-func load_map(scenario: Dictionary, title: String, first := 0, second := 1, say := Callable(), more := []) -> String:
+func load_map(scenario: Dictionary, title: String, first := 0, second := 1, say := Callable(), more := [], elsewhere := Callable()) -> String:
 	var why := begin(scenario, say)
 	if why != "":
 		return why
-	var loaded: bool = await field.start(str(scenario.map.code), title, first, second, more)
+	var loaded: bool = await field.start(str(scenario.map.code), title, first, second, more, elsewhere)
 	# On other land than the one that was drawn, nothing would be where it should be.
 	if not end() and loaded:
 		return "The drawn land of this map couldn't be built."

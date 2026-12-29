@@ -15,6 +15,7 @@ const SURE := 128                    # on DATA: it was sent so that it arrives
 const FROM_HOST := 64 * 1024         # bytes in one message
 const FROM_GUEST := 8 * 1024
 const RATE := 32.0 * 1024            # bytes in a second for each player, all mods together
+const BESIDE := 10.0                  # times as much to the other program on the same PC, where no connection is short of room
 const AT_HAND := 256.0 * 1024        # and as many more after a quiet time
 const PACKETS := 200.0               # messages in a second for each player
 const PACKETS_AT_HAND := 1000.0
@@ -23,6 +24,7 @@ const AGAIN := 2.0                   # seconds until a guest asks again
 const MOST_WAITING := 4000           # messages of one player from one moment to the next
 
 var wire                             # game/wire.gd
+var spent := Callable()              # (peer, bytes): hears how much goes to a player, for the limit of all of ours (way_battle.gd)
 var mods                             # game/companions.gd
 var present: Callable                # () -> {Steam number: seat}, who is in the battle, on the host
 var name_of: Callable                # (Steam number) -> name
@@ -30,6 +32,7 @@ var names := Callable()              # () -> {seat: name}, everybody in the matc
 var log_line := Callable()
 
 var _on := false
+var _wide := 1.0
 var _guest := false
 var _ids := []                       # the mods of the scenario, in order
 var _lines := {}                     # peer -> {"who", "id", "seat", "out", "in", "sends", "packets", "wants": {place: number}, "open": {place: number}, "shut": {place: true}, "turn": {place: number}}
@@ -41,9 +44,11 @@ var _ask := 0.0
 var _why := ""                       # why it can't be used, said once
 
 
-## `wanted`: the ids of the mods of the scenario.
-func begin(wanted: Array, guest: bool) -> void:
+## `wanted`: the ids of the mods of the scenario. `beside`: this only talks with the other program on the same PC. Both ends have to
+## say so, because each counts for itself.
+func begin(wanted: Array, guest: bool, beside := false) -> void:
 	end()
+	_wide = BESIDE if beside else 1.0
 	_ids = wanted.duplicate()
 	_ids.sort()
 	_guest = guest
@@ -82,8 +87,8 @@ func tick(seconds: float) -> void:
 			return
 	_who_is_there()
 	for l in _lines.values():
-		l.out = minf(l.out + RATE * seconds, AT_HAND)
-		l["in"] = minf(l["in"] + RATE * EXTRA * seconds, AT_HAND * EXTRA)
+		l.out = minf(l.out + RATE * _wide * seconds, _at_hand())
+		l["in"] = minf(l["in"] + RATE * _wide * EXTRA * seconds, _at_hand() * EXTRA)
 		l.sends = minf(l.sends + PACKETS * seconds, PACKETS_AT_HAND)
 		l.packets = minf(l.packets + PACKETS * EXTRA * seconds, PACKETS_AT_HAND * EXTRA)
 	var now := _waiting
@@ -128,6 +133,8 @@ func send(id: String, who: int, bytes: PackedByteArray, sure: bool) -> bool:
 			l.out -= bytes.size()
 			l.sends -= 1.0
 			wire.send(peer, PackedByteArray([DATA | (SURE if sure else 0), i, l.open[i]]) + bytes, sure)
+			if spent.is_valid():
+				spent.call(peer, bytes.size() + 3)
 			return true
 	return false
 
@@ -162,8 +169,12 @@ func _who_is_there() -> void:
 			if not _guest:
 				who = _next
 				_next += 1
-			_lines[peer] = {"who": who, "id": here[peer], "seat": seats.get(here[peer], ""), "out": AT_HAND, "in": AT_HAND * EXTRA, "sends": PACKETS_AT_HAND, "packets": PACKETS_AT_HAND * EXTRA,
+			_lines[peer] = {"who": who, "id": here[peer], "seat": seats.get(here[peer], ""), "out": _at_hand(), "in": _at_hand() * EXTRA, "sends": PACKETS_AT_HAND, "packets": PACKETS_AT_HAND * EXTRA,
 				"wants": {}, "open": {}, "shut": {}, "turn": {}}
+
+
+func _at_hand() -> float:
+	return maxf(AT_HAND, RATE * _wide)
 
 
 # In the middle of the game's own work. So it is only put down here, and read with the next tick.

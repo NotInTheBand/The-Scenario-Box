@@ -189,15 +189,52 @@ func _gods_eye(s: Dictionary) -> void:
 		return
 	var now: Variant = s.get("gods_eye", "yes")
 	var some: bool = now is Array
-	_tall(say("mission.gods_eye"), parts.choice([["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["no", say("mission.gods_eye.no")]], "some" if some else now, func(to: String) -> void:
-		if (to == "some") != some or not some and to != now:
+	_tall(say("mission.gods_eye"), parts.choice([["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["limits", say("mission.gods_eye.limits")], ["no", say("mission.gods_eye.no")]], "some" if some else "limits" if now is Dictionary else now, func(to: String) -> void:
+		if to == "limits":
+			_to_limits("")
+		elif (to == "some") != some or not some and to != now:
 			desk.edits.set_part(["gods_eye"], null if to == "yes" else to if to == "no" else parts_.keys())))
-	for one in parts_ if some else {}:
-		var check: Button = parts.check(parts_[one].menu, one in now, func(on: bool) -> void:
-			var next: Array = parts_.keys().filter(func(p): return p in now and p != one or on and p == one)
-			desk.edits.set_part(["gods_eye"], next if not next.is_empty() else "no"))
-		check.tooltip_text = parts_[one].says
+	_eye_parts(now if some else [], some, func(next: Array) -> void: desk.edits.set_part(["gods_eye"], next if not next.is_empty() else "no"))
+
+
+# They have a page of their own. Without any yet, it offers ready-made ones.
+func _to_limits(seat: String) -> void:
+	desk.choose([])
+	desk.take_layer("limits")
+	window._mission_sheet.page("limits").show_for(seat)
+
+
+func _eye_parts(now: Array, shown: bool, done: Callable) -> void:
+	var all: Dictionary = mission.words.gods_eye.parts
+	for one in all if shown else {}:
+		var check: Button = parts.check(all[one].menu, one in now, func(on: bool) -> void:
+			done.call(all.keys().filter(func(p: String) -> bool: return p in now and p != one or on and p == one)))
+		check.tooltip_text = all[one].says
 		_all.add_child(check)
+
+
+# Whether a role can change the battle from above. One on no side can do nothing else, so there it can't be off.
+func _eye_of_role(e: Dictionary, above: bool) -> void:
+	var now: Variant = e.get("gods_eye")
+	var is_now: String = "some" if now is Array else "limits" if now is Dictionary else "yes" if now != null else "no"
+	var ways := [["yes", say("mission.gods_eye.yes")], ["some", say("mission.gods_eye.some")], ["limits", say("mission.gods_eye.limits")]]
+	_tall(say("seat.gods_eye"), parts.choice(ways if above else [["no", say("mission.gods_eye.no")]] + ways, is_now, func(to: String) -> void:
+		if to == "limits":
+			_to_limits(mission.name_of(_id))
+		elif to != is_now:
+			_change({"gods_eye": mission.words.gods_eye.parts.keys() if to == "some" else to if to == "yes" else null})))
+	_eye_parts(now if now is Array else [], now is Array, func(next: Array) -> void:
+		if next.is_empty() and above:
+			window.toast(say("seat.eye_last"), 6.0)
+			window._details.fill.call_deferred()
+			return
+		_change({"gods_eye": next if not next.is_empty() else null}))
+	_yes_no(say("seat.host"), e.get("host") is bool and e.host, func(on: bool) -> void:
+		if desk.chosen_locked():
+			desk.tell(say("hint.locked"))
+		else:
+			mission.to_host(_id, on))
+	_all.add_child(look.paragraph(say("seat.host_about"), 4, 13, look.FAINT))
 
 
 # Which scenario of the pack the closing screen offers. A mission of a campaign has its ways there.
@@ -1696,18 +1733,26 @@ func _seat(e: Dictionary) -> void:
 	_name(e)
 	var sides: Array = mission.all_of("sides").keys()
 	var side: Variant = e.get("side")
-	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]), side, func(now: String) -> void:
+	var above: bool = mission.is_above(_id)
+	_tall(say("one.side"), parts.choice(sides.map(func(n: String) -> Array: return [n, mission.title("sides." + n)]) + [["", say("seat.above")]], "" if above else side, func(now: String) -> void:
 		var told: String = mission.role_to(_id, now)
 		if told != "":
 			window.toast(told, 8.0)))
+	if above:
+		_all.add_child(look.paragraph(say("seat.above_about"), 6, 13, look.FAINT))
 	_all.add_child(parts.pair(say("seat.kind"), _short_field_of(e, "kind", 24, say("seat.kind_hint"))))
 	_blank(say("seat.person"), "person", e.get("person"), func(now: Variant) -> void: _change({"person": now}), true, say("seat.no_person"))
 	_face(e, say("seat.picture"))
+	_eye_of_role(e, above)
+	if above:
+		_all.add_child(look.paragraph(say("seat.limits"), 5, 13, look.FAINT))
+		return _note_free_buttons()
 	var seats := [["", say("seat.empty_other")], ["ai", say("seat.empty_ai")], ["leave_out", say("seat.empty_out")]]
 	for id in mission.ids("seats"):
 		if id != _id and parts.same(mission.entry(id).get("side"), side):
 			seats.append([mission.name_of(id), say("seat.empty_seat", {"who": mission.title(id)})])
 	var empty: OptionButton = parts.chooser(seats, e.get("if_empty", ""), func(now: String) -> void: _change({"if_empty": now if now != "" else null}))
+	empty.fit_to_longest_item = false      # its longest words are wider than the panel
 	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tall(say("seat.if_empty"), empty)
 	_all.add_child(look.paragraph(say("seat.limits"), 5, 13, look.FAINT))

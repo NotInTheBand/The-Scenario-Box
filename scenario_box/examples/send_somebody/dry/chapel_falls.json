@@ -1,0 +1,26 @@
+{
+  "scenario": "send_somebody",
+  "seed": 1,
+  "minutes": 9,
+  "travel": "distance",
+  "note": "The farm and the chapel are lost, and Arden sits at the wall",
+  "seats": {
+    "god": "player"
+  },
+  "then": [
+    {
+      "at": "2:00",
+      "kill": "reyes_men"
+    },
+    {
+      "at": "3:00",
+      "kill": "hannes"
+    }
+  ],
+  "expect": {
+    "ending": "silent",
+    "ran": [
+      "fallen"
+    ]
+  }
+}

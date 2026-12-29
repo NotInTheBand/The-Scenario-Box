@@ -69,6 +69,7 @@ func _ready() -> void:
 	await _keys()
 	await _rights()
 	await _waits()
+	await _without_a_team()
 	await _hostile()
 	await _question()
 	await _in_and_out()
@@ -521,6 +522,39 @@ func _waits() -> void:
 			await _shot("10e-waiting")
 	stage.told.emit({"m": "waits", "count": 0, "slow": false, "open": true, "behind": false, "of": []})
 	_check("and nothing when it doesn't", not panel.desk._waits.visible)
+
+
+## Somebody who only looks from above: a role without soldiers, or a host without a role.
+func _without_a_team() -> void:
+	var before: Dictionary = stage.picture.duplicate(true)
+	panel.hand.choose([])
+	stage.picture.own_side = ""
+	stage.tell()
+	await _wait(0.1)
+	_check("without a team nothing is said of one", not _shows(words["eye.meanwhile"]) and _button("back").text == words["eye.watch"].to_upper())
+	_check("the players' side keeps its colour", panel.desk.kit.side_colour("west") == look.OURS and panel.desk.kit.side_colour("east") == look.THEIRS)
+	await _press("tab.bring")
+	panel.desk.tabs.bring.side = ""
+	stage.tell()
+	_check("and a new unit has a side", panel.desk.tabs.bring.side == "west")
+	panel.desk._show_first()
+	stage.tell()
+	_check("the first steps are the four, with another way back", panel.desk._first.steps == ["look", "place", "order", "back"] and _shows(words["eye.first.watch"].format({"key": panel.desk.kit.key})))
+	await _shot("10b-without-a-team")
+	stage.picture.rights.may = ["messages"]
+	stage.tell()
+	await _wait(0.1)
+	_check("who may only send messages is shown that", panel.desk._first.steps == ["look", "tell", "back"] and _shows(words["eye.first.tell"]) and not _shows(words["eye.first.place"]))
+	await _press("tab.tell")
+	await _shot("10c-only-messages")
+	panel.desk.show_help()
+	await _wait(0.1)
+	_check("the list of keys has only those that work", not _shows(words["eye.key.lock.does"]) and _shows(words["eye.key.go.does"]) and _shows(words["eye.key.back.watch"]))
+	await _shot("10d-keys-only-messages")
+	panel.desk.show_help()
+	panel.desk._first.done.emit()
+	stage.picture = before
+	stage.tell()
 
 
 func _rights() -> void:

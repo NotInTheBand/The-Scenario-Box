@@ -24,6 +24,7 @@ signal hinted(what: String, with: Dictionary)
 var line_script: GDScript            # way_line.gd
 var wire                             # game/wire.gd or one like it, for a battle in another process
 var log_line := Callable()
+var clock := func() -> float: return Time.get_ticks_msec() / 1000.0
 
 var _battle                          # way_battle.gd in this process, or null
 var _on := false
@@ -34,7 +35,7 @@ var _heard := []                     # packets since the last tick
 var _of := 0                         # the number of the battle, 0 before the first welcome
 var _token := PackedByteArray()
 var _count := 0
-var _open := {}                      # n -> {"what", "with", "done", "age", "sent", "busy"}. `sent`: its number on the line, 0 before that
+var _open := {}                      # n -> {"what", "with", "done", "age", "sent", "busy", "at"}. `sent`: its number on the line, 0 before that
 var _sent := 0                       # counts those. Something that is tried again gets a new one, so the order stays
 var _as := {}                        # n -> its number on the line, for `has_in`
 var _done := 0                       # the last one on the line that was done
@@ -92,7 +93,7 @@ func ask(what: String, with := {}, done := Callable()) -> int:
 	if not why.is_empty():
 		_soon.append([done, why])
 		return _count
-	_open[_count] = {"what": what, "with": with.duplicate(true), "done": done, "age": 0.0, "sent": 0, "busy": false}
+	_open[_count] = {"what": what, "with": with.duplicate(true), "done": done, "age": 0.0, "sent": 0, "busy": false, "at": clock.call()}
 	if _line != null and _rest <= 0.0:
 		_send(_count)
 	return _count
@@ -280,6 +281,7 @@ func _opened(battle: int) -> void:
 		_coming[board_] = {}
 	_in = {}
 	_shut = {}
+	_line.put(line_script.FIRST, {"m": "here", "at": clock.call()})      # before anything can be late
 	for board_ in _wants:
 		_line.put(line_script.FIRST, {"m": "want", "board": board_, "on": true})
 		if _cares.has(board_):
@@ -344,7 +346,7 @@ func _send(n: int) -> void:
 	for x in _open.values():
 		if x.sent > 0:
 			got = mini(got, x.sent)
-	var message := {"m": "ask", "n": o.sent, "got": got, "what": o.what, "with": o.with}
+	var message := {"m": "ask", "n": o.sent, "got": got, "what": o.what, "with": o.with, "at": o.at}
 	if o.age > LATE:
 		message["old"] = true
 	_line.put(line_script.FIRST, message)
@@ -356,6 +358,9 @@ func _hear(message: Dictionary) -> void:
 			var n := int(message.n) if message.get("n") is float or message.get("n") is int else 0
 			var said = message.get("answer")
 			if said is Dictionary and said.get("ok") is bool:
+				for field in ["code", "why"]:    # whoever asked may count on these. The rest they look at themselves
+					if said.has(field) and not said[field] is String or not said.ok and not said.has(field):
+						said[field] = "no" if field == "code" else ""
 				_hear_answer(n, said)
 		"board":
 			_hear_board(message)
@@ -392,7 +397,7 @@ func _hear_board(message: Dictionary) -> void:
 	var but = message.get("but", [])
 	if message.get("n") is float or message.get("n") is int:       # otherwise more of it is still to come
 		_in[name] = [int(message.n), but.map(func(x): return int(x) if x is float or x is int else 0) if but is Array else []]
-	if message.get("may") == false:
+	if message.get("may") is bool and not message.may:
 		_shut[name] = true
 	else:
 		_shut.erase(name)

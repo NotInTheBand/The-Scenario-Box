@@ -15,7 +15,7 @@ const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_
 const EYE_IN := ["gods_eye", "screens/gods_eye"]
 const LOADS_FOR := 6        # milliseconds in a picture, for what is loaded at the main menu
 const IDLE_FOR := 1.0       # seconds without mouse or keys on the page, until the editor's parts are loaded ahead
-const OPENS_FOR := 20.0     # seconds that Gods Eye View is tried by itself, for a role on no side
+const OPENS_FOR := 20.0     # seconds that Gods Eye View is tried by itself, for a role from above that leads nobody
 const KEY := KEY_F7        # opens the page when the button can't be put into the menu
 
 var api
@@ -1410,7 +1410,7 @@ func _told(message: Dictionary) -> void:
 			return
 	if message.m in ["ready", "continued"]:
 		var role: Dictionary = battle.scenario().get("seats", {}).get(str(_playing.get("seat", "")), {})
-		_to_above = OPENS_FOR if not _playing.has("guest") and role.has("gods_eye") and str(role.get("side", "")) == "" else 0.0
+		_to_above = OPENS_FOR if not _playing.has("guest") and role.has("gods_eye") and battle.leads_nobody(str(_playing.get("seat", ""))) else 0.0
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
 		if online != null and online.is_playing() and not online.helped_by().is_empty():
@@ -1422,7 +1422,7 @@ func _told(message: Dictionary) -> void:
 		_note("The screens don't know the message \"%s\"." % message.m)
 
 
-# Whoever has a role that is on no side has nothing else to do in the battle, so it begins up there. What keeps it from
+# Whoever has a role from above and leads nobody has nothing else to do in the battle, so it begins up there. What keeps it from
 # opening is only said if it goes on, and a key press goes first, as `open_by_itself` in gods_eye/far.gd does for a joined window.
 func _go_above(seconds: float) -> void:
 	var before := _to_above

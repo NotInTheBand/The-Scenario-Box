@@ -218,7 +218,7 @@ Tried outside the game only (December 2026).
 ```
 
 - **`gods_eye`** in a role gives Gods Eye View to whoever has it: `"yes"`, or a list of parts. For them it goes before `gods_eye` of the scenario. So here nobody else has it, not even a host in another role.
-- **Without a `side`** the role leads nobody. That works only together with `gods_eye`. No group can have it as its `seat`, and no `if_empty` can name it. The battle begins for its player in Gods Eye View.
+- **Without a `side`** the role leads nobody. That works only together with `gods_eye`. No group can have it as its `seat`, and no `if_empty` can name it. The battle begins for its player in Gods Eye View, as it does for whoever has a side but nobody of their own to lead there.
 - It counts for nothing on the field: it neither wins nor loses, and nobody waits for it. A question to `everyone` goes to those with a side, unless nobody else is there. The closing screen says who won. An achievement for everyone or for a side isn't theirs, only one that is given to this role. If only such roles are played, no side loses because nobody of it is left, and groups of the players are led by the AI.
 - With a `side` and `gods_eye` it is both: a role with soldiers that can also change the battle.
 - **`"host": true`** is for the role that belongs to the host of a lobby. They get it first, and others only if the host gives it to them. One role at most. It doesn't need `gods_eye`.

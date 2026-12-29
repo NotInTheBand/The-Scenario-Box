@@ -243,6 +243,12 @@ func tick_guest(seconds: float) -> void:
 			not_yours.emit()
 
 
+## Whether this player leads the man or vehicle, by what the host said last.
+func may_choose(u) -> bool:
+	var reins = battle.get("reins")
+	return reins == null or not reins.has_method("may_choose") or reins.may_choose(_reins, u)
+
+
 ## Asks the host to look, at [x, z] if that is known. 0 if it went out, otherwise the seconds until it can.
 func call_host(at: Array) -> int:
 	if _called.has(0):

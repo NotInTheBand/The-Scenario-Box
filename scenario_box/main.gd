@@ -35,6 +35,7 @@ var eye_screen: Node       # its screen
 var eye_card: Node         # its switch in the lobby of a normal skirmish
 var diary: RefCounted      # what is going on, for a report after a crash
 var health: RefCounted     # which parts an update of the game has switched off
+var dismount: RefCounted   # the line to Dismount, whose window a scenario can switch on
 var radio: RefCounted      # the line to Defilade - Radio, which plays all our sound, and may not be there
 var manager: RefCounted    # the line to our mod manager, which may not be there
 var photos: RefCounted     # and pictures of them from above
@@ -92,11 +93,13 @@ func _mod_init(the_api) -> void:
 	screens.know_manager(manager.version, manager.PAGE, manager.tips)
 	_use_settings()
 	radio.setup(api)
+	dismount.setup(api)
 	api.on(SOUNDS_FOR_MODS, _let_in)
 	# A moment later, because DefiladeSE notes only after that what it has switched off.
 	radio.came.connect(_tell_radio, CONNECT_DEFERRED)
 	radio.went.connect(_tell_radio, CONNECT_DEFERRED)
 	radio.unheard.connect(_tell_unheard, CONNECT_DEFERRED)
+	dismount.changed.connect(_tell_dismount, CONNECT_DEFERRED)
 	_connect_online()
 	battle.companions.wants_save.connect(func(): _save(false))
 	battle.companions.open(api)
@@ -186,6 +189,7 @@ func _mod_unload() -> void:
 	screens.close_together()
 	menu.let_go()
 	radio.let_go()
+	dismount.let_go()
 	# Not only in _exit_tree: on Reload Mods the new one of us opens the notes before the old one is freed.
 	diary.close()
 
@@ -201,7 +205,7 @@ func _load_parts() -> bool:
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/map_data.gd",
 			"screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd", "format/atlas.gd", "format/photos.gd",
-			"format/media.gd", "format/language.gd", "share/shelf.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
+			"format/media.gd", "format/language.gd", "share/shelf.gd", "care/diary.gd", "care/health.gd", "game/radio.gd", "game/dismount.gd"]:
 		if _part(path) == null:
 			return false
 	_later = LATER + _part("screens/screens.gd").FILES.map(func(file: String) -> String: return "screens/%s.gd" % file)
@@ -220,6 +224,7 @@ func _load_parts() -> bool:
 	heard.load_part = _part
 	radio = _part("game/radio.gd").new()
 	heard.radio = radio
+	dismount = _part("game/dismount.gd").new()
 	screens.heard = heard
 	battle = _part("game/battle.gd").new()
 	walk = _part("game/walk.gd").new()
@@ -387,6 +392,7 @@ func _online() -> bool:
 
 func _process(seconds: float) -> void:
 	_make_room()
+	_keep_dismount()
 	screens.pause(battle.field.pause_menu_is_open())
 	_go_on_checking()
 	_go_on_looking()
@@ -615,6 +621,7 @@ func _fill_page(wait := false) -> void:
 	if not screens.page_is_open():
 		screens.tell_notice(_notice(gone.is_empty()))
 		_tell_radio()
+		_tell_dismount()
 	screens.show_page(library.entries(_folders() + _received(), _running().keys(), wait),
 		"" if gone.is_empty() else "Defilade has changed, and The Scenario Box needs an update before it can start battles again. Look for a newer version where you got this one.")
 	if screens.saves_are_open():
@@ -678,6 +685,24 @@ func _tell_radio() -> void:
 	if trouble == "no_screen":
 		trouble = ""
 	screens.know_radio({} if trouble == "" else {"trouble": trouble, "version": radio.version(), "address": radio.PAGE, "folder": api.mod_dir.trim_suffix("/").get_base_dir()})
+
+
+# Whether Dismount is there, for the page and the briefing. Nobody is kept from playing without it.
+func _tell_dismount() -> void:
+	var trouble: String = dismount.trouble()
+	screens.know_dismount({} if trouble == "" else {"trouble": trouble, "version": dismount.version(), "address": dismount.PAGE, "folder": api.mod_dir.trim_suffix("/").get_base_dir()})
+
+
+# In every frame, by what goes on now, so that no way out of a battle can forget to give it back.
+func _keep_dismount() -> void:
+	if walk.is_open():                     # the game counts that as a match, but nobody is there to get out
+		dismount.keep(true)
+	elif battle.is_ != battle.Is.IDLE:
+		dismount.keep(not battle.has_dismount(), battle.may_choose)
+	elif online.match_.is_ != online.match_.Is.IDLE:
+		dismount.keep(not online.match_.has_dismount, online.eye.may_choose)
+	else:
+		dismount.let_go()
 
 
 # Somebody in the editor wants to listen to something, and nobody plays it.
@@ -776,6 +801,7 @@ func _report() -> String:
 		["System", "%s, %s, %d cores, %s" % [OS.get_name(), OS.get_processor_name(), OS.get_processor_count(), card]],
 		["Language", TranslationServer.get_locale()],
 		["Defilade - Radio", "%s %s" % [radio.version(), radio.trouble()]],
+		["Dismount", "%s %s" % [dismount.version(), dismount.trouble()]],
 		["Mark of the game", health.mark()],
 		["Off in this version", "; ".join(off.keys().map(func(p): return "%s (%s)" % [p, ", ".join(off[p])]))],
 		["Other mods", ", ".join(mods.keys().filter(func(id): return id != api.mod_id).map(func(id): return "%s %s" % [id, mods[id].manifest.get("version", "")]))],

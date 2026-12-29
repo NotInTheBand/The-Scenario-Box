@@ -149,6 +149,8 @@ Set At the start to Comes later, and the group isn't there until a trigger sends
 
 A group can start inside a vehicle of another group: choose the men, click the vehicle with the right mouse button, and take Start in. The same is on the right, behind More about it. Choose several groups, with Shift or by dragging a frame around them, to change who leads them, how many men they have and their first order all at once. If triggers often speak of the same groups, choose them together and press Give them one name. Triggers can then ask about all of them at once.
 
+Do players lead vehicles with men in them? Then open the settings of the mission and turn on Show who sits in vehicles. Our mod Dismount gives them a window there with every seat, and a button for each man to get out. It is off until you turn it on, and it never shows a vehicle that the player doesn't lead. Whoever plays without that mod only lacks the window, so don't make a goal of it.
+
 ## Areas and routes
 <!-- here: areas, routes -->
 

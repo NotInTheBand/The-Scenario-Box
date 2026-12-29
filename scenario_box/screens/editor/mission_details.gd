@@ -276,6 +276,8 @@ func _mission() -> void:
 		more.tooltip_text = say("mission.add_side_tip")
 		_all.add_child(more)
 	_gods_eye(s)
+	_yes_no(say("mission.dismount"), is_same(s.get("dismount"), true), func(on: bool) -> void: desk.edits.set_part(["dismount"], true if on else null), "on", "off")
+	_all.add_child(look.paragraph(say("mission.dismount_tip"), 5, 13, look.FAINT))
 	_all.add_child(look.gap(4))
 	if desk.layer == "groups":
 		_lists()

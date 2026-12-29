@@ -88,6 +88,7 @@ What can be changed, and how far, is in [words.md](words.md#unit-types).
 | `unit_types` | Units of your own, see above |
 | `difficulty` | What easy and hard change, or `"none"`: see [Difficulty](#difficulty) |
 | `gods_eye` | What the host may do with Gods Eye View in this scenario: see [Gods Eye View](#gods-eye-view) |
+| `dismount` | `true`: players have the window of our mod Dismount in this scenario, for the vehicles they lead. Left out, the window and its key rest while it runs. See [words.md](words.md#who-sits-in-a-vehicle) |
 | `with_mods`, `saved_as` | Other mods that play along, each with its own data, and how a battle is saved, `"battle"` or `"notes"`: see [companions.md](companions.md) |
 | `next` | Another scenario of this pack, by the name of its file: `"next": "the_mill"`. The closing screen offers it after a victory, also if it was won before. In a lobby it leads the host back there with that one chosen, and everybody stays together. In a campaign its own `next` goes first. Without it the next one of the pack that isn't won yet is offered |
 | `posts` | Commands that somebody takes over, see below |

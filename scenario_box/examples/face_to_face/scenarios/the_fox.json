@@ -88,6 +88,7 @@
       "bale_4": { "kind": "bale", "at": [-370, 240], "seed": 4 }
     }
   },
+  "dismount": true,
   "sides": { "east": { "led_by": "players" }, "west": { "led_by": "players", "shares": true } },
   "seats": {
     "fox": {

@@ -15,6 +15,7 @@ const WIDE := 640.0
 const SPEAKS_HIGH := 150.0             # a line of two or three rows with its face
 const NOTICE_TOP := 108.0
 const GOALS_WIDE := 300.0
+const LATER := {"extra": 1, "achievement": 2}     # news that lets others go first
 const NEWS_FOR := 5.0                  # how long a new goal, or one that is done, stands at the top
 const FRESH_FOR := 12.0                # how long it is marked in the list. After that, what is done is only counted
 const SOON := 30.0                     # a countdown that has less left than this
@@ -66,7 +67,7 @@ var _changed := {}            # name of a goal -> when its state changed. Missin
 var _began := -1.0            # battle time of the first `tick`. Later than a few seconds, and a saved battle goes on
 var read_before := []         # the goals that stood in the briefing
 var _settles := INF           # when the list has to be made anew, because something isn't fresh any more
-var _news := []               # what is to be told at the top about goals: [kind, text, goal, state]
+var _news := []               # what is to be told at the top: [kind, text, goal, state], or ["achievement", title, "", "", about]
 var _told: PanelContainer
 var _told_before: PanelContainer      # still fading, or hidden
 var _told_until := 0.0
@@ -639,6 +640,11 @@ func show_goal(goal: Dictionary) -> void:
 		row.create_tween().tween_property(row, "modulate", Color.WHITE, 2.5)
 
 
+## Something the player earned, at the top like news about goals, one after the other.
+func show_achievement(title: String, about: String) -> void:
+	_news.append(["achievement", title, "", "", about])
+
+
 static func _is_up(what) -> bool:
 	return is_instance_valid(what) and what.visible
 
@@ -650,11 +656,11 @@ func _tell_news() -> void:
 		_told_before = _told
 		_told = null
 	# Meanwhile it may be true no longer.
-	_news = _news.filter(func(one: Array) -> bool: return _goals.has(one[2]) and _goals[one[2]].state == one[3])
+	_news = _news.filter(func(one: Array) -> bool: return one[0] == "achievement" or _goals.has(one[2]) and _goals[one[2]].state == one[3])
 	if _news.is_empty() or covered or [_told, _card, _notice].any(_is_up):
 		return
 	# What has to be done comes before what may be done.
-	_news.sort_custom(func(a: Array, b: Array) -> bool: return a[0] != "extra" and b[0] == "extra")
+	_news.sort_custom(func(a: Array, b: Array) -> bool: return LATER.get(a[0], 0) < LATER.get(b[0], 0))
 	var kind: String = _news[0][0]
 	var tone: Color = {"done": look.GOOD, "failed": look.THEIRS}.get(kind, look.GOLD)
 	# Never one on the other.
@@ -668,13 +674,19 @@ func _tell_news() -> void:
 	_told.custom_minimum_size.x = 420 * (1.0 + (look.big - 1.0) * 0.6)
 	var all: VBoxContainer = look.column(6)
 	_told.add_child(all)
-	all.add_child(look.heading(look.say("goals.told_" + kind), tone))
+	all.add_child(look.heading(look.say("achievement.told" if kind == "achievement" else "goals.told_" + kind), tone))
 	var count := 0
-	while count < 3 and not _news.is_empty() and _news[0][0] == kind:
+	if kind == "achievement":                   # one at a time, because each says what it was for
+		var one: Array = _news.pop_at(_news.find_custom(func(x: Array) -> bool: return x[0] == kind))
+		all.add_child(look.paragraph(one[1], 2, 20, look.INK, 640))
+		if one[4] != "":
+			all.add_child(look.paragraph(one[4], 3, 15, look.SOFT))
+		count = 1
+	while kind != "achievement" and count < 3 and not _news.is_empty() and _news[0][0] == kind:
 		all.add_child(look.paragraph(_news.pop_front()[1], 3, 17, look.INK, 560))
 		count += 1
 	_root.add_child(_told)
-	news.emit("new" if kind == "extra" else kind)
+	news.emit({"extra": "new", "achievement": "done"}.get(kind, kind))
 	_told_until = now + (NEWS_FOR + 1.5 * (count - 1)) * look.pace
 	_appear(_told)
 

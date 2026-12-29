@@ -135,6 +135,13 @@ func test_the_same_actions() -> void:
 			same(actions.LIST.get(a, {}).get("may"), limits.DO[word].part, "%s in actions.gd" % a)
 		if limits.DO[word].has("step"):
 			same(actions.STEPS.get(word), limits.DO[word].part, "the step %s in actions.gd" % word)
+	var words: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://scenario_box/format/words.json")).gods_eye.limits
+	var rights: GDScript = load("res://scenario_box/gods_eye/rights.gd")
+	same(words["do"].keys(), limits.DO.keys(), "the same words in the list")
+	for word in limits.DO:
+		same(rights.FOR_HELP.get(word), limits.DO[word].part, "%s in rights.gd" % word)
+		for field in limits.DO[word].get("step", []):
+			same(field in words["do"][word].may, true, "%s of %s in the list" % [field, word])
 	for a in limits.MAY_CARRY:
 		for key in limits.MAY_CARRY[a]:
 			same(actions.LIST[a]["with"].has(key), true, "%s knows %s" % [a, key])

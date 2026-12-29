@@ -5,6 +5,9 @@ extends RefCounted
 ## battle, and if so, whether all of them have agreed (agreement.gd).
 
 const PARTS := ["units", "control", "triggers", "effects", "messages"]     # as in words.json, "gods_eye"
+## With limits: the part that each `do` needs. The same as DO in limits.gd, which this file can't load. A test compares.
+const FOR_HELP := {"bring": "units", "move": "units", "heal": "units", "refill": "units", "remove": "units", "order": "control",
+	"smoke": "effects", "explode": "effects", "fire": "effects", "lay_mines": "effects", "say": "messages"}
 
 var scenario_now := Callable()       # () -> the scenario that is being played, or {}
 var alone := func() -> bool: return true     # nobody else is in this battle
@@ -23,6 +26,10 @@ static func allowed(scenario: Dictionary) -> Array:
 	var said = scenario.get("gods_eye", "yes")
 	if said is Array:
 		return PARTS.filter(func(p): return p in said)
+	if said is Dictionary:                 # with limits: what its entries need. What they allow is for limits.gd
+		var can = said.get("can")
+		var needs: Array = can.values().map(func(e): return FOR_HELP.get(str(e.get("do")), "") if e is Dictionary else "") if can is Dictionary else []
+		return PARTS.filter(func(p): return p in needs)
 	return PARTS.duplicate() if said is String and said == "yes" else []
 
 

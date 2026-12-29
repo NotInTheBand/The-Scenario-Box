@@ -118,6 +118,17 @@ def map_part(words):
     return out + [""]
 
 
+def limits_part(x):
+    def rows(fields):
+        return ["", "| Field | It can be | Meaning |", "| --- | --- | --- |",
+                *(f"| `{n}` | {f['kind'].replace('|', ' or ')}{', {} to {}'.format(f['least'], f['most']) if 'least' in f else ''}"
+                  f"{', usually ' + code(f['usual']) if 'usual' in f else ''} | {f['says']} |" for n, f in fields.items()), ""]
+    out = ["### Limits", "", ("**Not built yet.** " if "soon" in x else "") + x["about"], "", x["resources"]["about"], *rows(x["resources"]["fields"])]
+    out += [x["can"]["about"], *rows(x["can"]["fields"]), "| `do` | What it is | Fields it has beside `name`, `costs`, `most` and `rest` |", "| --- | --- | --- |"]
+    out += [f"| `{n}` | {d['says']} | {', '.join(f'`{f}`' for f in d['may'])} |" for n, d in x["do"].items()]
+    return out + ["", "An example: `\"gods_eye\": " + json.dumps(x["example"]) + "`", ""]
+
+
 def page(words):
     out = ["# Every word a scenario may use", "",
            "Made from `scenario_box/format/words.json` by `dev/words_page.py`. Change it there. How the files fit together is in "
@@ -160,7 +171,7 @@ def rest(words):
     out += vehicle_part(words)
     e = words["gods_eye"]
     out += ["## Gods Eye View", "", e["about"], "", "| Part | What the host can do with it |", "| --- | --- |", *(f"| `{n}` | {x['says']} |" for n, x in e["parts"].items())]
-    out += ["", "An example: `\"gods_eye\": " + json.dumps(e["example"]) + "`", ""]
+    out += ["", "An example: `\"gods_eye\": " + json.dumps(e["example"]) + "`", "", *(limits_part(e["limits"]) if "limits" in e else [])]
     d = words["difficulty"]
     out += ["## Difficulty", "", d["about"], "", "| Level | Meaning | What it changes by itself |", "| --- | --- | --- |"]
     out += [f"| `{n}` | {x['says']} | {code(d['usual'][n]) if n in d['usual'] else 'Nothing, ever'} |" for n, x in d["levels"].items()]

@@ -99,7 +99,10 @@ var _options: CanvasLayer
 var _notice := ""             # what stands above the list on the page, "" for nothing
 var _radio := {}              # {trouble, version, address, folder} while we can't be heard, see `know_radio`
 var _radio_hidden := false    # the player knows, and doesn't want to read it again
-var _no_radio: CanvasLayer
+var _no_radio: CanvasLayer   # the sheet about Radio, or about Dismount
+var _dismount := {}          # the same for our mod Dismount, see `know_dismount`
+var _dismount_hidden := false
+var _line_about := ""        # whom the line above the page is about: "radio", "dismount" or ""
 var _wait: CanvasLayer        # one line while a battle is being made ready
 var _wait_from := -1.0
 var _curtain: CanvasLayer     # from Play to the briefing, wherever the game has no picture of its own
@@ -283,9 +286,33 @@ func know_radio(what: Dictionary) -> void:
 		elif before == "":
 			_talk.show_notice(look.say("radio.went"), look.WARN)
 	elif _page != null:
-		if _page.before_all != null and _page.before_all.act != "":
+		if _page.before_all != null and _line_about == "radio":
 			_page.before_all.hide()
 		tell_page({"text": look.say("radio.back")} if now == "" else {"text": look.say("radio.%s.line" % now), "button": look.say("radio.what"), "does": show_no_radio})
+
+
+## Whether our mod Dismount is there. {} if so, or else the same as for `know_radio`. Only the page and a briefing say something about it:
+## a battle goes on as before, because men get out by the game's own keys, too.
+func know_dismount(what: Dictionary) -> void:
+	var before: String = _dismount.get("trouble", "")
+	_dismount = what
+	var now: String = _dismount.get("trouble", "")
+	if now == before:
+		return
+	_dismount_hidden = false
+	if _no_radio != null and _no_radio.of == "dismount":
+		close_no_radio()
+	if _briefing != null:
+		_briefing.tell_lack(_why_no_dismount())
+	elif _page != null and _together == null and _talk == null:
+		if _page.before_all != null and _line_about == "dismount":
+			_page.before_all.hide()
+		tell_page({"text": look.say("dismount.back")} if now == "" else {"text": look.say("dismount.%s.line" % now), "button": look.say("radio.what"), "does": show_no_dismount})
+
+
+# Only a mission that has Dismount switched on lacks something without it.
+func _why_no_dismount() -> String:
+	return look.say("dismount.%s.mission" % _dismount.trouble) if not _dismount.is_empty() and is_same(_table(_play.get("data")).get("dismount"), true) else ""
 
 
 func _why_unheard() -> String:
@@ -299,13 +326,22 @@ func _tell_lobby() -> void:
 
 
 func show_no_radio() -> void:
-	if _radio.is_empty() or _no_radio != null:
+	_show_lack("radio", _radio)
+
+
+func show_no_dismount() -> void:
+	_show_lack("dismount", _dismount)
+
+
+func _show_lack(of: String, about: Dictionary) -> void:
+	if about.is_empty() or _no_radio != null:
 		return
 	var before: WeakRef = weakref(get_viewport().gui_get_focus_owner())
 	_no_radio = _scripts.no_radio.new()
 	_no_radio.look = look
+	_no_radio.of = of
 	for key in ["trouble", "version", "address", "folder"]:
-		_no_radio.set(key, _radio.get(key, ""))
+		_no_radio.set(key, about.get(key, ""))
 	_no_radio.report.connect(func() -> void: said.emit({m = "copy_report"}))
 	_no_radio.closed.connect(func() -> void:
 		close_no_radio()
@@ -497,15 +533,18 @@ func tell_notice(text: String) -> void:
 func _make_notice() -> Control:
 	var made: Control = _scripts.notice.new()
 	made.look = look
+	_line_about = ""
 	if _notice == "":
-		if _radio.is_empty() or _radio_hidden:
+		_line_about = "radio" if not _radio.is_empty() and not _radio_hidden else "dismount" if not _dismount.is_empty() and not _dismount_hidden else ""
+		if _line_about == "":
 			made.free()
 			return null
-		made.text = look.say("radio.%s.line" % _radio.trouble)
+		var of := _line_about
+		made.text = look.say("%s.%s.line" % [of, (_radio if of == "radio" else _dismount).trouble])
 		made.act = look.say("radio.what")
-		made.acted.connect(show_no_radio)
+		made.acted.connect(show_no_radio if of == "radio" else show_no_dismount)
 		made.hidden_by_player.connect(func() -> void:
-			_radio_hidden = true
+			set("_%s_hidden" % of, true)
 			made.hide()
 			_page.take_focus())
 		return made
@@ -1034,6 +1073,7 @@ func _show_briefing() -> void:
 	_remove(_briefing)
 	_briefing = _new_briefing(_briefing_of_play())
 	_briefing.unheard = _why_unheard()
+	_briefing.lack = _why_no_dismount()
 	if steer.wishes().values().has(true):        # out of sight as long as there is nothing to choose. Radio may come while they read
 		_briefing.question = _scripts.radio_question.new()
 		_briefing.question.look = look

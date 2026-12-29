@@ -5,12 +5,14 @@ Make your own missions for Defilade, play them, and share them with others.
 An unofficial community project, not made by the developer of Defilade.
 
 +----------------------------------------------------------------------------------------------------------+
-| THE SCENARIO BOX NEEDS DEFILADE - RADIO.                                                                 |
+| THE SCENARIO BOX NEEDS DEFILADE - RADIO AND DISMOUNT.                                                    |
 | Radio plays all of its sound: music, voices and the custom sounds in missions.                           |
+| Dismount shows who sits in your vehicles and lets men out one by one, in missions that use it.           |
 |                                                                                                          |
-| You don't need our mod manager for that. It's only needed to add your own songs to the radio.            |
+| You don't need our mod manager for either. It's only needed to add your own songs to the radio.          |
 |                                                                                                          |
 | Test copies from before Radio is out still play their sound themselves and don't need it.                |
+| Without Dismount you can still play everything. Men get out by the game's own keys.                      |
 +----------------------------------------------------------------------------------------------------------+
 
 THIS IS AN EARLY VERSION. Parts of it were only tried outside the game so far.
@@ -24,7 +26,7 @@ it isn't from us.
 Install
 -------
 1. Install Defilade Script Extender (DefiladeSE): https://www.nexusmods.com/defilade/mods/3
-2. Install Defilade - Radio, our own mod, the same way as this one.
+2. Install Defilade - Radio and Dismount, our own mods, the same way as this one.
 3. Copy the folder "scenario_box" from this download into the "mods" folder beside Defilade.exe.
    Inside of it has to be mod.json, not another folder called scenario_box.
    To find that folder: in Steam, right-click Defilade, then Manage, then Browse local files.

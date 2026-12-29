@@ -2,13 +2,15 @@
 
 One list for everybody who works on The Scenario Box. A point is ticked only when it was seen to work, not when it is built. 0.1.0 goes out when all of "Has to be done" is ticked and the user has said yes.
 
-State: December 28, 2026. **Not ready, and it waits for Defilade - Radio.**
+State: December 29, 2026. **Not ready, and it waits for Defilade - Radio and Dismount.**
 
 **What 0.1.0 is** (the user's decision, December 27): a tool with which players make missions. The missions that come with it are **Demo Missions**, there to learn from and to show what the Box can do. So how hard they are, and how well balanced, holds nothing up. What makers need does.
 
 **Playing together is in it as experimental** (the user's decision, December 27). It has never been tried with a second person, and the button, its window, the README files and the page on Nexus Mods say so. Matches may break. What they may never do stands below, under "When a match breaks".
 
 **It needs our mod Defilade - Radio, and both are released together** (the user's decisions, December 28). From then on all sound of the Box goes through Radio: music, voices, talking noises and sounds around. Radio also works alone. It isn't built yet, so a file of the Box made before the move is a test build and never the release.
+
+**It needs our mod Dismount, too** (the user's decision, December 29). It shows who sits in a vehicle and lets men out one by one. Each scenario has a switch for it, off by default. Dismount isn't out yet, so it has to be released before the Box or together with it, in a version that has `door.gd`.
 
 The order: a version of our mod manager with the page for Radio comes before the two or together with them, and Radio and 0.1.0 together. The Box and its sound work without the manager. Only adding one's own songs to the radio needs it.
 
@@ -91,7 +93,9 @@ These need a second person with a PC and a Steam account of their own, so they s
 
 ### The release
 
-- [ ] The notice "The Scenario Box needs Defilade - Radio" stands in a box near the top of `README.md`, `README-players.txt` and the page on Nexus Mods (the user's wish, December 28), without "isn't out yet" and without the line about test copies.
+- [ ] Dismount is out, in a version with `door.gd`, and its address stands in `PAGE` in `scenario_box/game/dismount.gd`, in `README.md`, `README-players.txt` and on the page on Nexus Mods. Our mod manager reads `requires` in `mod.json` as needed, so it has to be able to say where Dismount is.
+- [ ] With Dismount in the game: in a mission with the switch on (*Cold Engine*) its window opens and lets a man out, in one with the switch off neither window nor key does anything, and after the mission it works in a normal battle as before. Once without Dismount: the line above the list, its steps, and the line on the briefing. Tried outside the game only (December 29).
+- [ ] The notice "The Scenario Box needs Defilade - Radio and Dismount" stands in a box near the top of `README.md`, `README-players.txt` and the page on Nexus Mods (the user's wish, December 28), without "isn't out yet" and without the line about test copies.
 - [ ] Defilade - Radio is finished, tried in the game, and goes out together with the Box. `README.md`, `README-players.txt`, the page on Nexus Mods and the pages that "Publish" writes for makers name it as needed, with its address.
 - [ ] Everything the Box says about our mod manager is true for the version that is out by then. For makers' files that is so: 0.6.1 installs them, and only the add-on label comes with 0.6.2. Each tip in `screens/tips.gd` still has to be compared with it.
 - [ ] The Box knows the number of its own page on Nexus Mods (`BOX_PAGE` in `scenario_box/share/packer.gd`), because the texts for makers' pages lead there. So the page is begun, unseen, before the file is made.

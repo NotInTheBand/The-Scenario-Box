@@ -145,10 +145,19 @@ func numbers(units: Array) -> Array:
 ## The numbers come from the host, as `not_theirs` in battle.gd gave them.
 ## True if they had chosen somebody and nobody of them is left.
 func keep_off(list: Dictionary) -> bool:
+	return not _off_by(list).is_empty() and field.only_select(func(u): return not _off.has(number(u)))
+
+
+## The same question for one man or vehicle.
+func may_choose(list: Dictionary, u) -> bool:
+	return _off_by(list).is_empty() or not _off.has(number(u))
+
+
+func _off_by(list: Dictionary) -> Dictionary:
 	if not is_same(list, _list):
 		_list = list
 		_off = {}
 		for i in list.get("men", []) + list.get("vehicles", []):
 			_off[i] = true
 		works = missing().is_empty()
-	return works and not _off.is_empty() and field.only_select(func(u): return not _off.has(number(u)))
+	return _off if works else {}

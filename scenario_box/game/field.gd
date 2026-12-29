@@ -1824,7 +1824,7 @@ func forget_last(with_fog: bool) -> void:
 		if is_instance_valid(kept) and kept.has_method("clear"):
 			kept.clear()
 	if "smokes" in g and g.smokes is Array:
-		# Only clouds that were made for themselves. The game keeps others in stock to use them again, and crashes if one is gone.
+		# Only clouds that were made for themselves. The others aren't ours to free.
 		var own := script("fx/smoke_cloud.gd")
 		for i in range(g.smokes.size() - 1, -1, -1):
 			var cloud = g.smokes[i]

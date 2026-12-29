@@ -48,6 +48,7 @@ It works like the one of a player who joined a match: the window asks (`gods_eye
 The host's battle can run in a second program beside the host's window (`match_begins`, `missing_match` and `begin_match`). The others see no difference: they join the battle's program by the game's own way and use the same way as always.
 
 - Only the host's window is in the lobby. So it says who is in the match, with which role and whose Gods Eye View it is (`battle.people`), whenever something changes and once a second. If that list is older than 5 seconds, only the host's own window counts.
+- Whoever is connected says themselves which friend they are. So a friend's window has to show it, by a mark in the lobby that only this player can set (`docs/way.md`).
 - What the battle says goes to the host's window alone, and that passes on to each of them what is for them, as with one program.
 - The groups are placed once everybody is in, or the game stops waiting for them.
 - No second program waits while a lobby is open, so loading takes longest here.

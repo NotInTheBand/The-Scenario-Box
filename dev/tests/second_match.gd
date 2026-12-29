@@ -161,12 +161,19 @@ func _match() -> void:
 	var leaked := []
 	friend.window.news.connect(func(what: String, _with: Dictionary) -> void: leaked.append(what))
 	friend.window.hinted.connect(func(what: String, _with: Dictionary) -> void: leaked.append(what))
+	friend.window.show_seal = func(seal: String) -> void: people[str(FRIEND)]["seal"] = seal      # online.gd: over the lobby
+	# Another program on the host's PC that says it is the friend.
+	var liar: RefCounted = _load("online/joining.gd").new()
+	var d := _wire(net, 4, FRIEND)
+	liar.setup(_load, func(): return d)
+	liar.window.want("eye")
 	var run := func(seconds: float) -> void:
 		for i in int(seconds / 0.05):
 			there._process(0.05)
 			mouth.tick(0.05)
 			here._process(0.05)
 			friend.tick(0.05)
+			liar.tick(0.05)
 			net.arrive()
 	there.prepare({"seal": here.way.seal(), "start": {"seat": "boss", "others": ["mate"]}, "people": given, "me": str(HOST)})
 	_is(battle.second.team_of.call(FRIEND) == 1 and battle.second.team_of.call(HOST) == 0 and battle.second.team_of.call(3) == -1, "everybody gets the side of their role, a stranger none")
@@ -174,6 +181,7 @@ func _match() -> void:
 	here.begin({}, null, box)
 	here.start()
 	friend.begin_window({})
+	liar.begin_window({})
 	run.call(2.0)
 	_is(battle.begun == 0, "nothing is placed before the others are in")
 	_is(told.any(func(m): return m.m == "loading" and m.part == "players"), "the host reads who is waited for: %s" % [told])
@@ -184,6 +192,7 @@ func _match() -> void:
 	run.call(3.0)
 	_is(battle.begun == 1 and told.any(func(m): return m.m == "ready"), "then it begins")
 	_is(ears.battle.windows().size() == 2, "both windows are there: %s" % [ears.battle.windows()])
+	_is(friend.window.state().open and not liar.window.state().open and people[str(FRIEND)].seal.length() == 64, "and whoever only says that they are the friend isn't")
 	var mate: int = ears.battle.number_of(FRIEND)
 	var who: Dictionary = ears.battle.windows().get(mate, {})
 	_is(who.get("seat") == "mate" and who.get("side") == "blue" and who.get("name") == "Friend" and who.get("leader") == false, "with role and name: %s" % [who])
@@ -249,10 +258,11 @@ func _match() -> void:
 	people.erase(str(FRIEND))
 	run.call(0.5)
 	_is(ears.battle.windows().size() == 1, "whoever leaves the lobby is out")
+	_is(not liar.window.state().open, "the other program never got in")
 	match_.take({"people": "nonsense"})
 	match_.take({"people": {"x": 5, str(FRIEND): {"in": true, "eye": 3, "team": "a"}}})
 	_is(match_.eye_rights(mate).may.is_empty(), "nonsense gives nobody anything")
 	here.guest.free()
-	for end in [ears, mouth, friend]: end.let_go()
+	for end in [ears, mouth, friend, liar]: end.let_go()
 	for n in [battle, there, here]: n.free()
 	net.ends.clear()

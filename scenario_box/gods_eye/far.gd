@@ -193,7 +193,7 @@ func open(only_window := false) -> void:
 
 func _may_come_in(answer: Dictionary) -> void:
 	if _opens == "":
-		if answer.get("ok") == true:          # the battle has ended, or the player pressed again meanwhile
+		if is_same(answer.get("ok"), true):          # the battle has ended, or the player pressed again meanwhile
 			way.ask("eye.out", {}, func(_a: Dictionary) -> void: pass)
 		return
 	if answer.get("ok") != true:
@@ -439,7 +439,7 @@ func _send(mark: Dictionary) -> void:
 func _answered(mark: Dictionary, answer: Dictionary) -> void:
 	if not _asked.has(mark.number):
 		return                                # the mode was closed meanwhile
-	if answer.get("ok") == true:
+	if is_same(answer.get("ok"), true):
 		# Nothing is shown as done before the picture shows it, or what was placed would be chosen before it is there.
 		mark["answer"] = answer
 		mark["until"] = _clock + SEEN_WITHIN
@@ -467,13 +467,13 @@ func _did(message: Dictionary, answer: Dictionary) -> void:
 	for n in answer.made.slice(0, 200) if answer.get("made") is Array else []:
 		if n is String:
 			made.append(n)
-	var good: bool = answer.get("ok") == true
+	var good: bool = is_same(answer.get("ok"), true)
 	told.emit({"m": "did", "n": message.get("n", 0), "ok": good, "text": _text(answer.get("text")), "why": "" if good and not answer.get("why") is String else _why_of(answer), "made": made, "code": str(answer.get("code", ""))})
 
 
 func _why_of(answer: Dictionary) -> String:
 	var why := _text(answer.get("why"))
-	return why if why != "" or answer.get("ok") == true else "The battle didn't do that."
+	return why if why != "" or is_same(answer.get("ok"), true) else "The battle didn't do that."
 
 
 func _text(text) -> String:
@@ -545,7 +545,7 @@ func _hear_mine(now: Dictionary) -> void:
 		for r in rights.may if rights.get("may") is Array else []:
 			if r is String and r in HERE_NOW:
 				may.append(r)
-		_mine.merge({"on": rights.get("on") == true, "why": _text(rights.get("why")), "may": may, "alone": rights.get("alone") == true, "leader": rights.get("leader") == true}, true)
+		_mine.merge({"on": is_same(rights.get("on"), true), "why": _text(rights.get("why")), "may": may, "alone": is_same(rights.get("alone"), true), "leader": is_same(rights.get("leader"), true)}, true)
 		if rights.get("side") is String:
 			_mine["seat"] = rights.seat if rights.get("seat") is String and _scenario.get("seats", {}).has(rights.seat) else ""
 			_mine["side"] = rights.side if _scenario.get("sides", {}).has(rights.side) else ""
@@ -640,7 +640,7 @@ func _tell_picture(anew: bool) -> void:
 func _say_what_waits() -> void:
 	var late := _asked.values().filter(func(a: Dictionary) -> bool: return _clock - a.since > SOON)
 	var state: Dictionary = way.state()
-	var now := {"m": "waits", "count": late.size(), "slow": state.get("slow", false) == true or late.any(func(a: Dictionary) -> bool: return _clock - a.since > SLOW), "open": state.open, "behind": units.behind() or _is_old(),
+	var now := {"m": "waits", "count": late.size(), "slow": is_same(state.get("slow"), true) or late.any(func(a: Dictionary) -> bool: return _clock - a.since > SLOW), "open": state.open, "behind": units.behind() or _is_old(),
 		"of": _asked.values().map(func(a: Dictionary) -> Dictionary: return {"n": a.n, "action": a.action})}
 	if now == _said_waiting or _said_waiting.is_empty() and _asked.is_empty() and state.open and not now.behind:
 		return
@@ -842,16 +842,16 @@ class OurUnits extends RefCounted:
 		_asks_room = false
 		if far == null or not far._open:
 			return
-		var good: bool = answer.get("ok") == true
+		var good: bool = is_same(answer.get("ok"), true)
 		# What went wrong on the way says nothing about the room.
 		var known: bool = good or answer.get("code", "no") == "no"
-		_room = {"of": of, "at": spot, "when": far._clock, "answer": {"ok": good or not known, "why": far._text(answer.get("why")) if known else "", "note": far._text(answer.get("note")), "seen": answer.get("seen") == true}}
+		_room = {"of": of, "at": spot, "when": far._clock, "answer": {"ok": good or not known, "why": far._text(answer.get("why")) if known else "", "note": far._text(answer.get("note")), "seen": is_same(answer.get("seen"), true)}}
 		far._point_again()
 
 	## Who could go when the battle gets heavy. The battle knows, so `then` gets it later.
 	func ask_idle(then: Callable) -> void:
 		far.way.ask("eye.idle", {}, func(answer: Dictionary) -> void:
-			var out := {"who": [], "men": 0, "vehicles": 0, "ok": answer.get("ok") == true}
+			var out := {"who": [], "men": 0, "vehicles": 0, "ok": is_same(answer.get("ok"), true)}
 			for n in answer.who if answer.get("who") is Array else []:
 				if n is String and groups.has(n):
 					out.who.append(n)
@@ -936,7 +936,7 @@ class OurStory extends RefCounted:
 		var lines := []
 		for c in answer.why_not.slice(0, 20):
 			if c is Dictionary and c.get("text") is String:
-				lines.append({"text": far._text(c.text), "met": c.get("met") == true, "have": _number(c.get("have")), "need": _number(c.get("need"))})
+				lines.append({"text": far._text(c.text), "met": is_same(c.get("met"), true), "have": _number(c.get("have")), "need": _number(c.get("need"))})
 		one.lines = lines
 
 	static func _number(v) -> Variant:

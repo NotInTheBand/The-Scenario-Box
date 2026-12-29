@@ -1,0 +1,553 @@
+extends RefCounted
+## The battle's end of the way between windows and battle (docs/way.md). Every window asks here, the host's own like a friend's or one
+## beside a battle in a second process. Doors answer, boards show how things stand, news say what happened.
+## It checks who asks, how large it is and how much comes, and that nothing is done twice. Whether somebody may do what they ask
+## for is up to the door, each time. Knows neither the game nor Steam.
+
+const SPEAKS := 1                    # both ends need the same
+const ASKS := 20.0                   # requests in a second from one window
+const ASKS_AT_HAND := 40.0
+const HINTS := 40.0
+const EXTRA := 1.5                   # allowed beyond that, because they arrive in heaps
+const MOST_OPEN := 64                # requests of one window without an answer
+const MOST_KEPT := 200               # answers that are kept in case the line breaks
+const FORGET := 300.0                # seconds after which a window that went is forgotten
+const LONG := 8000                   # microseconds for requests in one frame. The rest has to wait for the next
+const FROM_WINDOW := 64 * 1024       # bytes of one request
+const FROM_WINDOW_RATE := 32.0 * 1024
+const MOST_WANTS := 32
+const MOST_TOGETHER := 4000          # packets of one window from one frame to the next
+
+signal came(who: int)                # a window is there
+signal went(who: int)
+
+var line_script: GDScript            # way_line.gd
+var wire                             # game/wire.gd or one like it, null without a cable
+var who_is: Callable                 # (id, own: bool) -> {"seat", "side", "name", "leader"}, or {} for somebody who isn't in the battle
+var log_line := Callable()
+
+var _on := false
+var _battle := 0                     # another number for each battle
+var _doors := {}                     # part -> Callable
+var _ears := {}
+var _boards := {}                    # name -> {"from", "may", "every"}
+var _lines := {}                     # peer -> {"line", "key", "wants": {board: {"due", "sent", "n", "but", "may"}}}. Our own window has 0
+var _known := {}                     # key -> {"who", "id", "own", "last", "open": {n: true}, "answers": {n: answer}, "asks", "hints", "away"}
+var _numbers := {}                   # id or key -> number of the person. The window in this process has 0
+var _next := 1
+var _waiting := []                   # [peer, bytes or message]
+var _heap := {}
+var _barred := {}                    # id, or the peer of somebody without one -> true, for this battle
+var _said := {}                      # what was logged already
+var _why := ""
+
+
+## `part`: "eye" gets every request that begins with "eye.". door(who, what, with, ticket) -> answer, or null if it answers later.
+func door(part: String, does: Callable) -> void:
+	_doors[part] = does
+
+
+## The same for hints: ear(who, what, with).
+func ear(part: String, does: Callable) -> void:
+	_ears[part] = does
+
+
+## `about`: "from": (who) -> {key: {field: value}}, "may": (who) -> bool, "every": seconds between two looks.
+func put_board(name: String, about: Dictionary) -> void:
+	_boards[name] = {"from": about.from, "may": about.get("may", Callable()), "every": float(about.get("every", 0.25))}
+
+
+func take_board(name: String) -> void:
+	_boards.erase(name)
+
+
+func begin() -> void:
+	end()
+	_on = true
+	_battle = randi()
+
+
+## Everybody hears that it is over, and whatever is still under way is answered.
+func end() -> void:
+	if not _on:
+		return
+	_on = false
+	for peer in _lines:
+		_say_bye(peer)
+	var gone := _lines.keys().map(func(p): return _known[_lines[p].key].who)
+	_lines = {}
+	_known = {}
+	_numbers = {}
+	_next = 1
+	_waiting = []
+	_heap = {}
+	_barred = {}
+	_said = {}
+	_why = ""
+	if wire != null:
+		wire.close()
+	for who in gone:
+		went.emit(who)
+
+
+func is_on() -> bool:
+	return _on
+
+
+## The window in this process. Gives its end of the line, or null while there is no battle.
+func join(token: String) -> RefCounted:
+	if not _on:
+		return null
+	_lose(0)
+	var here = line_script.new()
+	var there = line_script.new()
+	line_script.join(here, there)
+	_know(0, token, true)
+	_lines[0] = {"line": here, "key": _key(0, token, true), "wants": {}}
+	came.emit(_known[_lines[0].key].who)
+	return there
+
+
+## The window in this process has gone.
+func part_with(line: RefCounted) -> void:
+	if _lines.has(0) and _lines[0].line._near != null and _lines[0].line._near.get_ref() == line:
+		_lose(0)
+
+
+## The number of this battle, by which a window knows whether it is still the same.
+func battle_number() -> int:
+	return _battle
+
+
+## Always, also while the battle is paused, and never in the middle of one of its steps.
+func tick(seconds: float) -> void:
+	if not _on:
+		return
+	_open_wire()
+	_who_is_there(seconds)
+	for peer in _lines:
+		_lines[peer].line.tick(seconds)
+		if peer == 0:
+			for message in _lines[0].line.handed():
+				_waiting.append([0, message])
+	_read()
+	if _on:
+		_show(seconds)
+	for peer in _lines.keys():
+		if _on and _lines.has(peer) and _lines[peer].line.broken != "":
+			_break(peer)
+
+
+# --- News, hints and answers ------------------------------------------------------------------------
+
+## To somebody's number, a seat, a side or "everyone". What somebody who comes later has to know belongs on a board.
+func tell(to, what: String, with := {}) -> void:
+	for peer in _whom(to):
+		if not _lines[peer].line.put(line_script.FIRST, {"m": "news", "what": what, "with": with}):
+			_note("News \"%s\" couldn't be sent: no plain data, or too much." % what)
+
+
+func hint(to, what: String, with := {}) -> void:
+	for peer in _whom(to):
+		if not _lines[peer].line.hint({"m": "hint", "what": what, "with": with}):
+			_note("The hint \"%s\" couldn't be sent: no plain data, or too much." % what)
+
+
+## For a door that gave null. Only the first answer counts, and none after the battle.
+func answer(ticket: Dictionary, what: Dictionary) -> void:
+	if ticket.get("battle") != _battle or not _on or not _known.has(ticket.key):
+		return
+	var k: Dictionary = _known[ticket.key]
+	if not k.open.has(ticket.n):
+		return
+	k.open.erase(ticket.n)
+	_reply(ticket.key, ticket.n, what)
+
+
+## Everybody who is there: number -> who.
+func windows() -> Dictionary:
+	var out := {}
+	for peer in _lines:
+		var w := _who(_lines[peer].key)
+		if not w.is_empty():
+			out[w.who] = w
+	return out
+
+
+## Something has changed, so nobody waits for the usual time. `who`: only for this window.
+func look_soon(board: String, who := -1) -> void:
+	for peer in _lines:
+		if _lines[peer].wants.has(board) and (who < 0 or _known[_lines[peer].key].who == who):
+			_lines[peer].wants[board].due = 0.0
+
+
+## How the line to a window is: {"delay", "waiting", "quiet"}, {} if it isn't there.
+func line_of(who: int) -> Dictionary:
+	for peer in _lines:
+		if _known[_lines[peer].key].who == who:
+			var l = _lines[peer].line
+			return {"delay": l.delay, "waiting": l.waiting(), "quiet": l.quiet}
+	return {}
+
+
+func _whom(to) -> Array:
+	return _lines.keys().filter(func(peer) -> bool:
+		var w := _who(_lines[peer].key)
+		return not w.is_empty() and (to is String and to == "everyone" or to is int and to == w.who or to is String and to != "" and (to == w.seat or to == w.side)))
+
+
+# --- Who is there -----------------------------------------------------------------------------------
+
+func _open_wire() -> void:
+	if wire == null or wire.is_open():
+		return
+	for peer in _lines.keys():
+		if peer != 0:
+			_lose(peer)
+	var why: String = wire.open(_came)
+	if why != "" and why != _why and why != "There is no match.":
+		_note("The other players' windows can't be reached. " + why)
+	_why = why
+
+
+func _who_is_there(seconds: float) -> void:
+	var here: Dictionary = wire.peers() if wire != null and wire.is_open() else {}
+	for peer in _lines.keys():
+		var k: Dictionary = _known[_lines[peer].key]
+		if peer != 0 and here.get(peer) != k.id or who_is.call(k.id, k.own).is_empty():
+			_lose(peer)
+	for key in _known.keys():
+		var k: Dictionary = _known[key]
+		k.asks = minf(k.asks + ASKS * EXTRA * seconds, ASKS_AT_HAND * EXTRA)
+		k.hints = minf(k.hints + HINTS * seconds, HINTS)
+		k.away += seconds
+		if k.away > FORGET:
+			_known.erase(key)
+	for peer in _lines:
+		_known[_lines[peer].key].away = 0.0
+
+
+# A window that comes back in the same battle is known by its token, as long as it is the same person.
+func _key(id: int, token: String, own: bool) -> String:
+	return "%s %d %s" % ["own" if own else "far", id, token]
+
+
+func _know(id: int, token: String, own: bool) -> void:
+	var key := _key(id, token, own)
+	if _known.has(key):
+		return
+	var person = id if id != 0 else key       # whoever starts the game anew keeps the number
+	if own:
+		_numbers[person] = 0
+	elif not _numbers.has(person):
+		_numbers[person] = _next
+		_next += 1
+	_known[key] = {"who": _numbers[person], "id": id, "own": own, "last": 0, "open": {}, "answers": {}, "asks": ASKS_AT_HAND, "hints": HINTS, "away": 0.0}
+
+
+# As it is now, because a role can change. {}: not in the battle any more.
+func _who(key: String) -> Dictionary:
+	var k: Dictionary = _known[key]
+	var is_: Dictionary = who_is.call(k.id, k.own)
+	return {} if is_.is_empty() else {"who": k.who, "seat": str(is_.get("seat", "")), "side": str(is_.get("side", "")), "name": str(is_.get("name", "")), "leader": is_.get("leader", false) == true, "own": k.own}
+
+
+func _lose(peer: int) -> void:
+	if not _lines.has(peer):
+		return
+	var who: int = _known[_lines[peer].key].who
+	_lines.erase(peer)
+	if not _lines.values().any(func(l): return _known[l.key].who == who):
+		went.emit(who)
+
+
+# Both ends begin a new line then. Whoever sent what a window of ours never sends doesn't get another one in this battle.
+func _break(peer: int) -> void:
+	var l = _lines[peer].line
+	if l.cheats:
+		var id: int = _known[_lines[peer].key].id
+		_barred[id if id != 0 else -peer] = true
+		_note("A player's window sent something that ours never sends. It isn't heard any more in this battle. " + l.broken)
+		_say_bye(peer)
+	elif peer != 0 and wire.is_open():
+		wire.send(peer, line_script.head(line_script.NO, l.number), true)
+	_lose(peer)
+
+
+func _say_bye(peer: int) -> void:
+	if peer == 0:
+		_lines[0].line.put(line_script.FIRST, {"m": "bye"})
+	elif wire != null and wire.is_open():
+		wire.send(peer, line_script.head(line_script.BYE, _lines[peer].line.number), true)
+
+
+# --- What comes in ----------------------------------------------------------------------------------
+
+# In the middle of the game's own work. So it is only put down here, and read with the next tick.
+func _came(peer: int, bytes: PackedByteArray) -> void:
+	if bytes.size() < line_script.HEAD or bytes.size() > line_script.PIECE_HEAD + line_script.PIECE_BYTES or _heap.get(peer, 0) >= MOST_TOGETHER:
+		return
+	_heap[peer] = _heap.get(peer, 0) + 1
+	_waiting.append([peer, bytes])
+
+
+func _read() -> void:
+	var from := Time.get_ticks_usec()
+	var now := _waiting
+	_waiting = []
+	_heap = {}
+	for i in now.size():
+		if Time.get_ticks_usec() - from > LONG:
+			for one in now.slice(i):         # what came first stays first
+				_heap[one[0]] = _heap.get(one[0], 0) + 1
+			_waiting = now.slice(i) + _waiting
+			return
+		var peer: int = now[i][0]
+		if peer == 0:
+			_hear(0, now[i][1])
+		else:
+			_packet(peer, now[i][1])
+		if not _on:                          # what was asked for has ended the battle
+			return
+
+
+func _packet(peer: int, b: PackedByteArray) -> void:
+	if b[0] == line_script.HELLO:
+		return _hello(peer, b)
+	if not _lines.has(peer) or b.decode_u32(1) != _lines[peer].line.number:
+		return
+	if b[0] == line_script.BYE:
+		return _lose(peer)
+	var l: Dictionary = _lines[peer]
+	for x in l.line.hear(b):
+		_hear(peer, x[1])
+		if not _on or not _lines.has(peer) or not is_same(_lines[peer], l):
+			return
+
+
+# HELLO: which version, and a word that the window made up when it began.
+func _hello(peer: int, b: PackedByteArray) -> void:
+	var here: Dictionary = wire.peers()
+	if b.size() != line_script.HEAD + 9 or not here.has(peer) or _barred.has(here[peer] if here[peer] != 0 else -peer):
+		return
+	var number := b.decode_u32(1)
+	if b[line_script.HEAD] != SPEAKS:
+		var no: PackedByteArray = line_script.head(line_script.NO, number, line_script.HEAD + 1)
+		no[line_script.HEAD] = SPEAKS
+		return wire.send(peer, no, true)
+	var id: int = here[peer]
+	if who_is.call(id, false).is_empty():        # not in the battle yet. They ask again
+		return
+	if not _lines.has(peer) or _lines[peer].line.number != number:
+		_lose(peer)
+		var token := b.slice(line_script.HEAD + 1).hex_encode()
+		_know(id, token, false)
+		var line = line_script.new()
+		line.number = number
+		line.send = func(bytes: PackedByteArray, sure: bool) -> void: wire.send(peer, bytes, sure)
+		line.hears = FROM_WINDOW_RATE
+		line.most = [FROM_WINDOW, 0]
+		_lines[peer] = {"line": line, "key": _key(id, token, false), "wants": {}}
+		_welcome(peer, number)
+		came.emit(_known[_lines[peer].key].who)
+	else:
+		_welcome(peer, number)
+
+
+func _welcome(peer: int, number: int) -> void:
+	var yes: PackedByteArray = line_script.head(line_script.WELCOME, number, line_script.HEAD + 4)
+	yes.encode_u32(line_script.HEAD, _battle)
+	wire.send(peer, yes, true)
+
+
+func _hear(peer: int, message: Dictionary) -> void:
+	if not _lines.has(peer):
+		return
+	var l: Dictionary = _lines[peer]
+	match message.get("m"):
+		"ask":
+			_asked(l.key, message)
+		"want":
+			var board = message.get("board")
+			if not board is String or board.length() > 80:
+				return
+			if message.get("on") != true:
+				l.wants.erase(board)
+			elif not l.wants.has(board) and l.wants.size() < MOST_WANTS:
+				l.wants[board] = {"due": 0.0, "sent": {}, "n": -1, "but": [], "may": null}
+		"hint":
+			var k: Dictionary = _known[l.key]
+			var what = message.get("what")
+			if not what is String or not message.get("with") is Dictionary or k.hints < 1.0:
+				return
+			k.hints -= 1.0
+			var who := _who(l.key)
+			var part: String = what.get_slice(".", 0)
+			if not who.is_empty() and _ears.has(part) and _ears[part].is_valid():
+				_ears[part].call(who, what, message.with)
+
+
+# --- Requests --------------------------------------------------------------------------------------
+
+func _asked(key: String, message: Dictionary) -> void:
+	var k: Dictionary = _known[key]
+	var n := _count(message.get("n"))
+	var got := _count(message.get("got"))
+	if n <= 0:
+		return
+	for old in k.answers.keys():             # the window has these
+		if old < got:
+			k.answers.erase(old)
+	if k.answers.has(n):
+		return _send_answer(key, n)
+	if k.open.has(n):                        # still being worked on
+		return
+	if n <= k.last:
+		return _reply(key, n, no("lost", "The connection broke. Look whether it was done."))
+	k.last = n
+	if message.get("old") == true:           # it never came here, and now it is too late for it
+		return _reply(key, n, no("lost", "The connection broke, so this wasn't done."))
+	k.asks -= 1.0
+	if k.asks < 0.0 or k.open.size() >= MOST_OPEN:
+		k.asks = maxf(k.asks, 0.0)
+		return _reply(key, n, no("busy", "That was too much at once. Try it again."))
+	var what = message.get("what")
+	var with = message.get("with")
+	if not what is String or what.length() > 80 or not with is Dictionary:
+		return _reply(key, n, no("wrong", "This request has the wrong shape."))
+	var part: String = what.get_slice(".", 0)
+	if not _doors.has(part) or not _doors[part].is_valid():
+		return _reply(key, n, no("no_door", "This battle doesn't know \"%s\"." % what.left(40)))
+	var who := _who(key)
+	if who.is_empty():
+		return _reply(key, n, no("not_yours", "You aren't in this battle."))
+	var battle := _battle
+	k.open[n] = true
+	var said = _doors[part].call(who, what, with, {"battle": battle, "key": key, "n": n})
+	if not _on or _battle != battle or said == null:
+		return
+	if _known.has(key) and k.open.has(n):    # it may have answered meanwhile
+		k.open.erase(n)
+		_reply(key, n, said if said is Dictionary else no("no", "This doesn't work."))
+
+
+## An answer that says no. `code` is for programs, `why` for the player.
+static func no(code: String, why: String) -> Dictionary:
+	return {"ok": false, "code": code, "why": why}
+
+
+func _reply(key: String, n: int, said: Dictionary) -> void:
+	var k: Dictionary = _known[key]
+	if not said.get("ok") is bool or not line_script.is_plain(said):
+		_note("An answer wasn't plain data.")
+		said = {"ok": true} if said.get("ok") is bool and said.ok else no("no", "This doesn't work.")
+	k.answers[n] = said.duplicate(true)
+	while k.answers.size() > MOST_KEPT:
+		k.answers.erase(k.answers.keys()[0])
+	_send_answer(key, n)
+
+
+func _send_answer(key: String, n: int) -> void:
+	for peer in _lines:
+		if _lines[peer].key == key:
+			if not _lines[peer].line.put(line_script.FIRST, {"m": "answer", "n": n, "answer": _known[key].answers[n]}):
+				_lines[peer].line.put(line_script.FIRST, {"m": "answer", "n": n, "answer": {"ok": _known[key].answers[n].ok, "code": "no", "why": "The answer was too long."}})
+			for board in _lines[peer].wants:     # what was done shows at once
+				_lines[peer].wants[board].due = 0.0
+
+
+static func _count(v) -> int:
+	return int(v) if (v is float or v is int) and v >= 0 and v < 4000000000.0 and v == floorf(v) else 0
+
+
+# --- Boards ----------------------------------------------------------------------------------------
+
+# One board for each window in a frame, the one that has waited longest. On a slow line there are fewer, never old ones.
+func _show(seconds: float) -> void:
+	for peer in _lines.keys():
+		if not _lines.has(peer):
+			continue
+		var l: Dictionary = _lines[peer]
+		var turn := ""
+		for board in l.wants:
+			l.wants[board].due -= seconds
+			if _boards.has(board) and l.wants[board].due <= 0.0 and (turn == "" or l.wants[board].due < l.wants[turn].due):
+				turn = board
+		if turn == "" or not l.line.has_room():
+			continue
+		l.wants[turn].due = _boards[turn].every
+		var who := _who(l.key)
+		if who.is_empty():
+			continue
+		var may: bool = not _boards[turn].may.is_valid() or _boards[turn].may.call(who) == true
+		var now = _boards[turn].from.call(who) if may else {}
+		if not _on:
+			return
+		if _lines.has(peer) and is_same(_lines[peer], l) and l.wants.has(turn) and now is Dictionary:
+			_send_board(l, turn, now, may)
+
+
+# Only what is different from what this window has.
+func _send_board(l: Dictionary, board: String, now: Dictionary, may: bool) -> void:
+	var w: Dictionary = l.wants[board]
+	var k: Dictionary = _known[l.key]
+	var set_ := {}
+	var less := {}                       # key -> fields that are gone
+	var out := []
+	for key in w.sent.keys():
+		if not now.has(key):
+			out.append(key)
+	for key in now:
+		var new = now[key]
+		if not w.sent.has(key):
+			set_[key] = _own(new)
+			continue
+		var old = w.sent[key]
+		if typeof(old) == typeof(new) and old == new:
+			continue
+		if not old is Dictionary or not new is Dictionary:
+			set_[key] = new.duplicate(true) if new is Array else _own(new)
+			continue
+		var fields := {}
+		for f in new:
+			if not old.has(f) or typeof(old[f]) != typeof(new[f]) or old[f] != new[f]:
+				fields[f] = _own(new[f])
+		var lost: Array = old.keys().filter(func(f): return not new.has(f))
+		if not fields.is_empty():
+			set_[key] = fields
+		if not lost.is_empty():
+			less[key] = lost
+	var but: Array = k.open.keys()
+	if set_.is_empty() and less.is_empty() and out.is_empty() and w.n == k.last and w.but == but and w.may == may:
+		return
+	var message := {"m": "board", "board": board, "n": k.last}
+	for x in [["set", set_], ["less", less], ["out", out], ["but", but]]:
+		if not x[1].is_empty():
+			message[x[0]] = x[1]
+	if not may:
+		message["may"] = false
+	if not l.line.put(line_script.BOARDS, message):
+		return _note("The board \"%s\" couldn't be sent: no plain data, or too much." % board)
+	w.n = k.last
+	w.but = but
+	w.may = may
+	for key in out:
+		w.sent.erase(key)
+	for key in less:
+		for f in less[key]:
+			w.sent[key].erase(f)
+	for key in set_:
+		if w.sent.get(key) is Dictionary and set_[key] is Dictionary:
+			w.sent[key].merge(set_[key], true)
+		else:
+			w.sent[key] = _own(set_[key])
+
+
+static func _own(v):
+	return v.duplicate(true) if v is Dictionary or v is Array else v
+
+
+func _note(text: String) -> void:
+	if log_line.is_valid() and not _said.has(text) and _said.size() < 100:
+		_said[text] = true
+		log_line.call(text)

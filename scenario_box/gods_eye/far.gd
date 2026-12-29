@@ -35,6 +35,7 @@ var words_list := {}
 var settings: RefCounted
 var home := ""
 var key := func() -> String: return ""
+var own_side := func() -> String: return ""        # the side of whoever sits here, "" without a team
 var number_of := func(_unit) -> int: return 0      # `number_of` and `unit` in game/wire.gd
 var unit := func(_number: int): return null
 var words := func(text) -> String: return str(text)     # `words` of the reader of this scenario
@@ -333,6 +334,7 @@ func _ask(what: String, with: Dictionary, message: Dictionary) -> void:
 func _send(mark: Dictionary) -> void:
 	mark["number"] = way.ask(mark.what, mark["with"], func(answer: Dictionary) -> void: _answered(mark, answer))
 	_asked[mark.number] = mark
+	_say_what_waits()
 
 
 func _answered(mark: Dictionary, answer: Dictionary) -> void:
@@ -508,7 +510,7 @@ func _tell_picture(anew: bool) -> void:
 	_next_picture = PICTURE_EVERY
 	_anew = false
 	_picture = _pieces.join(_parts, units.where)
-	_picture.merge({"chosen": _chosen, "undo": _mine.undo.get("text", ""), "redo": _mine.redo.get("text", ""), "alone": _mine.alone, "inside": _inside, "window": _window, "meanwhile": meanwhile,
+	_picture.merge({"own_side": own_side.call(), "chosen": _chosen, "undo": _mine.undo.get("text", ""), "redo": _mine.redo.get("text", ""), "alone": _mine.alone, "inside": _inside, "window": _window, "meanwhile": meanwhile,
 		"rights": {"on": _mine.on, "why": _mine.why, "may": _mine.may, "alone": _mine.alone}, "kinds": units.cards()}, true)
 	_picture.off.merge(off)
 	var message := {"m": "picture", "picture": _picture, "anew": anew}
@@ -516,15 +518,15 @@ func _tell_picture(anew: bool) -> void:
 	_tell_view(message)
 
 
-## {"m": "waits", "count", "slow", "open", "behind", "of": [{"n", "action"}]}: what the battle hasn't answered for longer than a
-## moment, whether that is unusually long, whether the line is there, and whether this window's own game still lacks somebody.
-## Said when it changes. The view can show what will stand there.
+## {"m": "waits", "of": [{"n", "action"}], "count", "slow", "open", "behind"}: everything that isn't done yet, so that the view can
+## show at once what will stand there, how much of it takes longer than a moment, whether that is unusually long, whether the
+## line is there, and whether this window's own game still lacks somebody. Said when it changes.
 func _say_what_waits() -> void:
 	var late := _asked.values().filter(func(a: Dictionary) -> bool: return _clock - a.since > SOON)
 	var state: Dictionary = way.state()
 	var now := {"m": "waits", "count": late.size(), "slow": state.get("slow", false) == true or late.any(func(a: Dictionary) -> bool: return _clock - a.since > SLOW), "open": state.open, "behind": units.behind(),
-		"of": late.map(func(a: Dictionary) -> Dictionary: return {"n": a.n, "action": a.action})}
-	if now == _said_waiting or _said_waiting.is_empty() and late.is_empty() and state.open and not now.behind:
+		"of": _asked.values().map(func(a: Dictionary) -> Dictionary: return {"n": a.n, "action": a.action})}
+	if now == _said_waiting or _said_waiting.is_empty() and _asked.is_empty() and state.open and not now.behind:
 		return
 	_said_waiting = now
 	told.emit(now)

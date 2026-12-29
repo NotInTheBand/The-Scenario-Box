@@ -28,6 +28,7 @@ var _field
 var _maps                        # maps.gd
 var _war
 var _teams_of: Callable
+var _load_part: Callable
 var _eye_script: GDScript
 var _troops_script: GDScript     # null where there is no game to show anybody, as in the World Editor program
 var _ghosts_script: GDScript
@@ -80,9 +81,17 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 	_aside = aside_script.new()
 	land = land_script.new()
 	land.setup(_field, map_data, houses_script.new(), props_script.new())
-	var surface_script = load_part.call("game/surface.gd")
-	var country_script = load_part.call("game/country.gd")
-	if "surface" in land and surface_script is GDScript and country_script is GDScript:          # the World Editor's land has none
+	_load_part = load_part
+	return true
+
+
+## Only this view needs it, so it isn't loaded before the main menu.
+func _add_surface() -> void:
+	if not "surface" in land or land.surface != null:          # the World Editor's land has none
+		return
+	var surface_script = _load_part.call("game/surface.gd")
+	var country_script = _load_part.call("game/country.gd")
+	if surface_script is GDScript and country_script is GDScript:
 		land.surface = surface_script.new()
 		land.surface.field = _field
 		land.surface.map_data = map_data
@@ -90,7 +99,6 @@ func setup(load_part: Callable, field_, map_data_, teams_of: Callable, maps) -> 
 		land.surface.fields = _maps.fields
 		land.surface.country = country_script.new()
 		land.surface.country.setup(_field.script)
-	return true
 
 
 func _ready() -> void:
@@ -178,6 +186,7 @@ func start(message: Dictionary) -> void:
 	var why := _why_not(message)
 	if why != "":
 		return _problem(why)
+	_add_surface()
 	is_ = Is.LOADING
 	_survey = message.get("survey", {}) if message.get("survey") is Dictionary else {}
 	_hills_wait = false

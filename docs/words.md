@@ -2082,7 +2082,7 @@ An example: `"radio": {"take_over": true, "hide_widget": false, "station": "nigh
 
 ## Gods Eye View
 
-Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. A role can have a `gods_eye` of its own, see [Seats](#seats). In a lobby it is off until the host switches it on, and everybody in it is asked before the match.
+Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it. `"gods_eye": "no"` forbids it, and a list allows only these parts. A role can have a `gods_eye` of its own. In a lobby the host switches it on, and everybody is asked before the match.
 
 | Part | What the host can do with it |
 | --- | --- |

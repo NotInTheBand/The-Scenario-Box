@@ -909,15 +909,17 @@ Name only files the maker has. Texts must do without sound.
 
 ## Roles
 
-A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on any sides, other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
+A seat is a player's role: a character, a class, a faction. Give each something only it can do. At most 10 people play, on any sides. Other roles go to `if_empty` (`"ai"`, `"leave_out"`, another seat).
 
 ```json
-"seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "kind": "Character", "about": ["He lost this ridge last winter."], "person": "riker",
+"seats": { "riker": { "side": "west", "name": "Cmdr. Riker", "about": ["He lost this ridge last winter."], "person": "riker",
   "troops": "Two squads", "wins": "The ridge is yours", "strong": "Holding ground", "weak": "Armour", "if_empty": "ai",
   "choices": { "brings": { "name": "Riker brings", "value": "brings", "of": { "medic": { "name": "A medic" }, "sappers": { "name": "Engineers" } } } } } }
 ```
 
-A choice needs a value with the same words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer, and events ask with `{ "value": "brings", "equals": "sappers" }`. No goal may need such a group.
+Its value has these words: `"brings": { "type": "word", "start": "medic", "of": ["medic", "sappers"] }`. A group with `"with": { "brings": "sappers" }` is only there after that answer. Events can ask for it. No goal may need such a group.
+
+**A game master** has no `side`: `"god": { "name": "God", "gods_eye": "yes" }`.
 
 **Against each other:** 2 to 6 sides with `"led_by": "players"`. Each goal and `end` then needs a `"side"`. A side wins once its goals are done, or as the last one left: who fails or has no men is out. Give `card`, `mark` and `look` a `"to"`, talks `heard_by`, questions `asked`, or enemies see them.
 
@@ -1213,7 +1215,7 @@ An example: `"radio": {"take_over": true, "hide_widget": false, "station": "nigh
 
 ### Gods Eye View
 
-Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it without saying so. `"gods_eye": "no"` forbids it, and a list allows only these parts. In a lobby it is off until the host switches it on, and everybody in it is asked before the match.
+Gods Eye View: whoever plays alone, or the host of a lobby, can change the running battle from above. Every scenario allows it. `"gods_eye": "no"` forbids it, and a list allows only these parts. A role can have a `gods_eye` of its own. In a lobby the host switches it on, and everybody is asked before the match.
 
 | Part | What the host can do with it |
 | --- | --- |

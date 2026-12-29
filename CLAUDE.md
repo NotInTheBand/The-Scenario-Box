@@ -367,6 +367,18 @@ Our mod Defilade - Radio plays everything that is heard of the Box (the user's d
 - `dev/with_radio.gd` lets the editor's tries play through the real Radio, without the game: `godot --path dev/editor -- --only=music_queue --radio=<its folder defilade_radio>`.
 - After a change run `dev/tests/heard.gd` and `dev/tests/radio.gd`, and `dev/screens` with `--only=no_radio`. Nothing of it was tried in the real game yet (December 2026).
 
+## Dismount
+
+Our mod Dismount shows who sits in a vehicle and lets men out one by one. The Box requires it, and each scenario has a switch for it, `"dismount": true`, **off by default** (the user's decisions, 29 December 2026).
+
+- `game/dismount.gd` is the only file that knows Dismount. It asks through DefiladeSE's events and uses only what `docs/for-mods.md` in Dismount's repository promises.
+- `_keep_dismount` in `main.gd` says in every frame how it is to be: at rest in a scenario without the switch and in the walk view, only for what this player leads in one with it, and as the player has it outside of scenarios. Every way out ends there or in `let_go`.
+- Whose a vehicle or man is comes from `may_choose` in `battle.gd`, and for a joined player from the one in `online/gods_eye.gd`. Never answer that a second time.
+- **Never `depends` in `mod.json`,** always `requires`: DefiladeSE doesn't load a mod whose `depends` is missing, and then nobody would tell the player what is wrong. Radio goes into the same list later.
+- Without it everything can be played. `know_dismount` in `screens.gd` says what is missing, with the sheet of Radio (`no_radio.gd`, `of`).
+- Once it has a page on Nexus Mods, its address goes into `PAGE`.
+- After a change run `dev/tests/dismount.gd`, and `dev/screens` with `--only=no_dismount`. With `--door=<its folder dismount>` the test uses the real `door.gd`. Nothing of it was tried in the real game yet (December 2026).
+
 ## Our mod manager
 
 - `docs/manager.md` has the files that go between the Box and the manager, and the rules for tips about it. Keep it true: the manager's `scenarios.rs` reads and writes the same files.

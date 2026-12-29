@@ -24,6 +24,7 @@
       "home_crates_2": { "kind": "crates", "at": [988, -16], "seed": 6 }
     }
   },
+  "dismount": true,
   "sides": {
     "west": { "led_by": "players" },
     "east": { "led_by": "story" }

@@ -1190,7 +1190,7 @@ func _line(message: Dictionary) -> Dictionary:
 # Without `to` it is meant for this player: whoever sent it has looked already.
 func _sign(message: Dictionary) -> void:
 	var to := str(message.get("to", ""))
-	if _signs == null or not (_is_above() or to in ["", "everyone", _side(), str(_play.get("seat", ""))]):
+	if _signs == null or not (on_no_side() or to in ["", "everyone", _side(), str(_play.get("seat", ""))]):
 		return
 	var who := str(message.get("who", ""))
 	if message.get("on") != true:

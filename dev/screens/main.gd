@@ -1500,6 +1500,11 @@ func _role_from_above() -> void:
 		_check("from above it is only over", screens._ending.ending.result == "over" and _reads(words["end.over_for_all"]) and x[1] in screens._ending.ending.why)
 		await _shot("20-end-only-from-above-%d" % x[0].size())
 		screens.end_scenario()
+	for seat in ["god", "first"]:
+		screens.begin_scenario({data = data, people = {}, seat = seat, alone = true})
+		screens.show({m = "sign", who = "ben", name = "Ben", on = true, to = "east"})
+		_check("signs of the other side, as %s" % seat, screens._signs._signs.is_empty() == (seat == "first"))
+		screens.end_scenario()
 
 
 # A battle that the maker started from the editor: a bar with the way back, also at the end.

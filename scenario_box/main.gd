@@ -15,6 +15,7 @@ const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_
 const EYE_IN := ["gods_eye", "screens/gods_eye"]
 const LOADS_FOR := 6        # milliseconds in a picture, for what is loaded at the main menu
 const IDLE_FOR := 1.0       # seconds without mouse or keys on the page, until the editor's parts are loaded ahead
+const OPENS_FOR := 20.0     # seconds that Gods Eye View is tried by itself, for a role on no side
 const KEY := KEY_F7        # opens the page when the button can't be put into the menu
 
 var api
@@ -49,7 +50,7 @@ var _parts := {}
 var _playing := {}         # the entry that is being played
 var _next := {}                   # where "Next" on the closing screen leads, from `next_mission` in library.gd
 var _reader: RefCounted
-var _to_above := false     # the battle that comes begins in Gods Eye View
+var _to_above := 0.0       # how many seconds longer it tries to open Gods Eye View by itself
 var _to_start := {}        # the start that waits until its pack is checked
 var _to_choose := []       # pack and scenario that the manager asked for, until they are in the list
 var _unknown := {}
@@ -417,8 +418,8 @@ func _process(seconds: float) -> void:
 	if _next_wish <= 0.0:
 		_next_wish = 1.0
 		_hear_manager()
-	if _to_above and battle.is_ == battle.Is.RUNNING and eye != null and eye.rights != null:
-		_go_above()
+	if _to_above > 0.0 and battle.is_ == battle.Is.RUNNING and eye != null and eye.rights != null:
+		_go_above(seconds)
 	if screens.together_is_open() and menu.menu_is_back():
 		screens.close_together()
 	if screens.page_is_open() and menu.menu_is_back():
@@ -621,6 +622,7 @@ func _input(event: InputEvent) -> void:
 			return
 	if not eye.is_open() and eye_card != null and eye.skirmish.is_far():
 		return eye_card.tell(eye.skirmish.look_far())
+	_to_above = 0.0
 	eye.toggle(event.shift_pressed)
 
 
@@ -1481,7 +1483,7 @@ func _told(message: Dictionary) -> void:
 			return
 	if message.m in ["ready", "continued"]:
 		var role: Dictionary = battle.scenario().get("seats", {}).get(str(_playing.get("seat", "")), {})
-		_to_above = not _playing.has("guest") and role.has("gods_eye") and role.get("side", "") == ""
+		_to_above = OPENS_FOR if not _playing.has("guest") and role.has("gods_eye") and str(role.get("side", "")) == "" else 0.0
 	if message.m == "end" and _was_helped():
 		message = message.merged({"helped": true})
 		if online != null and online.is_playing() and not online.helped_by().is_empty():
@@ -1493,12 +1495,18 @@ func _told(message: Dictionary) -> void:
 		_note("The screens don't know the message \"%s\"." % message.m)
 
 
-# Whoever has a role that is on no side has nothing else to do in the battle, so it begins up there.
-func _go_above() -> void:
-	_to_above = false
-	if not eye.is_open() and eye.rights.now().on:
+# Whoever has a role that is on no side has nothing else to do in the battle, so it begins up there. What keeps it from
+# opening is only said if it goes on, and a key press goes first, as `open_by_itself` in gods_eye/far.gd does for a joined window.
+func _go_above(seconds: float) -> void:
+	var before := _to_above
+	_to_above -= seconds
+	if eye.is_open():
+		_to_above = 0.0
+	elif ceili(_to_above) < ceili(before) or before == OPENS_FOR:          # at once, then every second
 		var why: String = eye.open()
-		if why != "":
+		if why == "":
+			_to_above = 0.0
+		elif _to_above <= 0.0:
 			screens.tell_briefly(why)
 
 

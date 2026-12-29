@@ -69,7 +69,11 @@ func test_wishes() -> void:
 	for w in [{"what": "lobbies", "at": begun - 1}, {"what": "find", "at": begun - 2}]:
 		put("wish.json", w)
 		is_true(l.wish() == {"what": w.what}, "wish: %s" % w)
-	for w in [{"what": "find", "at": now() - 700}, {"what": "find"}, {"what": "quit", "at": now()}, {"what": "scenario", "pack": 1, "scenario": "s", "at": now()}, {"what": ["find"], "at": now()}, "nonsense", "x".repeat(70000)]:
+	for t in [[true, true], [false, false], ["yes", false], [null, false]]:
+		begun -= 3
+		put("wish.json", {"what": "edit", "pack": "p", "scenario": "s", "mine": t[0], "at": begun})
+		is_true(l.wish() == {"what": "edit", "pack": "p", "scenario": "s", "mine": t[1]}, "edit: %s" % [t])
+	for w in [{"what": "edit", "pack": "p", "at": now()}, {"what": "find", "at": now() - 700}, {"what": "find"}, {"what": "quit", "at": now()}, {"what": "scenario", "pack": 1, "scenario": "s", "at": now()}, {"what": ["find"], "at": now()}, "nonsense", "x".repeat(70000)]:
 		put("wish.json", w)
 		is_true(l.wish() == {}, "not a wish: %s" % str(w).left(60))
 

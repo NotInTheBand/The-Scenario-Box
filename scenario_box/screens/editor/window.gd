@@ -1175,7 +1175,7 @@ var _then := Callable()
 func _open_now(folder: String, name: String, copy: bool, kept := {}) -> bool:
 	var scenario: Dictionary = files.open(folder, name)
 	if scenario.is_empty():
-		ask_people(_say("open.broken"), files.why, [[_say("close"), Callable()]])
+		ask_people(_say("open.broken"), _say("open.gone") if files.why == "unreadable" else files.why, [[_say("close"), Callable()]])
 		return false
 	if copy:
 		files.make_copy(scenario)

@@ -41,7 +41,7 @@ func want_tips(yes: bool) -> void:
 	_write("tips.json", {"on": yes})
 
 
-## What the player asked for in the manager, once: {"what": "scenario", "pack", "scenario"}, {"what": "lobbies"} or {"what": "find"}. {} for nothing.
+## What the player asked for in the manager, once: {"what": "scenario", "pack", "scenario"}, {"what": "edit", "pack", "scenario", "mine"}, {"what": "lobbies"} or {"what": "find"}. {} for nothing.
 func wish() -> Dictionary:
 	if not FileAccess.file_exists(home.path_join("wish.json")):
 		return {}
@@ -56,6 +56,8 @@ func wish() -> Dictionary:
 		return {"what": w.what}
 	if w.get("what") == "scenario" and w.get("pack") is String and w.get("scenario") is String:
 		return {"what": "scenario", "pack": w.pack, "scenario": w.scenario}
+	if w.get("what") == "edit" and w.get("pack") is String and w.get("scenario") is String:
+		return {"what": "edit", "pack": w.pack, "scenario": w.scenario, "mine": w.get("mine") is bool and w.mine}
 	return {}
 
 

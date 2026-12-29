@@ -559,6 +559,9 @@ func _hear_manager() -> void:
 					_to_choose = [place.folder, wish.scenario]
 					_choose_wanted()
 					break
+		"edit":
+			menu.open()
+			_edit_wanted(wish)
 		"lobbies":
 			menu.open()
 			_said({"m": "together"})
@@ -566,6 +569,15 @@ func _hear_manager() -> void:
 			# Steam does one search at a time, and a new one ends the last. So only while the game isn't after a lobby itself.
 			if online.look() == "" and online.lobby.why_not() == "":
 				online.hear({"m": "find"})
+
+
+# A mission of the player's own can have the same id as the mod they made of it, so the manager says which one is meant.
+# Anything else opens as a copy. Without it the page stays, which shows what there is.
+func _edit_wanted(wish: Dictionary) -> void:
+	for place in _folders():
+		if library.id_of(place.folder) == wish.pack and place.get("mine", false) == wish.mine:
+			_said({"m": "edit", "pack": place.folder, "scenario": wish.scenario, "copy": not wish.mine})
+			return
 
 
 func _online_window(message: Dictionary) -> void:

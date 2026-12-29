@@ -22,8 +22,23 @@ Times are seconds since 1970.
 A wish is one of these. None of them starts a battle, joins a lobby or takes away a window that is open:
 
 - `{"what": "scenario", "pack": "<id>", "scenario": "<name>", "at": ...}` opens the Scenarios page with this one chosen.
+- `{"what": "edit", "pack": "<id>", "scenario": "<name>", "mine": true, "at": ...}` opens this one in the editor. `mine` means the one in the player's own missions, which can have the same id as the mod they made of it. Anything else opens as a copy, and its files stay as they are. If it isn't there, the Scenarios page opens.
 - `{"what": "lobbies", "at": ...}` opens the window for playing together.
 - `{"what": "find", "at": ...}` searches once for lobbies. Steam does one search at a time and a new one ends the last, so it waits until neither the game nor our window can be in the middle of one.
+
+## The World Editor
+
+The manager can also start the [World Editor](world-editor.md) with a scenario, without the game:
+
+```
+<program> -- --data=<Defilade's folder for user data> --pack=<folder of the pack> --scenario=<name>
+```
+
+`--data` makes sure that both look in the same place, so what is saved there shows up in the manager's list. It counts only if it ends in `Godot/app_userdata/Defilade` and is there. A pack in `scenario_box/mine` below it is worked on itself, every other one as a copy.
+
+The player shows the manager where the program is. We leave no note of it, because any mod could write another program into that.
+
+## Lobbies
 
 `lobbies.json`: `{"rules": 1, "at": ..., "lobbies": [...]}`. Each lobby has `title`, `about`, `minutes`, `people`, `seats`, `versus`, `state`, `locked`, `same_game`, `have` (the scenario is here already) and `needs` (`[{"id", "page"}]`, `page` is the mod's number on Nexus Mods or 0). Lobbies for invited players aren't in it, and neither are names of people or Steam's numbers.
 

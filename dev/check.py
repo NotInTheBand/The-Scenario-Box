@@ -67,7 +67,7 @@ def every_check():
     for name, scene, seconds in (("screens, large and long", [], 90), ("screens together, large and long", ["together.tscn"], 90), ("screens, our missions, large and long", ["shipped.tscn"], 60)):
         out.append(Check(name, [GODOT, "--path", str(HOME / "dev/screens"), *scene, *hard], seconds, window=True))
     # In parts, because all of it at once came close to its 300 seconds on GitHub's computers. None is quick.
-    for name, part, seconds in (("world editor window", "rest", 130), ("world editor, side by side", "beside", 75), ("world editor, small and large maps", "sizes", 45)):
+    for name, part, seconds in (("world editor window", "rest", 130), ("world editor, side by side", "beside", 75), ("world editor, from the manager", "manager", 15), ("world editor, small and large maps", "sizes", 45)):
         out.append(Check(name, [sys.executable, str(HOME / "dev/world_editor.py"), f"--only={part}"], seconds, window=True))
     out.append(Check("download", [sys.executable, str(HOME / "pack.py"), "--try"], 5))
     return out

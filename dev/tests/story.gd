@@ -4285,3 +4285,18 @@ func test_a_goal_for_somebody_who_died_before() -> void:
 	p.run(5)
 	same(p.shown("goal").filter(func(m): return m.goal == "ben").size(), 0, "nobody hears of it")
 	same(p.shown("end").map(func(m): return m.ending), ["won"], "the mission can still be won")
+
+
+## What only the dead could do doesn't count, also if it is asked of a whole side.
+func test_what_a_dead_side_can_still_do() -> void:
+	var late := {"late": {"side": "west", "units": ["rifles"], "at": "farm", "waits": true, "seat": "one"}}
+	var goals := {"take": {"do": "take", "place": "hill", "text": "Take"}, "hold": {"do": "hold", "place": "hill", "for": "1:00", "text": "Hold"}, "go": {"do": "reach", "place": "hill", "text": "Go"}}
+	for when in [{"done": "take"}, {"done": "hold"}, {"done": "go"}, {"holds": "hill", "side": "west"}, {"enters": "hill", "who": "west"}, {"notices": "west"}]:
+		var p := play({"groups": late, "goals": goals, "ends_by": "goals", "events": {"help": {"when": when, "do": [{"send": "late"}]}}})
+		p.f.men("us", 0)
+		p.f.men("more", 0)
+		same(p.run(15).shown("end").map(func(m): return m.ending), ["lost"], "nobody is left who could do this: %s" % [when])
+	# The same for a goal to destroy a side, which stays open while more may come.
+	var q := play({"goals": {"all": {"do": "destroy", "group": "east", "text": "All"}}, "ends_by": "goals", "events": {"more": {"when": {"holds": "hill", "side": "east"}, "do": [{"send": "late"}]}}})
+	q.f.men("them", 0)
+	same(q.run(6).shown("end").map(func(m): return m.ending), ["won"], "dead men hold nothing, so nobody else comes")

@@ -3508,7 +3508,9 @@ func _may_be_done(can: Dictionary, n: String) -> bool:
 		return true
 	if g.do == "story" or (state == "waits" and not can.has("start " + n) and not can.has("done " + g.get("after", ""))):
 		return false
-	return _all_under(g.group).any(func(one): return _may_be_there(can, one)) if g.has("group") else true
+	if g.do == "keep_alive":
+		return true
+	return _somebody_may_be(can, g.group if g.has("group") else _side_of_goal(n))
 
 
 ## Whether an event may send this group, which isn't there or has nobody left.
@@ -3530,6 +3532,13 @@ func _may_be_there(can: Dictionary, n: String) -> bool:
 	return _may_come(can, n)
 
 
+## The same for whoever a condition can ask about: a group, a list or side, or a person. What can't be told, such as "$it", may be.
+func _somebody_may_be(can: Dictionary, who) -> bool:
+	if _m.groups.has(who) or _is_many(who):
+		return _all_under(who).any(func(n): return _may_be_there(can, n))
+	return not s.get("people", {}).has(who) or _person(who) != "dead"
+
+
 ## Whether this condition is true or may become true.
 func _may_be(can: Dictionary, c: Dictionary) -> bool:
 	_ahead -= 1
@@ -3548,13 +3557,15 @@ func _may_be(can: Dictionary, c: Dictionary) -> bool:
 	if c.has("after"):
 		return not c.has("since") or _m.events[c.since].runs > 0 or can.has("event " + c.since)
 	if c.has("enters"):
-		return not _m.groups.has(c.who) or _may_be_there(can, c.who)
+		return _somebody_may_be(can, c.who)
+	if c.has("holds"):
+		return _somebody_may_be(can, c.side)
 	for word in ["gone", "half", "alive", "men", "vehicles", "arrived"]:
 		if c.has(word):
 			return _all_under(c[word]).any(func(n): return _m.groups.has(n) and _may_be_there(can, n))
 	for word in ["notices", "shot_at", "low_ammo", "captured", "hears"]:
 		if c.has(word):
-			return not _m.groups.has(c[word]) or _may_be_there(can, c[word])
+			return _somebody_may_be(can, c[word])
 	if c.has("held") or c.has("vacant"):
 		var post: Dictionary = _m.posts[c.get("held", c.get("vacant"))]
 		return post.holder != "" or s.posts[c.get("held", c.get("vacant"))].held_by.any(func(x): return x == c.get("by", x) and not post.out.has(x) and _person(x) != "dead")

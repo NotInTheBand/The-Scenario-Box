@@ -4274,3 +4274,14 @@ func test_prisoners() -> void:
 		s.groups["held"] = {"side": s.sides.keys()[0], "units": ["rifles:2"], "at": s.places.keys()[0]}.merged(x[0], true)
 		o[1].check()
 		same(o[0].found.filter(func(f): return f.where.ends_with("groups.held.prisoner")).size(), x[1], "%s: %s" % [x[0], o[0].found.map(func(f): return f.text)])
+
+
+## Somebody died in an earlier mission of the campaign. The goal to keep them alive doesn't open, and mustn't stand in the way.
+func test_a_goal_for_somebody_who_died_before() -> void:
+	var gone := {"people": {"ben": {"name": "Ben", "soldier": true, "if_dead": "ann", "gone": true}}, "ends_by": "goals"}
+	var ben := {"do": "keep_alive", "person": "ben", "text": "Ben"}
+	var p := play(gone.merged({"goals": {"take": {"do": "take", "place": "hill", "text": "Take"}, "ben": ben}}))
+	p.f.places = {"west hill": 5}
+	p.run(5)
+	same(p.shown("goal").filter(func(m): return m.goal == "ben").size(), 0, "nobody hears of it")
+	same(p.shown("end").map(func(m): return m.ending), ["won"], "the mission can still be won")

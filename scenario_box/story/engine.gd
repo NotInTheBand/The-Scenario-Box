@@ -3084,6 +3084,8 @@ func _lasts(n: String) -> bool:
 
 func _open(n: String) -> void:
 	if s.goals[n].do == "keep_alive" and s.get("people", {}).get(s.goals[n].get("person", ""), {}).has("gone"):
+		_m.goals[n].state = "gone"           # they died in an earlier mission, so it counts for nothing, or nobody could win
+		_m.goals[n]["never_open"] = true
 		return
 	_m.goals[n].state = "open"
 	_wake("goal " + n)

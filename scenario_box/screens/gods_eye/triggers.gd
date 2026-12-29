@@ -53,6 +53,8 @@ var _live := {}                              # name -> what changes in its row w
 var _add: Button
 var _spots := []                             # what the battle shows of the draft
 var _names_one := false                      # somebody without a name gets one
+var _called := ""                            # the name somebody just got, until they are there
+var _called_for := ""                        # the blank they are meant for
 var _goes_on := false                        # something was written, so Enter may lead on to the next button
 var _had_keys := false                       # before the battle got them for a click
 var _writes_in := ""                         # the blank that the field for writing belongs to
@@ -707,11 +709,26 @@ func _name_somebody(to: VBoxContainer) -> void:
 	_written(to, "text", null, func(text: String) -> void:
 		_names_one = false
 		said.emit({"m": "act", "action": {"a": "person", "who": who, "name": text}})
-		var people: Dictionary = story.people() if story != null else {}
-		for n in people:
-			if people[n].here and people[n].name == text:
-				return _fill_blank(n)
-		fill(kit.picture))
+		_called = text
+		_called_for = _spot
+		if not _take_called():
+			fill(kit.picture))
+
+
+# In a window without the battle, whoever just got a name is there a moment later. By then the player may be at another blank.
+func _take_called() -> bool:
+	if _called == "" or story == null:
+		return false
+	if _spot != _called_for:
+		_called = ""
+		return false
+	var people: Dictionary = story.people()
+	for n in people:
+		if people[n].here and people[n].name == _called:
+			_called = ""
+			_fill_blank(n)
+			return true
+	return false
 
 
 func _choices(of: Array, now, done: Callable) -> HFlowContainer:
@@ -1001,6 +1018,8 @@ static func _can_change(event: Dictionary) -> bool:
 
 # What changes all the time, such as how long something still takes, goes into the rows that are there.
 func _refresh() -> void:
+	if _take_called():
+		return
 	var events: Dictionary = kit.picture.get("events", {})
 	for n in _live:
 		if not events.has(n):

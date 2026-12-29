@@ -24,12 +24,12 @@ const FITS_EVERY := 0.25
 const FITS_NEAR := 2.0                    # metres for which an answer about room still holds
 const ROOM_HOLDS := 1.0
 const AGAIN_WITHIN := 10.0                # that long a second press takes a step back although somebody changed it since
-const HERE_NOW := ["units", "control"]    # what this window can do so far. The rest needs the mission, see `story`
+const HERE_NOW := ["units", "control", "triggers", "effects", "messages"]      # what this window can do
 
 var way                                   # online/way_window.gd
-var battle: OurBattle                        # these three answer what the screens ask past the door
+var battle: OurBattle                     # these three answer what the screens ask past the door
 var units: OurUnits
-var story = null                          # triggers come later
+var story: OurStory
 var field: RefCounted                     # game/field.gd of this window
 var load_part: Callable
 var words_list := {}
@@ -89,6 +89,8 @@ func setup(way_, field_: RefCounted, land, load_part_: Callable, words_list_: Di
 	battle.land = land
 	units = OurUnits.new()
 	units.far = self
+	story = OurStory.new()
+	story.far = self
 	var sets = load_part.call("gods_eye/units.gd")
 	units.all_sets = sets.SETS if sets is GDScript else {}
 	way.board_changed.connect(_board_changed)
@@ -316,6 +318,7 @@ func _stop_looking() -> void:
 	_parts = {}
 	_picture = {}
 	units.forget()
+	story.forget()
 
 
 func _set_window(on: bool) -> void:
@@ -336,6 +339,8 @@ func hear(message: Dictionary) -> void:
 			_act(message)
 		"undo", "redo":
 			_take_back(message)
+		"call_go":
+			_go_to_call(message)
 		"close":
 			leave(message.get("all", false) == true)
 		"inside":
@@ -376,6 +381,19 @@ func _take_back(message: Dictionary) -> void:
 			with["anyway"] = true
 	_again = {}
 	_ask("eye." + message.m, with, message)
+
+
+# Somebody calls. Whoever is quicker goes there, and the battle says where that is.
+func _go_to_call(message: Dictionary) -> void:
+	var stay: bool = message.get("stay", false) == true
+	way.ask("eye.call_go", {"who": message.get("who", -1), "stay": stay}, func(answer: Dictionary) -> void:
+		var at = _pieces.like(answer.get("at"), "spot", _shown)
+		if not _open:
+			return
+		if answer.get("ok") != true:
+			told.emit({"m": "note", "who": [], "text": _why_of(answer)})
+		elif not stay and at != null:
+			_tell_view({"m": "go", "at": at}))
 
 
 func _ask(what: String, with: Dictionary, message: Dictionary) -> void:
@@ -629,6 +647,8 @@ func _notification(what: int) -> void:
 			battle.far = null
 		if units != null:
 			units.far = null
+		if story != null:
+			story.far = null
 
 
 # --- What stands for the battle -------------------------------------------------------------------
@@ -799,3 +819,84 @@ class OurUnits extends RefCounted:
 					out[what] = clampi(int(answer[what]), 0, 10000)
 			if far != null and far._open:
 				then.call(out))
+
+
+## What they ask of gods_eye/live_story.gd: this window's own copy of the scenario, with what changed since from the board.
+class OurStory extends RefCounted:
+	const ASK_EVERY := 1.0
+	const FORGETS_AFTER := 5.0                # seconds after which nobody looks at the reasons of a trigger any more
+	var far
+	var _why := {}                            # event -> {"lines", "asked", "waits"}
+
+	## Only to read.
+	func scenario() -> Dictionary:
+		var out: Dictionary = far._scenario.duplicate()
+		for part in ["groups", "places", "goals"]:
+			var own = far._scenario.get(part)
+			var all: Dictionary = own.duplicate() if own is Dictionary else {}
+			var now: Dictionary = far._parts.get(part, {})
+			for n in all.keys():
+				if not now.has(n) and part != "groups":      # who isn't there yet is on the board as waiting
+					all.erase(n)
+			for n in now:
+				if not all.has(n):
+					all[n] = now[n]
+			out[part] = all
+		if out.get("values") is Dictionary and out["values"].has("difficulty"):      # the reader adds it, not the maker
+			out["values"] = out["values"].duplicate()
+			out["values"].erase("difficulty")
+		out["events"] = events_of_the_scenario()
+		out["people"] = people()
+		for e in far._parts.get("events", {}).values():
+			for part in e.get("with", {}):
+				out[part] = out.get(part, {}).merged(e["with"][part], true)
+		return out
+
+	func events_of_the_scenario() -> Dictionary:
+		var own = far._scenario.get("events")
+		var out := {}
+		var now: Dictionary = far._parts.get("events", {})
+		for n in now:
+			var one = now[n].get("event", own.get(n) if own is Dictionary else null)
+			if one is Dictionary:
+				out[n] = one
+		return out
+
+	func waiting_groups() -> Dictionary:
+		var out := {}
+		var now: Dictionary = far._parts.get("waiting", {})
+		for n in now:
+			out[n] = now[n].name
+		return out
+
+	func people() -> Dictionary:
+		return far._parts.get("people", {}).duplicate(true)
+
+	## The battle knows why. While a screen goes on asking, so do we, and the last answer stands until then.
+	func why_not(n: String) -> Array:
+		for other in _why.keys():
+			if far._clock - _why[other].seen > FORGETS_AFTER:
+				_why.erase(other)
+		var one: Dictionary = _why.get_or_add(n, {"lines": [], "asked": -INF, "waits": false})
+		one["seen"] = far._clock
+		if not one.waits and far._clock - one.asked >= ASK_EVERY and far.way.state().open:
+			one.waits = true
+			one.asked = far._clock
+			far.way.ask("eye.why_not", {"event": n}, _is_known.bind(one))
+		return one.lines
+
+	func forget() -> void:
+		_why = {}
+
+	func _is_known(answer: Dictionary, one: Dictionary) -> void:
+		one.waits = false
+		if far == null or answer.get("ok") != true or not answer.get("why_not") is Array:
+			return
+		var lines := []
+		for c in answer.why_not.slice(0, 20):
+			if c is Dictionary and c.get("text") is String:
+				lines.append({"text": far._text(c.text), "met": c.get("met") == true, "have": _number(c.get("have")), "need": _number(c.get("need"))})
+		one.lines = lines
+
+	static func _number(v) -> Variant:
+		return float(v) if (v is int or v is float) and is_finite(v) else null

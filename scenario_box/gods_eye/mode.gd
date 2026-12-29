@@ -248,10 +248,19 @@ func hear_call(message: Dictionary) -> void:
 
 # `at`: where to, if the call has left the list meanwhile.
 func _go_to_call(who: int, stay := false, at := []) -> void:
-	at = take_call.call(who).get("at", at)
+	at = take(who).get("at", at)
 	if not at.is_empty() and not stay:
 		_tell_view({"m": "go", "at": at})
 	_next_picture = 0.0
+
+
+## Somebody looks after a player's call now: `by` is their name, "" for the host. {} if the call isn't there any more.
+func take(who: int, by := "") -> Dictionary:
+	var got: Dictionary = take_call.call(who, by) if take_call.get_argument_count() > 1 else take_call.call(who)
+	if not got.is_empty():
+		_next_picture = 0.0
+		desk.changed.emit()
+	return got
 
 
 # Back to leading the team, at once.
@@ -267,7 +276,7 @@ func _go_out() -> void:
 ## Back to leading the team. With the map in its own window the mode stays on, unless `all`.
 func leave(all := false) -> void:
 	if all or not (_window or _attended) or not _inside:
-		return close()
+		return close("", true)
 	_go_out()
 	told.emit({"m": "inside", "on": false})
 	_next_picture = 0.0
@@ -294,7 +303,8 @@ func attend(on: bool) -> String:
 
 
 ## The end of the mode. `why` is said to the player when it wasn't their own wish. Nothing here waits for a frame.
-func close(why := "") -> void:
+## `by_hand`: they left by themselves. Whoever leads no side then only watches, and hears how to come back up.
+func close(why := "", by_hand := false) -> void:
 	if not _open:
 		return
 	_open = false
@@ -308,7 +318,7 @@ func close(why := "") -> void:
 	_attended = false
 	_chosen = []
 	showed.emit(desk.anyone())
-	told.emit({"m": "closed", "why": why})
+	told.emit({"m": "closed", "why": why}.merged({"watch": true} if by_hand and own_side.call() == "" else {}))
 
 
 ## The key was pressed. With Shift it opens the map in its own window, or closes it.
@@ -571,7 +581,7 @@ func hear(message: Dictionary) -> void:
 func _set_window(on: bool) -> void:
 	_window = on
 	if not on and not _inside and not _attended:
-		return close()
+		return close("", true)
 	told.emit({"m": "window", "on": on})
 
 
@@ -685,7 +695,9 @@ func picture(anew := true, who := 0) -> Dictionary:
 			out.sides[g.side].vehicles += g.vehicles
 	if own and commander != null and not off.has("commander"):
 		out["commander"] = commander.state()
-	out["others"] = {} if not own else others.call(out.sides.values().reduce(func(sum, side): return sum + side.men + side.vehicles, 0))
+	out["others"] = others.call(out.sides.values().reduce(func(sum, side): return sum + side.men + side.vehicles, 0))
+	if not own:
+		out.others.erase("muted")              # the host's own business
 	if units != null and not off.has("units"):
 		if anew or _kinds.is_empty():
 			_kinds = units.kinds()

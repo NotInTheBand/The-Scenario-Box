@@ -6,6 +6,7 @@ extends RefCounted
 
 const OWN := 0
 const MOST_LOG := 60
+const OFF := 15.0           # metres from where somebody can be put. More than that is outside of the map
 const ENDS_RIDES := ["order", "own", "players", "board", "join", "split", "remove"]      # whoever is still riding in belongs to them then
 
 signal told(who: int, message: Dictionary)      # for one person at another window: closed, note. As news: "eye.closed", "eye.note"
@@ -21,6 +22,7 @@ var is_leader: Callable                   # (who) -> bool: decides what only one
 var seat_of_person: Callable              # (who) -> seat, for everybody but OWN
 var by_number := func(_number: int): return null                 # a number that is the same on every computer -> the man or vehicle
 var waits := func(_who: int): return false                         # whether what somebody led still waits for them, because their line has only just dropped (absent.gd)
+var changed_by := {}                       # who has changed something in this battle -> true, for the closing screen
 var clean := func(text: String, most: int) -> String: return text.left(most)      # parcel.shown
 
 var _actions: GDScript
@@ -72,6 +74,7 @@ func begin() -> void:
 	history.begin()
 	_asked = {}
 	_without = {}
+	changed_by = {}
 	log = []
 
 
@@ -177,6 +180,11 @@ func _hear(who: int, what: String, with: Dictionary) -> Dictionary:
 					or not mode.battle.scenario().get("sides", {}).has(with.side):
 				return _no("There is no such question.", "wrong")
 			return {"ok": true, "fits": mode.units.fits(with.units, with.side, with.at)}
+		"call_go":                 # a player's call for help: whoever is first looks after it
+			if not (with.get("who") is int or with.get("who") is float):
+				return _no("There is no such question.", "wrong")
+			var call_: Dictionary = mode.take(_whole(with.who), _name(who))
+			return {"ok": true, "at": call_.get("at", [])} if not call_.is_empty() else _no("Somebody else is looking after this call already.", "gone")
 		"idle":
 			return {"ok": true, "idle": mode.units.idle()} if mode.units != null and "units" in may.may else _no("There is no such question.", "wrong")
 		"why_not":
@@ -324,6 +332,8 @@ func act(who, action: Dictionary) -> Dictionary:
 	for right in _actions.rights_for(action):
 		if not right in may.may:
 			return _no("This battle doesn't allow that.", "not_yours")
+	if _is_off_the_map(action):
+		return _no("This place is outside of the map.")
 	if not who is String:
 		_asked.erase(who)
 	_begin(who)
@@ -338,6 +348,21 @@ func act(who, action: Dictionary) -> Dictionary:
 			mode.acted.emit(action)
 		mode._diary(action if done.ok else {"a": "many", "actions": action.actions.slice(0, done.good)}, done, _tag(who))
 	return done
+
+
+# Right at the edge the parts move it inwards a little by themselves.
+func _is_off_the_map(action: Dictionary) -> bool:
+	if action.a == "many":
+		return action.actions.any(_is_off_the_map)
+	var field = mode.battle.field
+	for key in ["at", "from", "against"]:
+		var at = action.get(key)
+		if at is Array and field.has_method("inside"):
+			var there := Vector3(at[0], 0, at[1])
+			var off: Vector3 = (there - field.inside(there)).abs()
+			if maxf(off.x, off.z) > OFF:
+				return true
+	return false
 
 
 func _begin(who) -> void:
@@ -432,6 +457,7 @@ static func _no(why: String, code := "no") -> Dictionary:
 
 # For the log that everybody with the mode reads.
 func _write_down(done: Dictionary, who) -> void:
+	changed_by[OWN if who is String else who] = true
 	if done.get("text", "") != "":
 		mode.was_used()
 		_say_in_log(done.text, who)

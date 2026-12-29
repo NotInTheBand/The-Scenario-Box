@@ -580,7 +580,7 @@ func _fill_room() -> void:
 	if not guests.is_empty() and not v.running:
 		counts.append(look.say("together.all_ready") if late.is_empty() else look.say("together.waits_you") if late.any(func(p): return p.me) else look.say("together.waits_one" if late.size() == 1 else "together.waits_more", {"name": late[0].name, "count": late.size() - 1}))
 	_parts.corner[0].text = "   ·   ".join(counts)
-	_put("people", [v.people, v.seats, v.running, v.may_pick, v.role, v.eye.on.is_empty(), v.eye.get("who", []), roles.chosen], func(box: Control) -> void: _people(box, v))
+	_put("people", [v.people, v.seats, v.running, v.get("begun", false), v.may_pick, v.role, v.eye.on.is_empty(), v.eye.get("who", []), roles.chosen], func(box: Control) -> void: _people(box, v))
 	_put("briefing", v.get("can_brief", false), func(box: Control) -> void:
 		if v.get("can_brief", false):
 			var read: Button = look.button(look.say("together.briefing"))
@@ -720,8 +720,8 @@ func _fill_role() -> void:
 	var s: Dictionary = roles.named(v, _role)
 	_parts.title[0].text = look.plain(s.name)
 	_put("others", [v.seats, _role], func(box: Control) -> void: roles.page_left(box, v, s))
-	_put("role", [s, v.may_pick, v.running, roles.state()], func(box: Control) -> void: roles.page(box, v, s))
-	_put("go", [s, v.may_pick, v.running, roles.state()], func(box: Control) -> void: roles.page_foot(box, v, s))
+	_put("role", [s, v.may_pick, v.running, v.get("begun", false), roles.state()], func(box: Control) -> void: roles.page(box, v, s))
+	_put("go", [s, v.may_pick, v.running, v.get("begun", false), roles.state()], func(box: Control) -> void: roles.page_foot(box, v, s))
 
 
 func _to_lobby() -> void:

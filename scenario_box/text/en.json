@@ -1785,6 +1785,8 @@
   "together.other_roles": "Other roles",
   "together.to_lobby": "Back to the lobby",
   "together.take_role": "Take this role",
+  "together.sit_later": "After this match",
+  "together.take_later": "Take it after this match",
   "together.is_yours": "This is your role",
   "together.has_it": "{name} has this role",
   "together.scenario": "The scenario",

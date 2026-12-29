@@ -425,6 +425,13 @@ func _guest() -> void:
 	_press_on("go_in")
 	_check("into the battle again", said == [{"m": "go_in"}])
 	v = v.duplicate(true)
+	v.begun = true
+	v.seats[1].merge({"who": "", "free": true, "mine": false, "full": false, "for_host": false}, true)
+	screens.tell_together({"m": "room", "view": v})
+	await _wait(0.1)
+	_check("while the match runs, a free role is for the time after it", _shows_button(words["together.sit_later"]) and not _shows_button(words["together.sit"]))
+	await _shot("9b-role-after-match")
+	v = v.duplicate(true)
 	v.door = true
 	screens.tell_together({"m": "room", "view": v})
 	await _shot("10-guest-password")

@@ -313,6 +313,8 @@ func _take_notes(message: Dictionary) -> bool:
 	if why == "" and story.start.get("scenario") != _start.scenario:
 		why = "The story in this save is damaged."
 	if why == "":
+		why = _with_live(story.from.engine)
+	if why == "":
 		# Who isn't in the scenario can't be placed, and nobody has more men than it gives them.
 		for n in story.from.groups:
 			var on: String = story.from.groups[n]["in"]
@@ -480,7 +482,7 @@ func _take_level() -> void:
 
 # From empty ground to "ready".
 func _set_up(run: int) -> void:
-	_s = _written.duplicate(true)
+	_bring_in(_noted.from.engine.get("live", {}) if not _noted.is_empty() else {})
 	told.emit({"m": "loading", "part": "works", "share": 0.6})
 	var changed: Array = await land.lay(_s.map, _teams, func(share): told.emit({"m": "loading", "part": "works", "share": 0.6 + 0.2 * share}))
 	if run != _run:
@@ -511,7 +513,9 @@ func _set_up(run: int) -> void:
 	if "fog" in _s.get("needs", []):
 		field.fog_on()
 	_engine = engine_script.new()
-	_engine.setup(_s, self, _engine_start())
+	_engine.setup(_s if _noted.is_empty() else _written, self, _engine_start())
+	if not _noted.is_empty():
+		_engine.live_from_save(from.engine.get("live", {}))
 	_engine.hear({"m": "placed", "missing": short})
 	for message in _seats:
 		_engine.hear(message)
@@ -614,7 +618,7 @@ func _begin_in_the_middle(from: Dictionary) -> void:
 		people.protect(p, from.protected[p])
 	is_ = Is.RUNNING
 	_look_at_own()
-	told.emit({"m": "continued", "clock": _clock, "said": from.get("said", []), "above": {}})
+	told.emit({"m": "continued", "clock": _clock, "said": from.get("said", []), "above": _noted.get("above", {})})
 	for message in _engine.picture():
 		_pass_on(message)
 	ticked.emit(_clock)
@@ -1271,11 +1275,8 @@ func save(place: String) -> void:
 # Everything a save in notes has. Where every man stood, what is broken and how much ammunition is left isn't in there.
 func _write_notes(place: String, states: Dictionary) -> String:
 	var engine: Dictionary = _engine.save()
-	var live = engine.get("live", {})
-	if live is Dictionary and live.values().any(func(x): return (x is Dictionary or x is Array) and not x.is_empty()):
-		return "The battle was changed in Gods Eye View, and this scenario can't be saved with that."
 	return saves.write_notes({"id": str(_start.get("id", "")), "title": _reader.words(_s.get("title", _s.name)), "print": saves.print_of(_written), "start": _start_to_save(),
-		"clock": _clock, "from": _moment(engine), "states": states, "seats": engine.seats.keys().filter(func(n): return engine.seats[n] == "player")}, place)
+		"clock": _clock, "from": _moment(engine), "states": states, "above": above.call() if above.is_valid() else {}, "seats": engine.seats.keys().filter(func(n): return engine.seats[n] == "player")}, place)
 
 
 # This moment in the shape that `moment` in story/dry_run.gd gives.
@@ -1600,10 +1601,15 @@ func _with_live(saved: Dictionary) -> String:
 	if got[1] != "":
 		return got[1]
 	saved["live"] = got[0]
-	_s = _written.duplicate(true)
-	for part in got[0]["in"]:            # what was taken out stays known, as in `live_parts`
-		_s[part] = _s.get(part, {}).merged(got[0]["in"][part].duplicate(true), true)
+	_bring_in(got[0])
 	return ""
+
+
+# What was taken out stays known, as in `live_parts`.
+func _bring_in(live: Dictionary) -> void:
+	_s = _written.duplicate(true)
+	for part in live.get("in", {}):
+		_s[part] = _s.get(part, {}).merged(live["in"][part].duplicate(true), true)
 
 
 # Whether what a save says about groups, orders and people fits this scenario and has the right shape.

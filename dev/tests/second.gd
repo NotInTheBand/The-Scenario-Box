@@ -58,6 +58,8 @@ class Battle extends Node:
 		if not stuck: told.emit({"m": "ready"})
 	var again := true
 	func can_again() -> bool: return again
+	func again_needs_map() -> String: return needs_map
+	var needs_map := ""
 	func hear(message: Dictionary) -> void:
 		heard.append(message)
 		if message.m == "again":
@@ -290,6 +292,16 @@ func _again() -> void:
 	p.battle.ticked.emit(0.1)
 	_run(p, 0.5)
 	_is(p.ticks == [0.1] and p.here.may_save, "the time begins anew, and it may be saved: %s" % [p.ticks])
+	# Something the story needs came down.
+	p.told.clear()
+	p.battle.needs_map = "down"
+	p.battle.ticked.emit(3.0)
+	_run(p, 0.5)
+	_is(p.here.needs_map == "down" and _kinds(p).is_empty(), "the window knows that a new map is needed, and the screens hear no message")
+	p.battle.needs_map = ""
+	p.battle.told.emit({"m": "end", "result": "won"})
+	_run(p, 0.5)
+	_is(p.here.needs_map == "" and _kinds(p) == ["end"], "at the end it is asked anew: %s" % [_kinds(p)])
 	# It can't be done over there.
 	p.told.clear()
 	p.battle.again = false

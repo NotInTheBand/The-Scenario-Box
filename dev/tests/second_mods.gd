@@ -74,6 +74,7 @@ class Battle extends Node:
 		var why: String = await companions.ready(S, {"seat": "boss", "window": false, "leader": true}, {}, parts)
 		told.emit({"m": "ready"} if why == "" else {"m": "problem", "text": why})
 	func can_again() -> bool: return true
+	func again_needs_map() -> String: return ""
 	func hear(message: Dictionary) -> void:
 		if message.m == "again":             # `_again` in battle.gd
 			companions.left()

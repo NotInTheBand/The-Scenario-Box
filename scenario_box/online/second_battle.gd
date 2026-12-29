@@ -33,6 +33,8 @@ var _follows := false                # the window has got everything until now, 
 var _waits := false
 var _next := 0.0
 var _may_save := false
+var _needs_map := ""                 # what the window has heard about it, see `again_needs_map` in battle.gd
+var _next_ask := 0.0
 var _said := []                      # what the window's pause page shows of the talks, for a save
 
 
@@ -176,10 +178,22 @@ func _told(message: Dictionary) -> void:
 		message = signs.dress(message)
 	if message.get("m") == "left" and message.get("then") == "again":
 		_begin_anew()
+	if message.get("m") == "end":
+		_ask_for_map()                 # the closing screen has a button for it
 	message = _plain(message)
 	if message.get("m") == "end" and was_helped.is_valid() and was_helped.call():
 		message["helped"] = true
 	_say(message)
+
+
+# Whether "Play again" can be done on this ground. The window asks for it in words, before anybody presses.
+func _ask_for_map() -> void:
+	if match_ != null:
+		return                         # with others it goes on from the lobby
+	var now: String = battle.again_needs_map()
+	if now != _needs_map:
+		_needs_map = now
+		_say({"m": "needs_map", "why": now})
 
 
 func _say(message: Dictionary) -> void:
@@ -200,6 +214,8 @@ func _begin_anew() -> void:
 	_said = []
 	_next = 0.0
 	_may_save = false
+	_needs_map = ""
+	_next_ask = 0.0
 	if signs != null:
 		signs.begin(battle.scenario())
 	if carrier != null:                  # it ended with the last battle, and the mods talk from the moment on at which they are asked
@@ -234,6 +250,9 @@ func _ticked(time: float) -> void:
 		if battle.may_save() != _may_save:
 			_may_save = not _may_save
 			_told({"m": "may_save", "yes": _may_save})
+	if time >= _next_ask:
+		_next_ask = time + 2.0
+		_ask_for_map()
 
 
 func _asked(who: Dictionary, what: String, with: Dictionary, _ticket) -> Dictionary:

@@ -17,6 +17,7 @@ var way                              # its way_window.gd
 var field
 var log_line := Callable()
 var may_save := false
+var needs_map := ""                  # why "Play again" would need a new map, see `again_needs_map` in battle.gd
 var match_                           # second_match.gd in a match with others, otherwise null
 var time := 0.0                      # battle time, as it was last heard
 
@@ -80,6 +81,7 @@ func begin(scenario: Dictionary, second, with_others = null) -> void:
 func start() -> void:
 	_on = true
 	may_save = false
+	needs_map = ""
 	_silent = 0.0
 	_spoke = false
 	_anew = Callable()
@@ -129,6 +131,7 @@ func _begin_anew() -> void:
 	_spoke = true
 	time = 0.0
 	may_save = false
+	needs_map = ""
 	guest.begin_anew()
 
 
@@ -204,6 +207,9 @@ func _news(what: String, all: Dictionary) -> void:
 		_silent = -1.0
 	if with.m == "may_save":
 		may_save = with.get("yes") == true
+		return
+	if with.m == "needs_map":
+		needs_map = str(with.get("why", ""))
 		return
 	if match_ != null and match_.hear(with):
 		return

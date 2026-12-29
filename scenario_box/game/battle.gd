@@ -415,13 +415,13 @@ func _hear_apart(message: Dictionary) -> void:
 			if message.has("level"):
 				_start["chosen"] = _picked().merged({"difficulty": message.level}, true)
 			# Out of a save it's always from the map on, see `_again`.
-			if not _start.get("others") is Array and message.get("fresh", false) != true and (not _start.has("slot") or _start.get("notes") == true):
+			if not _start.get("others") is Array and message.get("fresh", false) != true and _far.needs_map == "" and (not _start.has("slot") or _start.get("notes") == true):
 				companions.left()        # their parts over there hear it, too, and `ready` brings both back
 				field.close_pause_menu()
 				get_tree().paused = false
 				_keys.end()
-				return _far.again(message, _again_far)
-			_again_far()
+				return _far.again(message, _again_far.bind("down"))
+			_again_far(_far.needs_map if _far.needs_map != "" else "wish" if message.get("fresh", false) == true else "loaded")
 		"begin":
 			_keys.end()
 			_far.hear(message)
@@ -432,10 +432,10 @@ func _hear_apart(message: Dictionary) -> void:
 
 
 # The slow way to begin anew, from the map on and in a new program: after a save, and if it can't be done over there.
-func _again_far() -> void:
+func _again_far(why: String) -> void:
 	if is_ != Is.APART:
 		return
-	_more_to_play = _start.merged({"m": "start", "same_war": true}, true)
+	_more_to_play = _start.merged({"m": "start", "same_war": true, "why_map": why}, true)
 	_more_to_play.erase("slot")
 	_more_to_play.erase("notes")
 	_leave_apart("again")
@@ -443,7 +443,7 @@ func _again_far() -> void:
 
 ## In the second program: whether "again" can be done here, on the same ground and with the window staying in.
 func can_again() -> bool:
-	return is_ in [Is.READY, Is.RUNNING, Is.OVER] and not _loaded and field.is_open() and field.can_clear_quietly()
+	return is_ in [Is.READY, Is.RUNNING, Is.OVER] and again_needs_map() == "" and field.is_open() and field.can_clear_quietly()
 
 
 func _leave_apart(then: String) -> void:
@@ -3031,6 +3031,8 @@ static func winner_of(message: Dictionary, teams: Dictionary) -> int:
 ## Why a new beginning can't have the ground that is there: "loaded", because nobody can tell what a loaded battle did to it,
 ## "down", because something that the story needs was destroyed, or "" if it can.
 func again_needs_map() -> String:
+	if is_ == Is.APART:                      # a battle out of a save needs one only if it says so
+		return _far.needs_map if _far.needs_map != "" else "loaded" if _start.has("slot") and _start.get("notes") != true else ""
 	if _loaded:
 		return "loaded"
 	if is_ == Is.IDLE or not _written.has("places"):

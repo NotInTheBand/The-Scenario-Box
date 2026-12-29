@@ -782,6 +782,13 @@ func tick(battle_time: float) -> void:
 		_drop_look()
 
 
+## The wheel at B lies below the list of goals, so that one goes away while they would share a place. `main.gd` says it in every frame:
+## x and y of its middle, z how far it reaches.
+func make_way(wheel: Vector3) -> void:
+	if _talk != null:
+		_talk.make_way(wheel)
+
+
 ## Whether the game's own pause menu is open. `main.gd` says it in every frame.
 func pause(open: bool) -> void:
 	var wanted := open and _talk != null and _ending == null and _briefing == null and _wait == null and _curtain == null

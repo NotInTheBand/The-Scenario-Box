@@ -6,6 +6,8 @@ A framework mod for the Steam game Defilade: build, test, play and share scenari
 
 GitHub (`NotInTheBand/The-Scenario-Box`, branch `main`) is the source of truth. Work on a branch and open a pull request.
 
+**0.1.0 is made from `main`,** which is the only line (the user's decision, December 29, 2026). So the networked work (Gods Eye View for joined players, scenarios in a second process) stays outside `main` until 0.1.0 is out wherever it changes files that today's missions use. Parts of it that touch none of them may go in, not switched on.
+
 ## This repository is public
 
 Never commit any of these, or put them in an issue or pull request:
@@ -138,7 +140,7 @@ What to know before changing them:
 - `is_open` in `field.gd` is true only for the battle we started. The player can load one of their own from the pause menu, and our story must leave that alone.
 - `game/war.gd` copies the saved war before every scenario and compares it afterwards. Before that, `_war_is_saved` in `battle.gd` waits while the game still writes down a war the player just left. That was tried in a stand-in only (December 2026).
 - Artillery is thrown shell by shell when it is due, and `MOST_FIRES` in `battle.gd` limits how much of it there is at once. A new step that puts something on the field needs such an end, because a stranger's scenario may ask for it in every tick.
-- `colour_wheel` in `field.gd` gives the wheel at B its colours where they are plain black. It runs at every way into a battle and changes no colour that is there. After a change run `dev/tests/wheel.gd`. Not seen in the real game yet.
+- `colour_wheel` in `field.gd` gives the wheel at B its colours where they are plain black. It runs at every way into a battle and changes no colour that is there. Seen in the real game on 29 December 2026. `wheel_place` says where the wheel is open, and the list of goals goes away while it would lie over it (`make_way`), which wasn't tried there. After a change run `dev/tests/wheel.gd`, and `dev/screens` with `--only=signs`.
 - Whatever is switched in the game for a scenario has to be switched back in `give_back`, which also runs when the player leaves through the game's own menu.
 - The tries for this part run outside the repository, because they need a stand-in for the game. After a change here, ask for them or run them before the pull request.
 - `game/maps.gd` starts the map of a scenario, for battles and the walk view alike (`load_map`), and answers the map editor (`hear`, `told`): settings, a roll of the dice, a typed code, and what a map looks like. `game/country.gd` turns drawn towns, roads, rivers, woods, plateaus and starting places into land, and reads land back into a `survey`. Both look up what they need themselves, in `NEEDS`. If something is missing, only drawn maps are off.

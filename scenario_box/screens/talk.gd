@@ -44,6 +44,7 @@ var covered := false:
 			_told = null
 		if is_instance_valid(_notice):
 			_notice.custom_minimum_size.x = _notice_wide()
+var _aside := false                    # the wheel at B is open where the goals are
 var at_left := false                   # the goals stand at the left, because the game's build panel is at the right (a skirmish)
 var look: RefCounted
 var portrait_script: GDScript
@@ -878,6 +879,18 @@ func places() -> Array[Rect2]:
 	return out
 
 
+## See `make_way` in screens.gd.
+func make_way(wheel: Vector3) -> void:
+	var yes := false
+	if wheel.z > 0.0 and is_instance_valid(_goals_box):
+		var middle := Vector2(wheel.x, wheel.y)
+		var box := _goals_box.get_global_rect()
+		yes = middle.distance_to(middle.clamp(box.position, box.end)) < wheel.z
+	if yes != _aside:
+		_aside = yes
+		_show_boxes()
+
+
 func _show_boxes() -> void:
 	_counters_list.visible = not _counters.is_empty()
 	_goals_title.visible = not _goals.is_empty() and not _only_extras
@@ -885,7 +898,7 @@ func _show_boxes() -> void:
 	_calls_box.visible = _call_buttons.values().any(func(b: Button) -> bool: return b.visible)
 	_rules[0].visible = _counters_list.visible and _goals_list.visible
 	_rules[1].visible = _calls_box.visible and (_counters_list.visible or _goals_list.visible)
-	_goals_box.visible = not covered and not (_goals.is_empty() and _counters.is_empty() and not _calls_box.visible)
+	_goals_box.visible = not covered and not _aside and not (_goals.is_empty() and _counters.is_empty() and not _calls_box.visible)
 	_goals_box.reset_size.call_deferred()
 
 

@@ -2021,6 +2021,14 @@ func _places(camera: Camera3D) -> void:
 	screens._talk.at_left = false
 	screens._signs.goals_left = false
 	screens._talk.restyle()
+	await _wait(0.3)
+	goals = screens._talk._goals_box.get_global_rect()
+	screens.make_way(Vector3(goals.position.x - 100.0, goals.get_center().y, 90.0))
+	_check("a wheel beside the goals leaves them there", screens._talk._goals_box.visible)
+	screens.make_way(Vector3(goals.position.x - 60.0, goals.get_center().y, 90.0))
+	_check("one below them has their place", not screens._talk._goals_box.visible)
+	screens.make_way(Vector3.ZERO)
+	_check("and they are back once it is shut", screens._talk._goals_box.visible and screens._talk._goals_box.get_global_rect() == goals)
 	screens.tick(10.0 + 21.0 * screens.look.pace)
 	screens.show({m = "goal", goal = "hold", state = "done", text = "Hold the bridge"})
 	screens.show({m = "mark", mark = 1, text = "{what} expected", with = {what = "Column"}, ink = "red", spot = [-24, 0, -40]})

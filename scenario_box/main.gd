@@ -7,10 +7,12 @@ const MINE := "user://scenario_box/mine"      # what the player builds
 const STUCK := 300.0       # seconds without a step while a battle loads, until we give up
 # What nobody needs before the main menu stands there. First what the Scenarios page asks for.
 const LATER := ["format/reader.gd", "format/checker.gd", "format/map_check.gd", "format/script.gd", "format/check_job.gd", "format/relief.gd", "format/fords.gd", "format/pieces.gd", "story/engine.gd",
-	"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "share/packer.gd", "game/dismount.gd", "game/surface.gd", "format/atlas.gd", "format/photos.gd"]
+	"share/shelf.gd", "share/versions.gd", "share/unzip.gd", "game/dismount.gd",
+	"format/media.gd", "game/country.gd", "game/hills.gd", "game/fords.gd", "game/fields.gd", "format/atlas.gd", "format/photos.gd", "game/second.gd"]
+# "share/packer.gd", and "game/surface.gd" and "game/troops.gd" for the walk view, come when they are first used. Few need them, and it takes long then anyway.
 # What Gods Eye View consists of, apart from everything in the folders `EYE_IN`. It is half of what the mod loads, and nobody can open it
 # at the main menu. One that is missing here still works, but then it is loaded together with others in one picture.
-const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_view.gd", "game/marks.gd", "game/tags.gd", "game/spare.gd", "screens/editor/symbols.gd",
+const EYE := ["story/tell.gd", "edit/mentions.gd", "game/normal.gd", "game/live_view.gd", "game/eye.gd", "game/ghosts.gd", "game/marks.gd", "game/tags.gd", "game/spare.gd", "screens/editor/symbols.gd",
 	"assistant/commander.gd", "assistant/commander_eyes.gd", "assistant/commander_orders.gd", "assistant/folder.gd"]
 const EYE_IN := ["gods_eye", "screens/gods_eye"]
 const LOADS_FOR := 6        # milliseconds in a picture, for what is loaded at the main menu
@@ -57,7 +59,11 @@ var photos: RefCounted:
 		return photos
 var words_list := {}
 var heard: RefCounted      # hands out everything that plays something
-var media: RefCounted      # sounds and pictures of the scenarios, looked through and ready
+var media: RefCounted:     # sounds and pictures of the scenarios, looked through and ready
+	get:
+		if media == null:
+			media = _part("format/media.gd").new()
+		return media
 
 var _parts := {}
 var _playing := {}         # the entry that is being played
@@ -76,6 +82,7 @@ var _next_look := 0.0
 var _no_step := 0.0        # seconds since the loading battle said something
 var _hidden_notice := ""
 var _page_is := 0          # what the folders held when the page was filled
+var _choice: RefCounted      # solo.gd, see `_solo`
 var _eye_later := []       # and those of Gods Eye View
 var _has_eye := false      # it is there, or can't be
 var _is_prepared := false  # see `_prepare_page`
@@ -127,10 +134,8 @@ func _mod_init(the_api) -> void:
 		return "Leave the lobby or match first." if not _playing.has("others") and (_online() or api.is_in_match()) else ""
 	battle.pack_of = _pack_of
 	# One program is what everybody gets for now. The switch is only for tests.
-	var solo: RefCounted = _part("gods_eye/solo.gd").new()
-	solo.setup(null, api, settings)
-	battle.wants_second = func() -> bool: return _part("online/way_switch.gd").ON and solo.keeps_here() == ""
-	screens.two_programs = func() -> bool: return _part("online/way_switch.gd").ON and solo.can_choose()
+	battle.wants_second = func() -> bool: return _part("online/way_switch.gd").ON and _solo().keeps_here() == ""
+	screens.two_programs = func() -> bool: return _part("online/way_switch.gd").ON and _solo().can_choose()
 	battle.joining = func(): return online.joining if online != null else null
 	battle.said_so_far = screens.said_so_far
 	battle.music_began = screens.music_began
@@ -152,6 +157,14 @@ func _mod_init(the_api) -> void:
 	api.get_tree().root.files_dropped.connect(_dropped)
 	health.setup(battle, online)          # and once more with Gods Eye View, see `_finish_eye`
 	set_process(true)
+
+
+# What says whether the player's choice or another mod keeps a battle in this window.
+func _solo() -> RefCounted:
+	if _choice == null:
+		_choice = _part("gods_eye/solo.gd").new()
+		_choice.setup(null, api, settings)
+	return _choice
 
 
 # In the second program: the battle of a scenario, and nothing of ours that needs a window (docs/second-program.md).
@@ -344,7 +357,7 @@ func _load_parts() -> bool:
 	var words = api.load_json("text/en.json", {})
 	for path in ["screens/screens.gd", "game/battle.gd", "game/walk.gd", "game/main_menu.gd", "format/library.gd", "format/saves.gd", "format/map_data.gd",
 			"screens/editor/editor.gd", "send/parcel.gd", "send/store.gd", "online/online.gd", "manager/link.gd", "settings.gd", "format/writer.gd",
-			"format/media.gd", "format/language.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
+			"format/language.gd", "care/diary.gd", "care/health.gd", "game/radio.gd"]:
 		if _part(path) == null:
 			return false
 	_later = LATER + _part("screens/screens.gd").FILES.map(func(file: String) -> String: return "screens/%s.gd" % file)
@@ -380,7 +393,6 @@ func _load_parts() -> bool:
 	library.saves = saves
 	diary = _part("care/diary.gd").new()
 	health = _part("care/health.gd").new()
-	media = _part("format/media.gd").new()
 	settings = _part("settings.gd").new()
 	settings.writer = _part("format/writer.gd")
 	settings.open()

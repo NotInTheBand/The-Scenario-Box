@@ -80,7 +80,12 @@ var shades                       # shades.gd: another colour for units that the 
 var types                        # types.gd: the scenario's own unit types
 var busy := Callable()           # gives a sentence while something else holds the game, or ""
 var wants_second := Callable()   # whether the player wants a battle in a program of its own. Without it: no
-var second                       # second.gd
+var second:                      # second.gd, made when somebody first asks for it
+	get:
+		if second == null and load_part.is_valid():
+			second = load_part.call("game/second.gd").new()
+			second.field = field
+		return second
 var joining := Callable()        # gives online/joining.gd, which begins the way between windows and battle, or null
 var _is_second := false          # this is that program
 var _far: Node                   # second_window.gd, once a battle ran in a second program
@@ -166,8 +171,7 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	var saves_script = load_part.call("format/saves.gd")
 	var keys_script = load_part.call("game/aside.gd")
 	var companions_script = load_part.call("game/companions.gd")
-	var second_script = load_part.call("game/second.gd")
-	if not [second_script, companions_script, keys_script, field_script, war_script, land_script, houses_script, props_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, shades_script, supplies_script, buildings_script, mines_script, hand_script, saves_script].all(func(x): return x is GDScript):
+	if not [companions_script, keys_script, field_script, war_script, land_script, houses_script, props_script, data_script, maps_script, watch_script, types_script, people_script, reins_script, shades_script, supplies_script, buildings_script, mines_script, hand_script, saves_script].all(func(x): return x is GDScript):
 		return false
 	_keys = keys_script.new()
 	saves = saves_script.new()
@@ -178,8 +182,6 @@ func setup(load_part_: Callable, words_list_: Dictionary, get_game: Callable, tr
 	field = field_script.new()
 	field.get_game = get_game
 	field.tree = tree
-	second = second_script.new()
-	second.field = field
 	war = war_script.new()
 	noticing = watch_script.new()
 	noticing.setup(field)

@@ -1897,6 +1897,14 @@ func test_somebody_above_in_a_dry_run() -> void:
 		dry.step()
 	report = dry.finish()
 	check(report.events.spent == 1 and report.events.they_came == 1 and report.goals.take_ridge == "done", "events and goals: %s" % report)
+	# Who is brought back is paid for, not who still stands.
+	dry = _paid_above([{"at": "0:01", "above": "squads", "units": ["mg"], "place": "camp", "as": "help"}, {"at": "0:02", "kill": "help", "leave": 1}, {"at": "0:03", "above": "fill", "group": "help"}], func(s_):
+		s_.seats.god.gods_eye.resources.supplies.erase("each_minute")
+		s_.seats.god.gods_eye.can.fill.merge({"costs": {"supplies": 1}, "for_each": "man"})).dry
+	while dry.is_running():
+		dry.step()
+	var left = dry.engine.value("supplies")
+	same([dry.finish().wrong, dry.groups.help.men, left], [[], 4, 9], "3 of 4 were lost, and 3 are paid")
 	# Without the limits at hand a plan with them isn't good by accident.
 	var bare = load(HOME + "story/dry_run.gd").new()
 	report = bare.play(load(HOME + "story/engine.gd").new(), got.s, {"scenario": "ridge", "minutes": 1, "then": [{"at": "0:01", "above": "smoke", "place": "camp"}]}, words, func(x): return str(x))

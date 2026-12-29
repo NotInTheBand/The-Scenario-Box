@@ -11,6 +11,9 @@ const PACKS := ["res://scenario_box/examples/last_truck", "res://scenario_box/ex
 const LIMITS := {"loading the mod": 560, "the rest at the main menu": 580, "Gods Eye View at the main menu": 560, "loading the editor": 820, "the slowest late part": 40, "the page with 20 packs": 480, "the same page again": 140, "the longest check": 210}
 
 
+var _slowness := 1.0     # of this computer at the moment, see pace.gd
+
+
 ## What DefiladeSE gives the mod, as far as loading needs it.
 class Api:
 	var mod_dir := "res://scenario_box"
@@ -28,13 +31,13 @@ class Api:
 
 func _init() -> void:
 	quit(2)                 # a mistake that stops this function counts
-	var slowness: float = load("res://dev/tests/pace.gd").slowness()
 	var took := {}
 	var api := Api.new()
 	api.tree = self
 	var words: Dictionary = load(HOME + "format/reader.gd").read_words(HOME + "format/words.json")
 	var bad := 0
 	for turn in 3:           # the best of three, because the computer has other things to do as well
+		_slowness = maxf(load("res://dev/tests/pace.gd").slowness(), 0.5)         # each time anew: a shared computer changes its speed within seconds
 		var box = load(HOME + "main.gd").new()
 		box.api = api
 		var loaded := [false]
@@ -93,9 +96,9 @@ func _init() -> void:
 	took["the slowest late part"] = _slowest_late(took)
 	took["the longest check"] = PACKS.map(func(f): return took["check " + f]).max()
 	for what in LIMITS:
-		var limit: float = LIMITS[what] * maxf(slowness, 0.5)
+		var limit: float = LIMITS[what]
 		var good: bool = took[what] <= limit
-		print("%s  %s: %.0f ms (limit %.0f)" % ["ok   " if good else "FAIL ", what, took[what], limit])
+		print("%s  %s: %.0f ms on the usual computer (limit %.0f)" % ["ok   " if good else "FAIL ", what, took[what], limit])
 		bad += int(not good)
 	quit(1 if bad else 0)
 
@@ -107,4 +110,4 @@ func _slowest_late(took: Dictionary) -> float:
 func _time(took: Dictionary, what: String, does: Callable) -> void:
 	var from := Time.get_ticks_usec()
 	does.call()
-	took[what] = minf(took.get(what, INF), (Time.get_ticks_usec() - from) / 1000.0)
+	took[what] = minf(took.get(what, INF), (Time.get_ticks_usec() - from) / 1000.0 / _slowness)

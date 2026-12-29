@@ -225,7 +225,7 @@ func _stranger() -> void:
 	_is(_kinds(p) == ["loading", "ready"], "the player's own window is, and hears everything: %s" % [_kinds(p)])
 	var alone := []
 	p.there.left_alone.connect(func(): alone.append(1))
-	p.here.leave()
+	p.here.joining.end()
 	_run(p, 200.0)
 	_is(alone.is_empty(), "without its window the battle waits a while")
 	_run(p, 100.0)
